@@ -4156,6 +4156,13 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
+  { t: 'Karten-Update: Wüstendorf & Altstadt', d: '10.12.2026', items: [
+    ['v', 'Wüstendorf neu gestaltet: Lehmhaus mit Balkenköpfen und Einrichtung, Zinnen und Pfeiler an der Stadtmauer, Markthalle mit Ständen und Stoffbahnen, Ziehbrunnen in der Mitte, Karren, Fässer, Sonnensegel – und hinter der Mauer eine Stadt mit Minarett.'],
+    ['v', 'Altstadt: neuer Brunnen auf dem Platz, Lieferwagen als echtes 3D-Modell, Bushaltestelle, Parkbänke, Holzkisten, Betonleitwände, Pavillon und Gerüst überarbeitet.'],
+    ['v', 'Altstadt-Wohnhaus mit Fensterläden, Vordach, Schornstein und gestreifter Café-Markise.'],
+    ['f', 'Altstadt-Wohnhaus: Die Treppe ins Obergeschoss beginnt nicht mehr hinter der Küchenzeile – der Aufgang ist frei, das Obergeschoss wieder erreichbar.'],
+    ['f', 'Küstenland: Die Treppen der Wachtürme und des Hochsitzes führen jetzt zur Plattform hinauf.']
+  ] },
   { t: 'Laserschwert & Zombie-Update', d: '04.12.2026', items: [
     ['n', 'Laserschwert-Skins für das Langschwert: Blau, Grün, Rot und Violett – sofort im Loadout unter „Skin“ wählbar, mit leuchtender Klinge und Summ-Klang.'],
     ['n', 'Zombies: Barrikaden an allen Zaunlücken. Zombies reißen sie ein, mit E halten nagelst du sie wieder zu (+10 Coins pro Brett).'],
@@ -4165,13 +4172,6 @@ const NEWS = [
     ['f', 'Zombies bleiben nicht mehr am Spawn hängen – Wellen enden wieder zuverlässig.'],
     ['f', 'Beim Springen an Bordsteinen, Stufen oder Hängen bleibt man nicht mehr in der Luft stehen und verliert keinen Schwung mehr.']
   ] },
-  { t: 'Bogenschützen', d: '04.12.2026', items: [
-    ['n', 'Neuer Modus Bogenschützen: jeder gegen jeden nur mit Jagdbogen und Langschwert auf Altstadt oder Wüstendorf – 25 Kills gewinnen.'],
-    ['v', 'Der Bogen wird beim Spannen angelegt (hoch vors Gesicht, Pfeil aufs Fadenkreuz), Rechtsklick zoomt zusätzlich.'],
-    ['v', 'Andere Spieler sehen jetzt, wenn du den Bogen spannst.'],
-    ['n', 'Bots schießen echte Pfeile mit Flugbahn und Vorhalt und ziehen aus der Nähe das Schwert.'],
-    ['n', 'Taste V wechselt im Bogenmodus schnell zwischen Bogen und Schwert.']
-  ] }
 ];
 function renderNews() {
   const el = $('news'); if (!el) return;

@@ -293,53 +293,128 @@
     // Reine Optik – Kollision über B/S.
     const Q = (m, x, z, ry, f, o) => { props.push({ m, x, y: (o && o.y) || 0, z, ry: ry || 0, f: typeof f === 'number' ? [null, f, null] : f, v: 0, far: !!(o && o.far), org: !!(o && o.org) }); };
     const SQ = (m, x, z, ry, f, o) => { Q(m, x, z, ry, f, o); Q(m, -x, -z, (ry || 0) + Math.PI, f, o); };
-    return { B, D, S, SD, P, SP, hide, Q, SQ };
+    // Holzkiste mit dunklerem Rahmen (Kanten und Bänder); fest, punktsymmetrisch
+    const crate = (x0, z0, x1, z1, y0, y1, c) => {
+      c = c || [0.6, 0.43, 0.24]; const e = 0.08, o = 0.012, d = [c[0] * 0.68, c[1] * 0.68, c[2] * 0.68];
+      S(x0, z0, x1, z1, y0, y1, c, MAT.wood);
+      for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) SD(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y1 - 0.004, d, MAT.wood);
+      for (const yy of [y0 + 0.004, (y0 + y1) / 2 - e / 2, y1 - e]) SD(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, MAT.wood);
+    };
+    return { B, D, S, SD, P, SP, hide, Q, SQ, crate };
   }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
   // ---------------------------------------------------- Karte 1: Wüstendorf
+  // Grundriss (Mauern, Deckungen, Spawns) wie gehabt; Optik: Lehmbauten mit Balkenköpfen, Zinnen, Markthalle mit Ständen,
+  // Ziehbrunnen in der Mitte, Sonnensegel, Wäscheleine, Karren, Fässer und eine Stadt mit Minarett hinter der Mauer.
   function buildWueste(K) {
-    const { B, S } = K, HX = 28, HZ = 20;
+    const { B, D, S, SD, SQ, hide, crate } = K, HX = 28, HZ = 20;
     const C = {
-      sand: [0.78, 0.68, 0.49], wall: [0.86, 0.76, 0.57], wall2: [0.74, 0.62, 0.45], trim: [0.52, 0.42, 0.31],
-      wood: [0.60, 0.43, 0.24], wood2: [0.50, 0.35, 0.19], stone: [0.62, 0.61, 0.58], metal: [0.36, 0.38, 0.42],
-      blue: [0.20, 0.38, 0.62], red: [0.64, 0.23, 0.18], green: [0.24, 0.46, 0.31], roof: [0.45, 0.30, 0.24]
+      sand: [0.78, 0.68, 0.49], sandD: [0.7, 0.6, 0.42], wall: [0.86, 0.76, 0.57], wall2: [0.74, 0.62, 0.45], wall3: [0.8, 0.66, 0.48], trim: [0.52, 0.42, 0.31],
+      wood: [0.60, 0.43, 0.24], wood2: [0.50, 0.35, 0.19], beam: [0.42, 0.29, 0.17], stone: [0.62, 0.61, 0.58], stoneL: [0.74, 0.71, 0.66], metal: [0.36, 0.38, 0.42],
+      blue: [0.20, 0.38, 0.62], red: [0.64, 0.23, 0.18], green: [0.24, 0.46, 0.31], roof: [0.45, 0.30, 0.24], dark: [0.12, 0.11, 0.1],
+      clothR: [0.72, 0.2, 0.16], clothB: [0.16, 0.36, 0.6], clothY: [0.9, 0.7, 0.25], clothW: [0.93, 0.9, 0.82], lamp: [1, 0.78, 0.45], far: [0.82, 0.62, 0.45]
     };
-    const P = MAT.plaster;
+    const P = MAT.plaster, M = MAT;
     B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.sand, MAT.sand);
+    // ---- Außenmauer: Wand, Pfeiler, Sockel, Gesims und Zinnen
     B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 7, C.wall, P);
     B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 7, C.wall, P);
     B(-HX - 1, -HZ, -HX, HZ, 0, 7, C.wall, P);
     B(HX, -HZ, HX + 1, HZ, 0, 7, C.wall, P);
+    for (const sg of [-1, 1]) {
+      const zi = sg * HZ, xi = sg * HX, zo = sg * (HZ + 1), xo = sg * (HX + 1);
+      D(-HX, Math.min(zi, zi - sg * 0.06), HX, Math.max(zi, zi - sg * 0.06), 0, 0.5, C.wall2, P);
+      D(Math.min(xi, xi - sg * 0.06), -HZ, Math.max(xi, xi - sg * 0.06), HZ, 0, 0.5, C.wall2, P);
+      D(-HX - 1.1, Math.min(zi - sg * 0.1, zo + sg * 0.1), HX + 1.1, Math.max(zi - sg * 0.1, zo + sg * 0.1), 6.7, 7.0, C.trim, P);
+      D(Math.min(xi - sg * 0.1, xo + sg * 0.1), -HZ - 1.1, Math.max(xi - sg * 0.1, xo + sg * 0.1), HZ + 1.1, 6.7, 7.0, C.trim, P);
+      for (let x = -HX - 0.6; x < HX + 0.6; x += 1.6) D(x, Math.min(zi, zo), x + 0.8, Math.max(zi, zo), 7, 7.55, C.wall, P);
+      for (let z = -HZ + 0.4; z < HZ; z += 1.6) D(Math.min(xi, xo), z, Math.max(xi, xo), z + 0.8, 7, 7.55, C.wall, P);
+      for (const x of [-20, -12, -4, 4, 12, 20]) B(x - 0.4, Math.min(zi, zi - sg * 0.25), x + 0.4, Math.max(zi, zi - sg * 0.25), 0, 6.7, C.wall3, P);
+      for (const z of [-12, 12]) B(Math.min(xi, xi - sg * 0.25), z - 0.4, Math.max(xi, xi - sg * 0.25), z + 0.4, 0, 6.7, C.wall3, P);
+    }
+    // Wandlaternen an den Pfeilern (nur Optik)
+    const lantern = (x, z, y, nx, nz) => {
+      const ex = x + nx * 0.3, ez = z + nz * 0.3;
+      D(Math.min(x, ex) - 0.03, Math.min(z, ez) - 0.03, Math.max(x, ex) + 0.03, Math.max(z, ez) + 0.03, y + 0.45, y + 0.5, C.dark, M.metal);
+      D(ex - 0.13, ez - 0.13, ex + 0.13, ez + 0.13, y, y + 0.32, C.lamp, M.lamp); D(ex - 0.16, ez - 0.16, ex + 0.16, ez + 0.16, y + 0.32, y + 0.4, C.dark, M.metal);
+    };
+    for (const x of [-12, 12]) { lantern(x, -HZ + 0.25, 3.2, 0, 1); lantern(x, HZ - 0.25, 3.2, 0, -1); }
+    lantern(HX - 0.25, 12, 3.2, -1, 0); lantern(-HX + 0.25, -12, 3.2, 1, 0);
+
+    // ---- Innenmauern mit Durchgängen (Holzstürze), Mauerkappe, Sockel und Stützpfeilern
     S(8.6, -20, 9.4, -13, 0, 3.2, C.wall2, P);
     S(8.6, -13, 9.4, -10.5, 2.3, 3.2, C.trim, MAT.wood);
     S(8.6, -10.5, 9.4, 2, 0, 3.2, C.wall2, P);
     S(8.6, 2, 9.4, 5, 2.3, 3.2, C.trim, MAT.wood);
     S(8.6, 5, 9.4, 13.5, 0, 3.2, C.wall2, P);
-    B(-1.6, -1.6, 1.6, 1.6, 0, 1.1, C.stone, MAT.stone);
-    B(-0.5, -0.5, 0.5, 0.5, 1.1, 2.7, C.stone, MAT.stone);
-    K.hide(true); S(-6.5, -11, -0.5, -8.6, 0, 2.6, C.blue, MAT.metal, C.red); K.hide(false);
-    K.Q('zk:Container_Green', -3.5, -9.8, 0, [6, 2.6, 2.4]); K.Q('zk:Container_Red', 3.5, 9.8, Math.PI, [6, 2.6, 2.4]);
-    S(3, -6, 4.2, -4.8, 0, 1.1, C.wood, MAT.wood);
-    S(4.2, -6, 5.4, -4.8, 0, 1.1, C.wood2, MAT.wood);
-    S(3.6, -5.95, 4.8, -4.85, 1.1, 2.2, C.wood, MAT.wood);
-    S(-3, -16, 3, -15.3, 0, 1.25, C.wall2, P);
-    S(-7.6, 4, -6.4, 5.2, 0, 1.1, C.wood2, MAT.wood);
-    S(23, -12, 28, 8, 2.3, 2.6, C.metal, MAT.metal);
+    SD(8.45, -20, 9.55, 13.65, 3.2, 3.38, C.stoneL, M.stone);
+    for (const [a, b] of [[-20, -13], [-10.5, 2], [5, 13.5]]) SD(8.54, a, 9.46, b, 0, 0.42, C.trim, P);
+    for (const [a, b] of [[-13, -10.5], [2, 5]]) {
+      SD(8.4, a - 0.25, 9.6, b + 0.25, 2.12, 2.3, C.beam, M.wood);
+      for (const z of [a - 0.12, b - 0.08]) SD(8.5, z, 9.5, z + 0.2, 0, 2.12, C.wood2, M.wood);
+    }
+    for (const z of [-16.5, -4, 9]) S(9.4, z - 0.3, 9.85, z + 0.3, 0, 2.7, C.wall3, P);
+    lantern(9.4, -11.75, 2.45, 1, 0); lantern(8.6, 3.5, 2.45, -1, 0);
+
+    // ---- Ziehbrunnen in der Mitte (selbstsymmetrisch -> B/D)
+    B(-1.5, -0.9, 1.5, 0.9, 0, 0.95, C.stone, MAT.stone); B(-0.9, -1.5, 0.9, 1.5, 0, 0.95, C.stone, MAT.stone); B(-1.25, -1.25, 1.25, 1.25, 0, 0.95, C.stone, MAT.stone);
+    D(-1.58, -0.98, 1.58, 0.98, 0.95, 1.07, C.stoneL, M.stone); D(-0.98, -1.58, 0.98, 1.58, 0.95, 1.07, C.stoneL, M.stone); D(-1.33, -1.33, 1.33, 1.33, 0.95, 1.07, C.stoneL, M.stone);
+    D(-0.72, -0.72, 0.72, 0.72, 1.07, 1.075, [0.06, 0.07, 0.08], M.plain);
+    D(-1.6, -1.0, 1.6, 1.0, 0, 0.2, C.wall2, P); D(-1.0, -1.6, 1.0, 1.6, 0, 0.2, C.wall2, P);
+    for (const sg of [-1, 1]) B(Math.min(sg * 0.95, sg * 1.2), -0.12, Math.max(sg * 0.95, sg * 1.2), 0.12, 0.95, 2.95, C.wood2, MAT.wood);
+    D(-1.35, -0.08, 1.35, 0.08, 2.5, 2.66, C.beam, M.wood);
+    D(-0.25, -0.13, 0.25, 0.13, 2.42, 2.74, C.wood, M.wood);
+    D(-0.02, -0.02, 0.02, 0.02, 1.55, 2.5, [0.55, 0.48, 0.36], M.plain);
+    D(-0.16, -0.16, 0.16, 0.16, 1.28, 1.55, C.wood2, M.wood); D(-0.18, -0.18, 0.18, 0.18, 1.5, 1.55, C.metal, M.metal);
+    D(-1.55, -0.95, 1.55, 0.95, 2.95, 3.05, C.roof, M.roof); D(-1.45, -0.62, 1.45, 0.62, 3.05, 3.2, C.roof, M.roof); D(-1.35, -0.3, 1.35, 0.3, 3.2, 3.32, C.roof, M.roof);
+
+    // ---- Container und Kisten
+    hide(true); S(-6.5, -11, -0.5, -8.6, 0, 2.6, C.blue, MAT.metal, C.red); hide(false);
+    SQ('zk:Container_Green', -3.5, -9.8, 0, [6, 2.6, 2.4]);
+    crate(3, -6, 4.2, -4.8, 0, 1.1);
+    crate(4.2, -6, 5.4, -4.8, 0, 1.1, C.wood2);
+    crate(3.6, -5.95, 4.8, -4.85, 1.1, 2.2);
+    // Mäuerchen mit Abdeckplatte
+    S(-3, -16, 3, -15.3, 0, 1.25, C.wall2, P); SD(-3.08, -16.08, 3.08, -15.22, 1.25, 1.35, C.stoneL, M.stone);
+    crate(-7.6, 4, -6.4, 5.2, 0, 1.1, C.wood2);
+
+    // ---- Markthalle am Ostrand: Holzdach auf Pfosten, begehbar über die Steintreppe
+    S(23, -12, 28, 8, 2.3, 2.6, C.wood2, MAT.wood);
+    for (let z = -12; z < 8; z += 0.5) SD(23.02, z + 0.02, 27.98, z + 0.46, 2.6, 2.62, z % 1 ? C.wood : [0.55, 0.39, 0.21], M.wood);
+    SD(22.9, -12.1, 23.08, 8.1, 2.18, 2.6, C.beam, M.wood);
     S(23, -12, 23.5, -11.5, 0, 2.3, C.trim, MAT.wood);
     S(23, -2.25, 23.5, -1.75, 0, 2.3, C.trim, MAT.wood);
     S(23, 7.5, 23.5, 8, 0, 2.3, C.trim, MAT.wood);
     S(23, -12, 23.25, -4, 2.6, 3.6, C.trim, MAT.wood);
     S(23, 0, 23.25, 8, 2.6, 3.6, C.trim, MAT.wood);
     S(23, -12, 28, -11.75, 2.6, 3.6, C.trim, MAT.wood);
-    for (let i = 0; i < 9; i++) S(25, 8 + i * 0.55, 28, 8 + (i + 1) * 0.55, 0, 2.6 - (i + 1) * 0.26, C.stone, MAT.stone);
-    K.hide(true); S(13, -4, 15.4, 2, 0, 2.6, C.green, MAT.metal, C.blue); K.hide(false);
-    K.Q('zk:Container_Red', 14.2, -1, Math.PI / 2, [6, 2.6, 2.4]); K.Q('zk:Container_Green', -14.2, 1, -Math.PI / 2, [6, 2.6, 2.4]);
-    S(15.4, -1.2, 16.6, 0, 0, 1.1, C.wood, MAT.wood);
-    S(17, 6, 21, 6.6, 0, 1.3, C.wall2, P);
-    S(18.5, -9, 19.7, -7.8, 0, 1.1, C.wood, MAT.wood);
-    S(19.7, -9, 20.9, -7.8, 0, 1.1, C.wood2, MAT.wood);
-    S(13.5, -17, 14.7, -15.8, 0, 1.1, C.wood2, MAT.wood);
+    for (let i = 0; i < 9; i++) { const z = 8 + i * 0.55, h = 2.6 - (i + 1) * 0.26; S(25, z, 28, z + 0.55, 0, h, C.stone, MAT.stone); SD(24.97, z + 0.02, 28, z + 0.53, h, h + 0.03, C.stoneL, M.stone); }
+    S(24.6, 8, 25, 13, 0, 0.5, C.wall2, P);
+    // Stoffbahnen zwischen den Pfosten, Marktstände mit Waren, Laternen unter dem Dach
+    const cloth = [C.clothR, C.clothW, C.clothB, C.clothW, C.clothY, C.clothW];
+    for (const [a, b] of [[-11.5, -2.25], [-1.75, 7.5]]) for (let z = a, i = 0; z < b - 0.01; z += 0.6, i++) SD(22.95, z, 23.0, Math.min(b, z + 0.6), 1.75 + (i % 2) * 0.12, 2.3, cloth[i % cloth.length], M.plain);
+    for (const [z0, z1] of [[-10, -6.4], [-1, 2.6]]) {
+      S(26.3, z0, 27.7, z1, 0, 0.85, C.wood, MAT.wood); SD(26.22, z0 - 0.08, 27.78, z1 + 0.08, 0.85, 0.92, C.wood2, M.wood);
+      const goods = [[0.85, 0.45, 0.1], [0.7, 0.15, 0.12], [0.45, 0.62, 0.2], [0.9, 0.75, 0.3]];
+      for (let z = z0 + 0.15, i = 0; z < z1 - 0.5; z += 0.6, i++) { SD(26.45, z, 27.0, z + 0.48, 0.92, 1.1, C.wood2, M.wood); SD(26.5, z + 0.05, 26.95, z + 0.43, 1.1, 1.2, goods[i % 4], M.plain); }
+      SQ('zk:Barrel', 27.35, z1 - 0.4, z0, [0.6, 0.85, 0.6], { y: 0.92 });
+    }
+    for (const z of [-8, 1]) { D(25.4, z - 0.02, 25.44, z + 0.02, 1.85, 2.3, C.dark, M.metal); D(25.27, z - 0.13, 25.57, z + 0.13, 1.55, 1.85, C.lamp, M.lamp); }
+    for (const z of [-8, 1]) { D(-25.44, -z - 0.02, -25.4, -z + 0.02, 1.85, 2.3, C.dark, M.metal); D(-25.57, -z - 0.13, -25.27, -z + 0.13, 1.55, 1.85, C.lamp, M.lamp); }
+
+    // ---- Container-Ecke Mitte-Ost mit Fässern und Paletten
+    hide(true); S(13, -4, 15.4, 2, 0, 2.6, C.green, MAT.metal, C.blue); hide(false);
+    SQ('zk:Container_Red', 14.2, -1, Math.PI / 2, [6, 2.6, 2.4]);
+    crate(15.4, -1.2, 16.6, 0, 0, 1.1);
+    for (const [x, z] of [[16.0, -3.4], [16.75, -3.0]]) { hide(true); S(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0, 0.95, C.metal, M.metal); hide(false); SQ('zk:Barrel', x, z, x * 2, [0.62, 0.95, 0.62]); }
+    SQ('zk:Pallet', 15.9, 1.4, 0.15, [0.9, null, 1.2]);
+    S(17, 6, 21, 6.6, 0, 1.3, C.wall2, P); SD(16.92, 5.92, 21.08, 6.68, 1.3, 1.4, C.stoneL, M.stone);
+    crate(18.5, -9, 19.7, -7.8, 0, 1.1);
+    crate(19.7, -9, 20.9, -7.8, 0, 1.1, C.wood2);
+    crate(13.5, -17, 14.7, -15.8, 0, 1.1, C.wood2);
+
+    // ---- Lehmhaus (begehbar) mit Balkenköpfen, Brüstung, Fensterrahmen, Sonnendach über der Tür
     S(12, 12, 15, 12.5, 0, 3.2, C.wall, P);
     S(17, 12, 20, 12.5, 0, 3.2, C.wall, P);
     S(15, 12, 17, 12.5, 2.3, 3.2, C.trim, MAT.wood);
@@ -351,20 +426,92 @@
     S(19.5, 15, 20, 17, 0, 1.1, C.wall, P);
     S(19.5, 15, 20, 17, 2.1, 3.2, C.trim, MAT.wood);
     S(11.8, 11.8, 20.2, 20, 3.2, 3.5, C.roof, MAT.roof);
-    S(17.6, 18.2, 19, 19.4, 0, 1.0, C.wood, MAT.wood);
-    // Pflanzen und Felsen (Ultimate Nature Pack); schmale Kollision am Stamm bzw. Fels
-    const hide = K.hide, SQ = K.SQ;
+    SD(11.85, 11.85, 20.15, 12.1, 3.5, 3.95, C.wall, P); SD(11.85, 11.85, 12.1, 19.95, 3.5, 3.95, C.wall, P); SD(19.9, 11.85, 20.15, 19.95, 3.5, 3.95, C.wall, P);
+    SD(11.94, 11.94, 20.06, 12.0, 0, 0.45, C.wall2, P); SD(11.94, 12.0, 12.0, 20, 0, 0.45, C.wall2, P); SD(20.0, 12.0, 20.06, 20, 0, 0.45, C.wall2, P);
+    for (let x = 12.6; x < 19.6; x += 0.95) SD(x, 11.55, x + 0.18, 12.0, 2.9, 3.08, C.beam, M.wood);
+    for (let z = 12.6; z < 19.6; z += 0.95) { SD(11.55, z, 12.0, z + 0.18, 2.9, 3.08, C.beam, M.wood); SD(20.0, z, 20.45, z + 0.18, 2.9, 3.08, C.beam, M.wood); }
+    SD(14.85, 11.92, 15.0, 12.58, 0, 2.3, C.wood2, M.wood); SD(17.0, 11.92, 17.15, 12.58, 0, 2.3, C.wood2, M.wood);
+    SD(11.92, 14.35, 12.58, 14.5, 0, 2.3, C.wood2, M.wood); SD(11.92, 16.5, 12.58, 16.65, 0, 2.3, C.wood2, M.wood);
+    SD(19.42, 14.85, 20.08, 15.0, 1.0, 2.2, C.wood2, M.wood); SD(19.42, 17.0, 20.08, 17.15, 1.0, 2.2, C.wood2, M.wood); SD(20.0, 14.85, 20.12, 17.15, 0.98, 1.1, C.wood2, M.wood);
+    for (let z = 15.3; z < 16.9; z += 0.45) SD(19.7, z, 19.8, z + 0.05, 1.1, 2.1, C.dark, M.metal);
+    for (let x = 14.6, i = 0; x < 17.4; x += 0.4, i++) SD(x, 10.9 + (i % 2) * 0.02, x + 0.4, 11.95, 2.55, 2.62, i % 2 ? C.clothW : C.clothR, M.plain);
+    for (const x of [14.6, 17.33]) SD(x, 10.9, x + 0.07, 10.97, 0, 2.55, C.wood2, M.wood);
+    // Einrichtung
+    crate(17.6, 18.2, 19, 19.4, 0, 1.0);
+    hide(true); S(14.6, 17.6, 16.2, 18.5, 0, 0.78, C.wood, M.wood); S(12.6, 18.3, 14.4, 19.4, 0, 0.55, C.clothR, M.plain); hide(false);
+    SQ('fu:table', 15.4, 18.05, 0, [1.6, 0.78, 0.9]); SQ('fu:chair', 15.0, 17.3, Math.PI, 0.95); SQ('fu:chair', 15.8, 17.3, Math.PI, 0.95);
+    SQ('fu:rugRectangle', 15.8, 15.6, 0, [3.0, 0.02, 2.0]);
+    SD(12.6, 18.3, 14.4, 19.4, 0, 0.35, C.wood2, M.wood); SD(12.65, 18.35, 14.35, 19.35, 0.35, 0.5, C.clothW, M.plain); SD(12.7, 19.0, 13.2, 19.3, 0.5, 0.6, C.clothB, M.plain);
+    SQ('zk:Barrel', 19.0, 13.1, 0.4, [0.6, 0.9, 0.6]); hide(true); S(18.7, 12.8, 19.3, 13.4, 0, 0.9, C.wood, M.wood); hide(false);
+    // Wäscheleine vom Haus zur Außenmauer
+    SD(20.0, 17.48, 28, 17.52, 2.55, 2.58, [0.55, 0.5, 0.42], M.plain);
+    [[21.2, C.clothB, 0.7], [22.4, C.clothW, 0.9], [23.6, C.clothR, 0.6], [24.9, C.clothY, 0.8], [26.2, C.clothW, 0.7]].forEach(([x, c, h]) => SD(x, 17.47, x + 0.9, 17.53, 2.55 - h, 2.55, c, M.plain));
+
+    // ---- Karren, Pflanzkübel mit Palme, Sonnensegel
+    {
+      hide(true); S(5.2, 12.4, 6.6, 14.8, 0, 1.15, C.wood, M.wood); hide(false);
+      SD(5.2, 12.4, 6.6, 14.8, 0.55, 0.68, C.wood2, M.wood);
+      for (const [a, b] of [[5.2, 5.28], [6.52, 6.6]]) SD(a, 12.4, b, 14.8, 0.68, 1.15, C.wood, M.wood);
+      SD(5.2, 14.72, 6.6, 14.8, 0.68, 1.15, C.wood, M.wood); SD(5.2, 12.4, 6.6, 12.48, 0.68, 1.0, C.wood, M.wood);
+      for (const x of [5.45, 6.25]) SD(x, 11.3, x + 0.08, 12.4, 0.5, 0.6, C.wood2, M.wood);
+      SQ('zk:Wheel', 5.05, 13.8, Math.PI / 2, [0.95, 0.24, 0.95], { y: 0 }); SQ('zk:Wheel', 6.75, 13.8, Math.PI / 2, [0.95, 0.24, 0.95], { y: 0 });
+      crate(5.4, 13.5, 6.2, 14.5, 0.68, 1.35, C.wood2);
+    }
+    S(5.4, -14.6, 6.8, -13.2, 0, 0.6, C.stone, M.stone); SD(5.33, -14.67, 6.87, -13.13, 0.6, 0.7, C.stoneL, M.stone); SD(5.5, -14.5, 6.7, -13.3, 0.6, 0.62, [0.42, 0.3, 0.2], M.sand);
+    hide(true); S(5.95, -14.05, 6.25, -13.75, 0.6, 3.8, C.green, M.plain); hide(false); SQ('nt:PalmTree_1', 6.1, -13.9, 1.3, 4.4, { org: true, y: 0.6 });
+    for (const [x0, z0, x1, z1, y, c] of [[2.2, -3.8, 6.8, 1.0, 3.55, C.clothW], [14.2, 7.6, 19.6, 10.6, 3.4, C.clothY], [-22.5, 9.6, -19.6, 13, 2.9, C.clothB]]) {
+      SD(x0, z0, x1, z1, y, y + 0.05, c, M.plain);
+      for (const [px, pz] of [[x0, z0], [x1, z1]]) SD(px - 0.05, pz - 0.05, px + 0.05, pz + 0.05, 0, y, C.wood2, M.wood);
+    }
+    // Trampelpfade (nur Optik)
+    for (const [x0, z0, x1, z1] of [[15.2, 6.6, 16.8, 12], [9.4, 3, 12, 4.4], [1.6, -8.6, 2.8, -1.6], [20.5, -4, 23, -2.6], [9.4, -12.4, 13, -11.2]]) SD(x0, z0, x1, z1, 0, 0.008, C.sandD, M.sand);
+
+    // ---- Pflanzen und Felsen (Ultimate Nature Pack); schmale Kollision am Stamm bzw. Fels
     const plant = (m, x, z, ry, h, cw, ch) => { hide(true); S(x - cw, z - cw, x + cw, z + cw, 0, ch, C.green, MAT.plain); hide(false); SQ(m, x, z, ry, h, { org: true }); };
     plant('nt:PalmTree_1', -25, -17, 0.6, 5.2, 0.22, 4.2);
     plant('nt:PalmTree_2', -24.5, -14.5, 2.3, 4.0, 0.2, 3.2);
-    plant('nt:CommonTree_Dead_2', 12, -19, 1.1, 3.6, 0.18, 2.6);
+    plant('nt:CommonTree_Dead_2', 11.5, -19, 1.1, 3.6, 0.18, 2.6);
     plant('nt:Cactus_2', -4, -18, 0.3, 1.7, 0.25, 1.6);
     plant('nt:Cactus_1', 5, -9, 1.4, 1.0, 0.25, 0.95);
     plant('nt:Cactus_3', 22, -7, 2.6, 1.4, 0.2, 1.35);
     plant('nt:Rock_3', -14, 13, 0.8, 0.8, 0.4, 0.75);
     plant('nt:Rock_1', -17, -5, 2.1, 0.9, 0.25, 0.85);
-    for (const [x, z, r] of [[-26.4, -18.6, 0.2], [-1.7, -17.4, 1.5], [15.2, -18.7, 2.8], [-20, 13.8, 0.9]]) SQ('nt:Rock_2', x, z, r, 0.4);
-    for (const [x, z, r] of [[-22.2, -18.3, 1.1], [3.2, -19.2, 0.4]]) SQ('nt:Plant_2', x, z, r, 0.9);
+    plant('nt:PalmTree_2', 22.4, 10.2, 4.0, 3.6, 0.2, 3.0);
+    for (const [x, z, r] of [[-26.4, -18.6, 0.2], [-1.7, -17.4, 1.5], [15.2, -18.7, 2.8], [-20, 13.8, 0.9], [7.6, -2.8, 2.2], [26.8, -15.4, 0.6]]) SQ('nt:Rock_2', x, z, r, 0.4);
+    for (const [x, z, r] of [[-22.2, -18.3, 1.1], [3.2, -19.2, 0.4], [10.2, 13.2, 2.0], [22.4, 19.2, 0.9]]) SQ('nt:Plant_2', x, z, r, 0.9);
+
+    // ---- Hinter der Mauer: Lehmstadt mit Kuppeln und Minarett, Tafelberge am Horizont (nur Optik)
+    const town = [[-14, -27, 7, 9.5], [-4, -29, 9, 8.2], [7, -27.5, 6, 10.8], [17, -28.5, 8, 8.6], [27, -27, 6, 9.4], [35, -16, 6, 8.8], [36, -4, 7, 10.2], [35, 9, 6, 8.4]];
+    for (const [x, z, w, h] of town) for (const sg of [1, -1]) {
+      const cx = x * sg, cz = z * sg, c = [C.wall, C.wall2, C.wall3][Math.floor(Math.abs(x + z)) % 3];
+      D(cx - w / 2, cz - w / 2, cx + w / 2, cz + w / 2, 0, h, c, P);
+      D(cx - w / 2 - 0.1, cz - w / 2 - 0.1, cx + w / 2 + 0.1, cz + w / 2 + 0.1, h, h + 0.35, C.trim, P);
+      for (let k = -w / 2 + 0.6; k < w / 2 - 0.4; k += 1.1) for (const f of [-1, 1]) {
+        if (Math.abs(cz) > Math.abs(cx)) D(cx + k, cz + f * w / 2 - 0.2, cx + k + 0.2, cz + f * w / 2 + 0.2, h - 0.9, h - 0.7, C.beam, M.wood);
+        else D(cx + f * w / 2 - 0.2, cz + k, cx + f * w / 2 + 0.2, cz + k + 0.2, h - 0.9, h - 0.7, C.beam, M.wood);
+      }
+    }
+    for (const sg of [1, -1]) {
+      const mx = 10 * sg, mz = -34 * sg;
+      D(mx - 1.6, mz - 1.6, mx + 1.6, mz + 1.6, 0, 19, C.wall, P); D(mx - 2.1, mz - 2.1, mx + 2.1, mz + 2.1, 15.5, 16.3, C.trim, P);
+      D(mx - 1.2, mz - 1.2, mx + 1.2, mz + 1.2, 19, 22.5, C.wall3, P); D(mx - 1.5, mz - 1.5, mx + 1.5, mz + 1.5, 22.5, 23, C.trim, P);
+      for (const [r, y0, y1] of [[1.2, 23, 23.8], [0.9, 23.8, 24.4], [0.5, 24.4, 24.9]]) D(mx - r, mz - r, mx + r, mz + r, y0, y1, [0.2, 0.5, 0.48], M.metal);
+      D(mx - 0.06, mz - 0.06, mx + 0.06, mz + 0.06, 24.9, 26, [0.85, 0.7, 0.3], M.metal);
+      const dx = -6 * sg, dz = -36 * sg;
+      D(dx - 5, dz - 5, dx + 5, dz + 5, 0, 9, C.wall2, P);
+      for (const [r, y0, y1] of [[3.8, 9, 10.2], [3.2, 10.2, 11.2], [2.4, 11.2, 12], [1.4, 12, 12.6]]) D(dx - r, dz - r, dx + r, dz + r, y0, y1, [0.86, 0.84, 0.78], P);
+    }
+    const rr = seeded(5);
+    for (let i = 0; i < 16; i++) {
+      const a = (i + 0.5) / 16 * Math.PI * 2, r = 95 + rr() * 40, w = 18 + rr() * 26, h = 10 + rr() * 22, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r;
+      // Tafelberg in Stufen: breiter Fuß, Hang, Plateau mit dunklerem Felsband
+      D(x - w / 2 - 6, z - w / 2 - 5, x + w / 2 + 6, z + w / 2 + 5, -2, h * 0.25, C.far.map(v => v * 0.95), M.sand);
+      D(x - w / 2 - 2.5, z - w / 2 - 2, x + w / 2 + 2.5, z + w / 2 + 2, -2, h * 0.6, C.far, M.sand);
+      D(x - w / 2, z - w / 2, x + w / 2, z + w / 2, -2, h, C.far.map(v => v * 1.04), M.sand);
+      D(x - w / 2 - 0.05, z - w / 2 - 0.05, x + w / 2 + 0.05, z + w / 2 + 0.05, h * 0.82, h * 0.9, C.far.map(v => v * 0.8), M.sand);
+    }
+    D(-190, -170, 190, 170, -1.4, -0.06, C.sand, M.sand); // Wüstenboden außerhalb der Mauer
+
     const sp = [[18, -16], [25.5, -16.5], [20.5, 3], [16, 16.5], [0, -18.2], [5.5, -1]];
     const spawns = [];
     for (const s of sp) { spawns.push([s[0], 1.5, s[1]]); spawns.push([-s[0], 1.5, -s[1]]); }
@@ -474,17 +621,47 @@
         for (const [a0, a1] of solidRuns(sd, A)) fbox(SD, sd, r, a0, a1, 0, 0.5, 0, 0.06, C.stone, M.stone);
       }
       if (st) for (let f = 0; f < F - 1; f++) stairs(st, f * fh, fh);
-      for (const rl of o.rails || []) S(rl[0], rl[1], rl[2], rl[3], fh, fh + 1.0, C.metal, M.metal);
+      // Fensterläden, Türrahmen und Vordächer (nur Optik)
+      for (const p of o.open || []) {
+        const yb = (p.f || 0) * fh;
+        if (p.y0 > 0 && o.shutters) for (const [a, b] of [[p.a - 0.52, p.a - 0.08], [p.b + 0.08, p.b + 0.52]]) {
+          fbox(SD, p.s, r, a, b, yb + p.y0, yb + p.y1, 0, 0.05, o.shutters, M.wood);
+          for (const k of [0.3, 0.6]) fbox(SD, p.s, r, a + 0.03, b - 0.03, yb + p.y0 + (p.y1 - p.y0) * k, yb + p.y0 + (p.y1 - p.y0) * k + 0.05, 0.05, 0.065, dk(o.shutters, 0.75), M.wood);
+        }
+        if (p.y0 === 0 && !(p.f || 0)) {
+          fbox(SD, p.s, r, p.a - 0.14, p.a, 0, p.y1 + 0.14, 0, 0.09, C.trim, M.plaster); fbox(SD, p.s, r, p.b, p.b + 0.14, 0, p.y1 + 0.14, 0, 0.09, C.trim, M.plaster);
+          if (o.canopy) {
+            fbox(SD, p.s, r, p.a - 0.35, p.b + 0.35, p.y1 + 0.32, p.y1 + 0.42, 0, 0.95, o.canopy, M.metal);
+            for (const a of [p.a - 0.3, p.b + 0.22]) fbox(SD, p.s, r, a, a + 0.08, p.y1 + 0.05, p.y1 + 0.32, 0, 0.6, C.dark, M.metal);
+          }
+        }
+      }
+      const top = F * fh + 0.3;
+      if (o.chimney) { const [cx, cz] = o.chimney; S(cx - 0.4, cz - 0.4, cx + 0.4, cz + 0.4, top, top + 1.4, C.brick, M.brick); SD(cx - 0.5, cz - 0.5, cx + 0.5, cz + 0.5, top + 1.4, top + 1.55, C.stone, M.stone); SD(cx - 0.2, cz - 0.2, cx + 0.2, cz + 0.2, top + 1.55, top + 1.75, C.dark, M.metal); }
+      if (o.ac) { const [ax, az] = o.ac; S(ax - 0.6, az - 0.45, ax + 0.6, az + 0.45, top, top + 0.75, [0.82, 0.82, 0.8], M.metal); SD(ax - 0.62, az - 0.3, ax + 0.62, az + 0.3, top + 0.15, top + 0.6, [0.3, 0.31, 0.33], M.metal); SD(ax - 0.4, az - 0.4, ax + 0.4, az + 0.4, top + 0.75, top + 0.79, C.dark, M.metal); }
+      if (o.hatch) { const [hx, hz] = o.hatch; SD(hx - 0.5, hz - 0.5, hx + 0.5, hz + 0.5, top, top + 0.12, C.metal, M.metal); }
+      // Geländer: Kollision als Kasten, Optik als Handlauf mit Stäben
+      for (const rl of o.rails || []) {
+        hide(true); S(rl[0], rl[1], rl[2], rl[3], fh, fh + 1.0, C.metal, M.metal); hide(false);
+        const ax = rl[2] - rl[0] > rl[3] - rl[1], A0 = ax ? rl[0] : rl[1], A1 = ax ? rl[2] : rl[3], c0 = ax ? (rl[1] + rl[3]) / 2 : (rl[0] + rl[2]) / 2;
+        const R2 = (a0, a1, w, y0, y1, c) => ax ? SD(a0, c0 - w, a1, c0 + w, y0, y1, c, M.wood) : SD(c0 - w, a0, c0 + w, a1, y0, y1, c, M.wood);
+        R2(A0, A1, 0.06, fh + 0.92, fh + 1.0, C.wood); R2(A0, A1, 0.03, fh + 0.05, fh + 0.12, C.wood);
+        for (let a = A0; a < A1 - 0.02; a += 0.24) R2(a, Math.min(A1, a + 0.04), 0.02, fh, fh + 0.92, C.dark);
+      }
     }
     function stairs(st, yb, H) {
-      const n = Math.ceil(H / 0.27), rise = H / n;
+      const n = Math.ceil(H / 0.27), rise = H / n, c = st.c || C.stone, m = st.m || M.stone, lz = (a, b, k) => a + (b - a) * k;
+      const tread = st.m === M.wood ? [c[0] * 0.78, c[1] * 0.78, c[2] * 0.78] : C.stoneL;
       for (let i = 0; i < n; i++) {
         const k0 = i / n, k1 = (i + 1) / n, top = yb + rise * (i + 1);
-        const lz = (a, b, k) => a + (b - a) * k;
-        if (st.dir === '+z') S(st.x0, lz(st.z0, st.z1, k0), st.x1, lz(st.z0, st.z1, k1), yb, top, C.stone, M.stone);
-        else if (st.dir === '-z') S(st.x0, lz(st.z1, st.z0, k1), st.x1, lz(st.z1, st.z0, k0), yb, top, C.stone, M.stone);
-        else if (st.dir === '+x') S(lz(st.x0, st.x1, k0), st.z0, lz(st.x0, st.x1, k1), st.z1, yb, top, C.stone, M.stone);
-        else S(lz(st.x1, st.x0, k1), st.z0, lz(st.x1, st.x0, k0), st.z1, yb, top, C.stone, M.stone);
+        let r;
+        if (st.dir === '+z') r = [st.x0, lz(st.z0, st.z1, k0), st.x1, lz(st.z0, st.z1, k1)];
+        else if (st.dir === '-z') r = [st.x0, lz(st.z1, st.z0, k1), st.x1, lz(st.z1, st.z0, k0)];
+        else if (st.dir === '+x') r = [lz(st.x0, st.x1, k0), st.z0, lz(st.x0, st.x1, k1), st.z1];
+        else r = [lz(st.x1, st.x0, k1), st.z0, lz(st.x1, st.x0, k0), st.z1];
+        S(r[0], r[1], r[2], r[3], yb, top, c, m);
+        // Trittstufe als eigene, leicht vorstehende Platte (nur Optik)
+        SD(r[0] + 0.02, r[1] + 0.02, r[2] - 0.02, r[3] - 0.02, top, top + 0.025, tread, m);
       }
     }
     const CARM = ['kk:car_sedan', 'kk:car_police', 'kk:car_stationwagon', 'kk:car_taxi', 'kk:car_hatchback', 'kk:car_sedan'];
@@ -532,6 +709,39 @@
       SD(ex - 0.25, ez - 0.25, ex + 0.25, ez + 0.25, y + 4.72, y + 4.9, C.lamp, M.lamp);
     }
     const walk = (x0, z0, x1, z1) => S(x0, z0, x1, z1, 0, 0.15, C.walk, M.tiles);
+    // ---- Kleinbauten: Kollision bleibt ein schlichter Kasten, die Optik kommt aus mehreren Teilen
+    const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+    // Parkbank längs der längeren Seite; back = +1/−1: Lehne auf der Seite mit größerem/kleinerem Wert quer zur Bank
+    function bench(x0, z0, x1, z1, y, back, seat) {
+      const ax = x1 - x0 >= z1 - z0, A0 = ax ? x0 : z0, A1 = ax ? x1 : z1, B0 = ax ? z0 : x0, B1 = ax ? z1 : x1;
+      const Rb = (a0, b0, a1, b1, y0, y1, c, m) => ax ? SD(a0, b0, a1, b1, y0, y1, c, m) : SD(b0, a0, b1, a1, y0, y1, c, m);
+      const wood = seat || C.wood, bk = back > 0 ? B1 - 0.07 : B0 + 0.01;
+      hide(true); S(x0, z0, x1, z1, y, y + 0.47, wood, M.wood); hide(false);
+      const legs = [A0 + 0.1, A1 - 0.18]; if (A1 - A0 > 2.4) legs.push((A0 + A1) / 2 - 0.04);
+      for (const a of legs) {
+        Rb(a, B0 + 0.04, a + 0.08, B1 - 0.04, y, y + 0.08, C.dark, M.metal);
+        Rb(a, B0 + 0.1, a + 0.08, B0 + 0.18, y, y + 0.4, C.dark, M.metal); Rb(a, B1 - 0.18, a + 0.08, B1 - 0.1, y, y + 0.4, C.dark, M.metal);
+        Rb(a, bk, a + 0.08, bk + 0.06, y + 0.4, y + 0.92, C.dark, M.metal);
+      }
+      const w = (B1 - B0) / 3;
+      for (let i = 0; i < 3; i++) Rb(A0, B0 + i * w + 0.015, A1, B0 + (i + 1) * w - 0.03, y + 0.4, y + 0.47, wood, M.wood);
+      for (const h of [0.56, 0.75]) Rb(A0 + 0.02, bk - 0.005, A1 - 0.02, bk + 0.055, y + h, y + h + 0.13, wood, M.wood);
+    }
+    const crate = K.crate;
+    // Betonleitwand (New-Jersey-Profil) mit rot-weißen Reflektoren
+    function jersey(x0, z0, x1, z1, y) {
+      const ax = x1 - x0 >= z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = ax ? z1 - z0 : x1 - x0;
+      const tier = (w, y0, y1) => ax ? S(x0, cz - w / 2, x1, cz + w / 2, y + y0, y + y1, C.concrete, M.concrete) : S(cx - w / 2, z0, cx + w / 2, z1, y + y0, y + y1, C.concrete, M.concrete);
+      tier(W, 0, 0.14); tier(W * 0.72, 0.14, 0.34); tier(W * 0.46, 0.34, 0.9);
+      const L0 = ax ? x0 : z0, L1 = ax ? x1 : z1, h = W * 0.23 + 0.008;
+      for (let a = L0 + 0.25, i = 0; a + 0.3 < L1; a += 0.6, i++) {
+        const c = i % 2 ? [0.95, 0.95, 0.92] : [0.8, 0.12, 0.1];
+        if (ax) { SD(a, cz - h, a + 0.3, cz - h + 0.01, y + 0.62, y + 0.74, c, M.paint); SD(a, cz + h - 0.01, a + 0.3, cz + h, y + 0.62, y + 0.74, c, M.paint); }
+        else { SD(cx - h, a, cx - h + 0.01, a + 0.3, y + 0.62, y + 0.74, c, M.paint); SD(cx + h - 0.01, a, cx + h, a + 0.3, y + 0.62, y + 0.74, c, M.paint); }
+      }
+    }
+    // Abfalleimer (Möbel-Modell) mit schmaler Kollision
+    function bin(x, z, y) { hide(true); S(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y, y + 0.85, C.dark, M.metal); hide(false); SQ('fu:trashcan', x, z, 0, 0.85, { y }); }
     // Häuserblock aus Kenney-Gebäuden: nebeneinander entlang der Straßenseite 'front' (n, s, w, e).
     // Kollision = ein Kasten je Gebäude (Grundfläche x Modellhöhe); die Kästen sind gleichzeitig die Ersatzgrafik.
     const RY = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 };
@@ -550,16 +760,36 @@
 
     // ---- Platz in der Mitte (selbstsymmetrisch -> B statt S)
     B(-11, -9, 11, 9, 0, 0.15, C.plaza, M.stone);
-    B(-2, -2, 2, 2, 0.15, 0.75, C.stone, M.stone);
-    B(-1.3, -1.3, 1.3, 1.3, 0.75, 2.3, C.stone, M.stone);
-    B(-0.5, -0.5, 0.5, 0.5, 2.3, 6.4, C.stoneL, M.stone);
-    K.D(-0.75, -0.75, 0.75, 0.75, 6.4, 6.9, [0.45, 0.36, 0.2], M.metal);
+    // Brunnen: achteckiges Becken mit Rand und Wasser, Sockel, Säule mit Bronzefigur, vier Wasserspeier
+    {
+      const D = K.D, bronze = [0.45, 0.36, 0.2], water = [0.22, 0.45, 0.52];
+      B(-2.3, -1.35, 2.3, 1.35, 0.15, 0.45, C.stone, M.stone); B(-1.35, -2.3, 1.35, 2.3, 0.15, 0.45, C.stone, M.stone); B(-1.95, -1.95, 1.95, 1.95, 0.15, 0.45, C.stone, M.stone);
+      D(-2.05, -1.2, 2.05, 1.2, 0.45, 0.6, water, M.glass); D(-1.2, -2.05, 1.2, 2.05, 0.45, 0.6, water, M.glass); D(-1.75, -1.75, 1.75, 1.75, 0.45, 0.6, water, M.glass);
+      const rim = (x0, z0, x1, z1) => B(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), 0.45, 0.78, C.stoneL, M.stone);
+      for (const g of [-1, 1]) { rim(g * 1.95, -1.35, g * 2.3, 1.35); rim(-1.35, g * 1.95, 1.35, g * 2.3); }
+      for (const gx of [-1, 1]) for (const gz of [-1, 1]) { rim(gx * 1.65, gz * 1.35, gx * 1.95, gz * 1.95); rim(gx * 1.35, gz * 1.65, gx * 1.65, gz * 1.95); }
+      B(-1.05, -1.05, 1.05, 1.05, 0.15, 1.15, C.stone, M.stone);
+      D(-1.12, -1.12, 1.12, 1.12, 1.05, 1.2, C.stoneL, M.stone);
+      B(-0.75, -0.75, 0.75, 0.75, 1.2, 2.3, C.stone, M.stone);
+      B(-0.42, -0.42, 0.42, 0.42, 2.3, 5.4, C.stoneL, M.stone);
+      D(-0.52, -0.52, 0.52, 0.52, 2.3, 2.55, C.stone, M.stone); D(-0.62, -0.62, 0.62, 0.62, 5.4, 5.65, C.stone, M.stone);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ox = dx * 0.75, oz = dz * 0.75;
+        D(Math.min(ox, ox + dx * 0.32) - 0.07 * !dx, Math.min(oz, oz + dz * 0.32) - 0.07 * !dz, Math.max(ox, ox + dx * 0.32) + 0.07 * !dx, Math.max(oz, oz + dz * 0.32) + 0.07 * !dz, 1.72, 1.86, bronze, M.metal);
+        D(ox + dx * 0.36 - 0.05, oz + dz * 0.36 - 0.05, ox + dx * 0.36 + 0.05, oz + dz * 0.36 + 0.05, 0.6, 1.76, [0.75, 0.88, 0.95], M.glass);
+      }
+      D(-0.32, -0.22, 0.32, 0.22, 5.65, 5.8, bronze, M.metal); D(-0.2, -0.14, 0.2, 0.14, 5.8, 6.55, bronze, M.metal);
+      D(-0.12, -0.11, 0.12, 0.11, 6.55, 6.85, bronze, M.metal); D(-0.42, -0.06, 0.42, 0.06, 6.25, 6.36, bronze, M.metal);
+    }
     S(5, -7.5, 8.5, -6.5, 0.15, 0.75, C.concrete, M.concrete);
     S(5.1, -7.4, 8.4, -6.6, 0.75, 1.25, C.hedge, M.grass);
     S(5, 6.5, 8.5, 7.5, 0.15, 0.75, C.concrete, M.concrete);
     S(5.1, 6.6, 8.4, 7.4, 0.75, 1.25, C.hedge, M.grass);
-    S(7, -2.5, 7.6, 2.5, 0.15, 1.1, C.stone, M.stone);
-    S(2.5, -6.2, 4.3, -5.7, 0.15, 0.6, C.wood, M.wood);
+    S(7, -2.5, 7.6, 2.5, 0.15, 1.0, C.stone, M.stone);
+    SD(6.94, -2.56, 7.66, 2.56, 1.0, 1.1, C.stoneL, M.stone);
+    hide(true); S(7, -2.5, 7.6, 2.5, 1.0, 1.1, C.stoneL, M.stone); hide(false);
+    bench(2.5, -6.2, 4.3, -5.7, 0.15, -1);
+    bin(9.4, -5.6, 0.15);
     tree(9.7, -7.8, 0.15);
     lamp(10.4, 3, 0.15, 0, -1);
     lamp(-3, -8.5, 0.15, 1, 0);
@@ -576,20 +806,31 @@
     for (let x = 24.4; x < 29.6; x += 1) SD(x, -8.8, x + 0.5, -7.2, 0, 0.012, C.mark, M.mark);
     car(16, -3.6, true, C.cars[0]);
     car(39, 3.5, true, C.cars[2]);
-    // Lieferwagen
-    S(18.6, 0.5, 23.6, 3.0, 0.4, 2.9, C.plW, M.metal);
-    S(17, 0.6, 18.6, 2.9, 0.4, 1.3, C.cars[1], M.paint);
-    S(17.15, 0.65, 18.4, 2.85, 1.3, 2.1, C.glass, M.glass);
-    for (const a of [17.8, 21.8]) for (const b of [0.38, 2.82]) SD(a - 0.4, b, a + 0.4, b + 0.3, 0, 0.75, C.dark, M.plain);
-    S(25, -0.3, 28.6, 0.3, 0, 0.9, C.concrete, M.concrete);
+    // Lieferwagen (Lkw-Modell; Kollision: Kastenaufbau und Fahrerhaus)
+    hide(true);
+    S(18.9, 0.5, 23.7, 3.0, 0.45, 2.95, C.plW, M.metal); S(17.0, 0.6, 18.9, 2.9, 0.45, 2.2, C.cars[1], M.paint);
+    hide(false);
+    SQ('zv:Vehicle_Truck', 20.35, 1.75, -Math.PI / 2, [2.5, null, 6.7]);
+    jersey(25, -0.3, 28.6, 0.3, 0);
     car(25.4, -28, false, C.cars[1]);
     car(28.6, 16, false, C.cars[3]);
     car(1.6, -22, false, C.cars[5]);
-    S(-3, -14, -0.6, -13.4, 0, 0.9, C.concrete, M.concrete);
-    // Bushaltestelle
+    jersey(-3, -14, -0.6, -13.4, 0);
+    // Gullydeckel und Straßeneinläufe (nur Optik)
+    for (const [x, z] of [[25.6, -24], [28.4, 21.5], [1.4, -30], [36, 1.8], [15, -1.6]]) { SD(x - 0.38, z - 0.38, x + 0.38, z + 0.38, 0, 0.014, [0.2, 0.2, 0.21], M.metal); SD(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0, 0.018, [0.26, 0.26, 0.27], M.metal); }
+    for (const [x, z, ax] of [[24.1, -16, 0], [29.9, 30, 0], [18, -4.9, 1], [40, 4.9, 1]]) for (let i = 0; i < 5; i++) ax ? SD(x + i * 0.14, z - 0.2, x + i * 0.14 + 0.07, z + 0.2, 0, 0.015, C.dark, M.metal) : SD(x - 0.2, z + i * 0.14, x + 0.2, z + i * 0.14 + 0.07, 0, 0.015, C.dark, M.metal);
+    // Bushaltestelle: Glasrückwand mit Seitenscheibe, Werbevitrine, Dach mit farbiger Blende, Bank, Haltestellenschild
     S(34, 6.45, 38, 6.55, 0.15, 2.4, C.glass, M.glass);
+    S(33.95, 5.55, 34.05, 6.45, 0.15, 2.4, C.glass, M.glass);
+    S(37.85, 5.7, 38.15, 6.45, 0.15, 2.3, C.dark, M.metal);
+    SD(37.83, 5.78, 37.85, 6.37, 0.5, 2.15, [1, 0.9, 0.72], M.lamp); SD(38.15, 5.78, 38.17, 6.37, 0.5, 2.15, [0.75, 0.9, 1], M.lamp);
+    for (const x of [33.92, 35.95, 38.0]) SD(x, 6.38, x + 0.08, 6.62, 0.15, 2.4, C.dark, M.metal);
     S(33.8, 5.3, 38.2, 6.6, 2.4, 2.55, C.metal, M.metal);
-    S(34.5, 6.0, 37.5, 6.4, 0.15, 0.6, C.wood, M.wood);
+    SD(33.78, 5.26, 38.22, 5.31, 2.35, 2.6, C.cBlue, M.paint); SD(33.85, 5.35, 38.15, 6.55, 2.38, 2.4, [0.9, 0.95, 1], M.lamp);
+    bench(34.5, 6.0, 37.5, 6.4, 0.15, 1);
+    S(33.15, 5.45, 33.25, 5.55, 0.15, 2.9, C.dark, M.metal);
+    SD(32.95, 5.47, 33.45, 5.53, 2.35, 2.85, [0.95, 0.78, 0.1], M.paint); SD(33.05, 5.44, 33.35, 5.56, 2.45, 2.75, [0.1, 0.45, 0.25], M.paint);
+    bin(29.0 + 2.2, -6.0, 0.15); bin(31.6, 8.4, 0.15);
     for (const x of [14, 33]) { lamp(x, -6.7, 0.15, 0, 1); lamp(x + 6, 6.7, 0.15, 0, -1); }
     lamp(23.4, -20, 0.15, 1, 0); lamp(23.4, 24, 0.15, 1, 0); lamp(4.9, -26, 0.15, -1, 0);
 
@@ -607,23 +848,24 @@
     SQ('kk:firehydrant', 23.6, -30, 0, 0.75, { y: 0.15, org: true });
     S(23.6, -5.4, 23.8, -5.2, 0.15, 4.3, C.dark, M.metal); SQ('kk:trafficlight_B', 23.7, -5.3, Math.PI / 2, 4.2, { y: 0.15, org: true });
     S(30.2, 5.2, 30.4, 5.4, 0.15, 4.3, C.dark, M.metal); SQ('kk:trafficlight_B', 30.3, 5.3, -Math.PI / 2, 4.2, { y: 0.15, org: true });
-    S(19.5, -27.4, 20.7, -26.2, 0, 1.0, C.wood, M.wood);
-    S(20.7, -27.4, 21.9, -26.2, 0, 1.0, C.wood, M.wood);
-    S(20.1, -27.3, 21.3, -26.3, 1.0, 2.0, C.wood, M.wood);
-    S(10.7, -19, 11.5, -18, 0, 1.0, C.wood, M.wood);
+    crate(19.5, -27.4, 20.7, -26.2, 0, 1.0);
+    crate(20.7, -27.4, 21.9, -26.2, 0, 1.0, [0.6, 0.45, 0.28]);
+    crate(20.1, -27.3, 21.3, -26.3, 1.0, 2.0);
+    crate(10.7, -19, 11.5, -18, 0, 1.0, [0.6, 0.45, 0.28]);
     // Wohnhaus (begehbar, 2 Stockwerke)
     house([13, -23, 22, -9], {
-      floors: 2, fh: 3.4, c: C.plY, m: M.plaster,
+      floors: 2, fh: 3.4, c: C.plY, m: M.plaster, shutters: [0.27, 0.45, 0.33], canopy: C.metal, chimney: [14.2, -21.8], ac: [19.4, -11.4], hatch: [17, -16],
       open: [
         { s: 's', a: 16, b: 17.6, f: 0, y0: 0, y1: 2.3 }, { s: 's', a: 13.8, b: 15, f: 0, y0: 1.0, y1: 2.2 }, { s: 's', a: 19.2, b: 20.4, f: 0, y0: 1.0, y1: 2.2 },
         { s: 's', a: 14, b: 15.2, f: 1, y0: 1.0, y1: 2.2 }, { s: 's', a: 16.4, b: 17.6, f: 1, y0: 1.0, y1: 2.2 }, { s: 's', a: 19.2, b: 20.4, f: 1, y0: 1.0, y1: 2.2 },
         { s: 'w', a: -15, b: -13.4, f: 0, y0: 0, y1: 2.3 }, { s: 'w', a: -20, b: -18.8, f: 1, y0: 1.0, y1: 2.2 }, { s: 'w', a: -13.5, b: -12.3, f: 1, y0: 1.0, y1: 2.2 },
-        { s: 'e', a: -20.5, b: -19.3, f: 0, y0: 1.0, y1: 2.2 }, { s: 'e', a: -13, b: -11.8, f: 0, y0: 1.0, y1: 2.2 },
+        { s: 'e', a: -16.8, b: -15.6, f: 0, y0: 1.0, y1: 2.2 }, { s: 'e', a: -13, b: -11.8, f: 0, y0: 1.0, y1: 2.2 },
         { s: 'e', a: -21.4, b: -20.2, f: 1, y0: 1.0, y1: 2.2 }, { s: 'e', a: -16.5, b: -15.3, f: 1, y0: 1.0, y1: 2.2 }, { s: 'e', a: -12, b: -10.8, f: 1, y0: 1.0, y1: 2.2 },
         { s: 'n', a: 15, b: 16.2, f: 0, y0: 1.0, y1: 2.2 }, { s: 'n', a: 15, b: 16.2, f: 1, y0: 1.0, y1: 2.2 }, { s: 'n', a: 18, b: 19.2, f: 1, y0: 1.0, y1: 2.2 }
       ],
-      stairs: { x0: 19.9, z0: -21.8, x1: 21.7, z1: -17.6, dir: '+z' },
-      rails: [[19.75, -21.95, 19.9, -18.3], [19.75, -21.95, 21.7, -21.8]]
+      // Treppe an der Ostwand: unten im Wohnraum (z −18), oben an der Nordwand; Ausstieg nach Westen über der Küche
+      stairs: { x0: 19.9, z0: -22.7, x1: 21.7, z1: -18.0, dir: '-z', c: C.wood, m: M.wood },
+      rails: [[19.75, -21.7, 19.9, -17.85], [19.75, -18.0, 21.7, -17.85]]
     });
     // Einrichtung (Kenney Furniture Kit). Große Möbel haben Kollisionskästen, Kleinkram ist reine Optik.
     const FY = 0.05, F2 = 3.4;
@@ -670,10 +912,16 @@
     SQ('zk:TrafficCone_1', 32.7, -20.6, 0.3, 0.67); SQ('zk:TrafficCone_2', 32.6, -17.4, 1.2, 0.74); SQ('zk:TrafficCone_1', 33.4, -19.0, 2.0, 0.67);
     SQ('rd:construction_light', 32.15, -21.25, Math.PI / 2, 0.45, { y: 1.1 }); SQ('rd:construction_light', 32.15, -17.25, Math.PI / 2, 0.45, { y: 1.1 });
     SQ('zk:Pallet', 36.2, -11.3, 0.2, [0.9, null, 1.2]); SQ('zk:Pallet_Broken', 36.4, -12.6, 1.3, [0.9, null, 1.2]); SQ('zk:CinderBlock', 35.6, -11.0, 0.5, 0.25, { y: 0.15 });
-    S(33, -12, 34.2, -10.8, 0, 1.1, C.wood, M.wood);
+    crate(33, -12, 34.2, -10.8, 0, 1.1);
     S(37.4, -28, 39, -16, 3.0, 3.2, C.wood, M.wood);
     for (const z of [-28, -22, -16.2]) S(37.4, z, 37.56, z + 0.16, 0, 3.0, C.metal, M.metal);
-    S(37.4, -28, 37.5, -16.6, 3.2, 4.2, C.metal, M.metal);
+    hide(true); S(37.4, -28, 37.5, -16.6, 3.2, 4.2, C.metal, M.metal); hide(false);
+    // Gerüst: Geländer mit Hand- und Knieleiste, Bordbrett, Querriegel und Planken (nur Optik)
+    for (const [y0, y1] of [[4.12, 4.2], [3.62, 3.68]]) SD(37.4, -28, 37.5, -16.6, y0, y1, C.metal, M.metal);
+    SD(37.38, -28, 37.42, -16.6, 3.2, 3.35, [0.85, 0.55, 0.15], M.wood);
+    for (let z = -28; z <= -16.6; z += 2.85) SD(37.42, z, 37.48, z + 0.06, 3.2, 4.2, C.metal, M.metal);
+    for (const y of [1.0, 2.0]) SD(37.42, -28, 37.54, -16.04, y, y + 0.06, C.metal, M.metal);
+    for (let z = -27.9; z < -16.1; z += 0.6) SD(37.45, z, 38.98, z + 0.55, 3.2, 3.215, z % 1.2 ? C.wood : [0.62, 0.45, 0.27], M.wood);
     stairs({ x0: 37.6, z0: -16, x1: 39, z1: -11.4, dir: '-z' }, 0, 3.2);
 
     // ---- Südost-Viertel: Park, Café, Parkplatz
@@ -683,9 +931,14 @@
     S(19.2, 12.4, 19.8, 16.5, 0.15, 1.2, C.hedge, M.grass);
     for (const p of [[12, 14.5], [15.75, 14.5], [12, 18.25], [15.75, 18.25]]) S(p[0], p[1], p[0] + 0.25, p[1] + 0.25, 0.15, 2.9, C.wood, M.wood);
     S(11.6, 14.1, 16.4, 19.1, 2.9, 3.15, [0.5, 0.3, 0.22], M.roof);
-    SD(12.4, 14.9, 15.6, 18.3, 3.15, 3.5, [0.5, 0.3, 0.22], M.roof);
-    tree(8, 15.2, 0.15); tree(19, 13.6, 0.15); tree(18.5, 18.6, 0.15); tree(8.8, 20, 0.15);
-    S(7, 17, 8.8, 17.5, 0.15, 0.6, C.wood, M.wood);
+    // Pavillondach in Stufen mit Spitze, Zierblende unter der Traufe, Geländer zwischen den Pfosten
+    for (let i = 0; i < 4; i++) { const k = 0.3 + i * 0.5; SD(11.6 + k, 14.1 + k, 16.4 - k, 19.1 - k, 3.15 + i * 0.2, 3.35 + i * 0.2, dk([0.5, 0.3, 0.22], 1 - i * 0.05), M.roof); }
+    SD(13.92, 16.52, 14.08, 16.68, 3.95, 4.5, C.dark, M.metal);
+    SD(11.65, 14.15, 16.35, 19.05, 2.72, 2.9, C.trim, M.wood);
+    for (const [x0, z0, x1, z1] of [[12.25, 14.55, 15.75, 14.67], [12.25, 18.33, 15.75, 18.45], [15.83, 14.75, 15.92, 18.25]]) { SD(x0, z0, x1, z1, 0.95, 1.03, C.trim, M.wood); SD(x0, z0, x1, z1, 0.15, 0.22, C.trim, M.wood); }
+    bench(12.35, 15.6, 12.85, 17.6, 0.15, -1);
+    tree(8, 15.2, 0.15); tree(19, 13.6, 0.15); tree(19.3, 18.9, 0.15); tree(8.8, 20, 0.15);
+    bench(7, 17, 8.8, 17.5, 0.15, 1);
     lamp(11.4, 21.5, 0.15, 1, 0);
     for (const [x, z, r] of [[9, 13.3, 0], [10.4, 13.2, 1.3], [14, 20.4, 2.2], [20.6, 13.6, 0.7], [20.8, 15.6, 2.9], [6.4, 19.5, 1.8]]) SQ(r > 1.5 ? 'nt:Flowers' : 'nt:Plant_1', x, z, r, r > 1.5 ? 0.6 : 0.45, { y: 0.15 });
     house([8, 25, 20, 36], {
@@ -697,7 +950,11 @@
         { s: 's', a: 10, b: 11.4, y0: 0, y1: 2.4 }, { s: 's', a: 15, b: 17.5, y0: 0.9, y1: 2.6 }
       ]
     });
-    SD(8.6, 24.0, 19.6, 25.0, 2.8, 2.9, C.awnR, M.plain);
+    for (let x = 8.6, i = 0; x < 19.59; x += 0.55, i++) {
+      const c = i % 2 ? [0.95, 0.93, 0.88] : C.awnR, x1 = Math.min(19.6, x + 0.55);
+      SD(x, 24.5, x1, 25.0, 2.92, 3.0, c, M.plain); SD(x, 24.0, x1, 24.5, 2.82, 2.9, c, M.plain); SD(x, 23.96, x1, 24.0, 2.62, 2.86, c, M.plain);
+    }
+    for (const [a, b] of [[9, 12.2], [15.6, 19.2]]) { SD(a, 24.72, b, 25.0, 0.6, 0.88, C.wood, M.wood); for (let x = a + 0.35; x < b - 0.2; x += 0.6) SQ('nt:Flowers', x, 24.86, x * 3.1, 0.38, { y: 0.88 }); }
     hide(true);
     S(15.5, 32, 19.5, 33, 0.05, 1.1, C.wood, M.wood);
     S(10, 27, 11, 28, 0.05, 0.75, C.wood, M.wood);
@@ -770,7 +1027,8 @@
     });
     [[60, -62, 'skyscraper-b'], [-14, -68, 'skyscraper-d'], [82, -20, 'skyscraper-c'], [30, -74, 'skyscraper-e']].forEach(([x, z, k], i) => SP(k, x, z, RY.s, [8.5, 8.5, 8.5], i % 3, { far: true }));
     // Sonnenschirme auf dem Platz
-    S(4.75, 4.15, 4.85, 4.25, 0.15, 2.4, C.dark, M.metal); S(4.0, 3.4, 5.6, 5.0, 0.15, 0.95, C.wood, M.wood);
+    S(4.75, 4.15, 4.85, 4.25, 0.15, 2.4, C.dark, M.metal); hide(true); S(4.15, 3.55, 5.45, 4.85, 0.15, 0.95, C.wood, M.wood); hide(false); // Tisch gehört zum Schirm-Modell
+    for (const [dx, dz, ry] of [[1.05, 0, -Math.PI / 2], [-1.05, 0, Math.PI / 2], [0, 1.05, Math.PI]]) SQ('fu:chairCushion', 4.8 + dx, 4.2 + dz, ry, 0.95, { y: 0.15 });
     K.hide(true); SD(3.5, 2.9, 6.1, 5.5, 2.2, 2.6, C.awnR, M.plain); K.hide(false);
     SP('parasol-a', 4.8, 4.2, 0.4, [7.5, 6.2, 7.5], 0, { y: 0.15 }, 1);
     const spawnsHalf = [[11.9, -35], [35, -21], [43, -2], [27, -20], [17.5, -14], [12, 31.5], [40, 16.5], [-1.5, -32], [10.5, 17]];
@@ -1216,7 +1474,8 @@
         b(tx - 1.6 * sd, tz - 1.45, tx - 1.45 * sd, tz + 1.45, py + 0.2, py + 1.1, C.wood, M.wood);
         for (const [ox, oz] of [[-1.55, -1.55], [1.4, -1.55], [-1.55, 1.4], [1.4, 1.4]]) d(tx + ox, tz + oz, tx + ox + 0.15, tz + oz + 0.15, py + 1.1, py + 2.6, C.wood2, M.wood);
         d(tx - 2, tz - 2, tx + 2, tz + 2, py + 2.6, py + 2.85, C.olive2, M.wood);
-        stairs(X(tx + 1.6 * sd + (sd > 0 ? 0 : 0)), tz, sd * sx, 0, 1.2, y, 11, 0.4, 0.5, C.wood2, M.wood);
+        // Treppe steigt zum Turm hin an: unterste Stufe außen, oberste an der offenen Plattformseite
+        stairs(X(tx + sd * (1.6 + 11 * 0.5)), tz, -sd * sx, 0, 1.2, y, 11, 0.4, 0.5, C.wood2, M.wood);
       }
       // HESCO-Sperren und Container im Hof
       for (let i = 0; i < 6; i++) b(76 + i * 1.1, -47.5, 77 + i * 1.1, -46.5, y, y + 1.4, C.sand, M.sand);
@@ -1376,7 +1635,7 @@
       for (let i = 0; i < 26; i++) { const x = -34 + r() * 68, z = -92 + r() * 30; Q(i % 3 ? 'nt:Bush_1' : 'nt:Bush_2', x, z, r() * 6, 1.1, { y: H(x, z) - 0.1 }); }
       for (const [x, z, ry] of [[-6, -70, 0.3], [10, -84, 1.2]]) { const yy = H(x, z) - 0.1; Q('nt:WoodLog', x, z, ry, [3.4, null, null], { y: yy }); hide(true); B(x - 1.7, z - 0.4, x + 1.7, z + 0.4, yy, yy + 0.6, C.wood, M.wood); hide(false); }
       // Jägerhochsitz auf der Lichtung
-      { const x = 4, z = -76, yy = H(x, z); for (const [ox, oz] of [[-1, -1], [0.8, -1], [-1, 0.8], [0.8, 0.8]]) B(x + ox, z + oz, x + ox + 0.2, z + oz + 0.2, yy - 0.5, yy + 3.4, C.wood2, M.wood); B(x - 1.1, z - 1.1, x + 1.1, z + 1.1, yy + 3.4, yy + 3.6, C.wood, M.wood); B(x - 1.1, z - 1.1, x + 1.1, z - 0.95, yy + 3.6, yy + 4.4, C.wood, M.wood); stairs(x - 1.1, z, -1, 0, 0.9, yy - 0.3, 9, 0.41, 0.45, C.wood2, M.wood); }
+      { const x = 4, z = -76, yy = H(x, z); for (const [ox, oz] of [[-1, -1], [0.8, -1], [-1, 0.8], [0.8, 0.8]]) B(x + ox, z + oz, x + ox + 0.2, z + oz + 0.2, yy - 0.5, yy + 3.4, C.wood2, M.wood); B(x - 1.1, z - 1.1, x + 1.1, z + 1.1, yy + 3.4, yy + 3.6, C.wood, M.wood); B(x - 1.1, z - 1.1, x + 1.1, z - 0.95, yy + 3.6, yy + 4.4, C.wood, M.wood); stairs(x - 1.1 - 9 * 0.45, z, 1, 0, 0.9, yy - 0.3, 9, 0.41, 0.45, C.wood2, M.wood); }
       // verstreute Bäume und Felsen auf den Hügeln
       const loose = [[-52, 6], [-58, 20], [-44, 22], [52, 6], [58, 20], [44, 22], [-66, -78], [-56, -90], [-72, -88], [66, -78], [56, -90], [72, -88], [-104, -10], [104, -10], [-84, 26], [84, 26], [-46, -10], [46, -10], [-20, 18], [22, 16], [-60, -14], [60, -14], [-112, 34], [112, 32]];
       loose.forEach(([x, z], i) => plant(FT[i % FT.length][0], x, z, i * 1.7, 7 + (i % 3), 0.3));
