@@ -6,7 +6,7 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Karten:** Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius, Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
 - **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen** und **Langschwert**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
-- **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden, Patronen einzeln, Revolvertrommel, Pumpe, Kammerstängel)
+- **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
 - **Spielerfiguren:** Soldaten aus runden Formen mit Tarnmuster in der Spielerfarbe, Plattenträger mit Magazintaschen, Rucksack, Armbinde, Helm mit Schutzbrille; Arme greifen per IK an die Waffe, Beine laufen mit Kniegelenken, eigene Posen für Ducken, Springen und Rutschen
 - **Grafik:** Low-Poly-Stil mit flächigen Materialien, Echtzeit-Schatten, spiegelnde Fenster, Himmel mit Wolken, drei Qualitätsstufen (Standard: Mittel)
 - **Utility:** HE-, Blend- und Rauchgranate, Medipacks
@@ -165,7 +165,8 @@ Auf **Küstenland** stehen Quads: in jedem Lager zwei zivile und ein Militär-Qu
 | Panzerung | 240 | 340 |
 | Bewaffnung | Beifahrer schießt mit der eigenen Waffe | drehbares MG mit endloser Munition, überhitzt bei Dauerfeuer |
 
-- **Fahrer:** W/S Gas und Bremse (rückwärts), A/D lenken, Leertaste Handbremse. Die Kamera schaut von hinten; mit der Maus schaust du dich um, nach kurzer Zeit schwenkt sie wieder hinter das Quad. Bergauf wird das Quad langsamer, über Kuppen springt es.
+- **Fahrer:** W/S Gas und Bremse (rückwärts), A/D lenken, Leertaste Handbremse. Die Kamera schaut von hinten; mit der Maus schaust du dich um, nach kurzer Zeit schwenkt sie wieder hinter das Quad. Bergauf wird das Quad langsamer, über Kuppen springt es. Die Reifen haben echte Haftung: In schnellen Kurven rutscht das Quad etwas, es neigt sich nach außen und taucht beim Bremsen ein; an Wänden schrammt es entlang.
+- **Driften:** Bei Tempo (ab gut 20 km/h) **Leertaste + Lenken** – das Heck bricht aus. Weiter in die Kurve lenken hält den Driftwinkel, Gas hält das Tempo, **Gegenlenken** fängt den Drift ab. Wer länger als eine Sekunde driftet und dann abfängt, bekommt einen **Drift-Boost** (kurz bis 20 % schneller). Die Anzeige unten zeigt „DRIFT x,x s“, ✦ = Boost bereit. Andere sehen Reifenqualm und hören das Quietschen. Touch: Bremse-Knopf + Stick seitlich.
 - **MG-Schütze:** Maus dreht das MG, Linksklick feuert. Wer zu lange durchhält, muss warten, bis der Lauf abgekühlt ist. Ohne Schützen zeigt das MG starr nach vorne und dreht mit dem Quad mit.
 - **Springen:** Über Kuppen und Schanzen hebt das Quad ab, wenn es schnell genug ist. Harte Landungen bremsen.
 - **Beifahrer:** schaut aus den eigenen Augen und schießt ganz normal (auch Granaten und Raketenwerfer).
@@ -244,6 +245,13 @@ In der Lobby **Zombies** wählen – die Karte „Tankstelle“ wird automatisch
 - **Gun Game:** Zwei Kills mit der Stufenwaffe oder HE-Granate = +1 Stufe. Ein Messer-Kill bringt sofort +1 Stufe und klaut dem Opfer eine Stufe. Selbstmord kostet den Fortschritt bzw. eine Stufe. Ein Messer-Kill auf der letzten Stufe gewinnt.
 - **Deathmatch:** Wer zuerst 40 Kills hat, gewinnt. Selbstmord kostet einen Kill.
 - **Bogenschützen:** Jeder gegen jeden, nur auf **Altstadt** und **Wüstendorf**. Alle tragen nur den **Jagdbogen** und das **Langschwert** – keine Granaten, kein Werkzeug, kein Messer, keine Killserien. Wer zuerst 25 Kills hat, gewinnt. Taste **V** wechselt schnell zwischen Bogen und Schwert. Bots schießen echte Pfeile mit Flugbahn und Vorhalt und ziehen aus der Nähe das Schwert.
+  - **Spezialpfeile:** Auf der Karte liegen schwebende Pfeilbündel mit Leuchtsäule (Altstadt 6, Wüstendorf 4). Drüberlaufen hebt sie auf – die nächsten **3 Pfeile** sind dann Spezialpfeile (Anzeige unter dem Waffennamen). Nach 16 s liegt dort ein neues Bündel, die Sorte wird jedes Mal ausgelost. Beim Tod sind übrige Spezialpfeile weg. Bots heben sie auch auf und benutzen sie.
+
+    | Pfeil | Farbe | Wirkung |
+    |---|---|---|
+    | Explosivpfeil | rot | explodiert beim Einschlag (Wand, Boden oder Gegner): bis 100 Schaden im Umkreis von gut 4 m, nach außen weniger. Du selbst bekommst die Hälfte ab |
+    | Streupfeile | gelb | fünf Pfeile auf einmal als Fächer – wie eine Schrotflinte, je Pfeil halber Schaden |
+    | Brandpfeil | orange | setzt den Boden für 5 s in Brand (Radius knapp 3 m, 16 Schaden pro Sekunde), Volltreffer zünden direkt am Gegner |
 - **Punkt erobern:** Zwei Teams (Blau startet im Osten, Rot im Westen, Bots werden aufgeteilt, kein Eigenbeschuss). Steht nur ein Team im leuchtenden Ring in der Kartenmitte, erobert es den Punkt in etwa 7 Sekunden (mit mehr Spielern schneller). Ist der Gegner auch im Ring, ist der Punkt umkämpft. Das Team, das den Punkt hält, bekommt 1 Punkt pro Sekunde; 180 Punkte gewinnen. Jeder Spieler des Siegerteams erhält ein Glückspaket.
 - Niedrige Kanten (Bordsteine, Stufen, Geländeanstiege bis 45 cm) werden auch im Sprung überstiegen – man bleibt bei der Landung nicht mehr an der Kante hängen.
 - Jeder Kill heilt 30 HP. Nach dem Spawn gibt es 1,8 s Spawnschutz (endet beim ersten eigenen Schuss).

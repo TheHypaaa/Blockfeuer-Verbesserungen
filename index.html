@@ -29,6 +29,11 @@
   #rdot { left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 6px 2px rgba(255, 40, 30, .7); opacity: 0; }
   #holo { left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; border: 2px solid rgba(255, 70, 50, .9); box-shadow: 0 0 6px rgba(255, 40, 30, .6), inset 0 0 6px rgba(255, 40, 30, .5); opacity: 0; }
   #holo:after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ff3b2f; }
+  /* Repetier-Anzeige: Ring füllt sich, bis die Waffe wieder schussbereit ist (grün = bereit) */
+  #cyc { left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; --p: 0; opacity: 0;
+    background: conic-gradient(rgba(255, 196, 70, .95) calc(var(--p) * 1turn), rgba(255, 255, 255, .16) 0);
+    -webkit-mask: radial-gradient(circle, transparent 15px, #000 16px, #000 19px, transparent 20px); mask: radial-gradient(circle, transparent 15px, #000 16px, #000 19px, transparent 20px); }
+  #cyc.ok { background: #6dff6d; }
   #hit { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; opacity: 0; transform: rotate(45deg); }
   #hit:before, #hit:after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px #000; }
   #hit:before { left: 14px; top: 0; width: 2px; height: 30px; -webkit-mask: linear-gradient(#000 35%, transparent 35% 65%, #000 65%); mask: linear-gradient(#000 35%, transparent 35% 65%, #000 65%); }
@@ -367,6 +372,7 @@
   <div class="hud" id="vign"></div>
   <div class="hud" id="flash"></div>
   <div class="hud" id="dmgdir"></div>
+  <div class="hud" id="cyc"></div>
   <div class="hud" id="cross"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i></div>
   <div class="hud" id="rdot"></div>
   <div class="hud" id="holo"></div>

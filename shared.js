@@ -14,7 +14,7 @@
     pistol:   { name: 'P9 Pistole',   short: 'P9',       cls: 'pistol',  rk: 'mag',   dmg: 28,  head: 2.5, rpm: 420, auto: false, mag: 15, reload: 1.5, ads: 0.14, spread: 0.008,  move: 0.015, kick: 0.012, bloom: 0.004, pellets: 1, fs: 14, fe: 45,  fmin: 0.6,  speed: 1.0 },
     revolver: { name: 'R8 Revolver',  short: 'R8',       cls: 'pistol',  rk: 'cyl',   dmg: 58,  head: 2.4, rpm: 150, auto: false, mag: 6,  reload: 2.4, ads: 0.16, spread: 0.005,  move: 0.02,  kick: 0.045, bloom: 0.01,  pellets: 1, fs: 20, fe: 60,  fmin: 0.7,  speed: 1.0 },
     smg:      { name: 'Viper SMG',    short: 'Viper',    cls: 'smg',     rk: 'mag',   dmg: 20,  head: 2.4, rpm: 820, auto: true,  mag: 30, reload: 1.9, ads: 0.16, spread: 0.016,  move: 0.012, kick: 0.009, bloom: 0.002, pellets: 1, fs: 10, fe: 40,  fmin: 0.55, speed: 1.0 },
-    shotgun:  { name: 'Breacher',     short: 'Breacher', cls: 'shotgun', rk: 'shell', dmg: 14,  head: 1.5, rpm: 80,  auto: false, mag: 7,  reload: 2.6, ads: 0.2,  spread: 0.055,  move: 0.01,  kick: 0.06,  bloom: 0,     pellets: 8, fs: 5,  fe: 22,  fmin: 0.2,  speed: 0.95, shell: 0.42 },
+    shotgun:  { name: 'Breacher',     short: 'Breacher', cls: 'shotgun', rk: 'shell', dmg: 16,  head: 1.5, rpm: 86,  auto: false, mag: 7,  reload: 2.4, ads: 0.18, spread: 0.048,  move: 0.008, kick: 0.065, bloom: 0,     pellets: 9, fs: 7,  fe: 26,  fmin: 0.2,  speed: 0.97, shell: 0.36, pattern: true, kb: 5.5 },
     m4:       { name: 'M4 Karabiner', short: 'M4',       cls: 'rifle',   rk: 'mag',   dmg: 30,  head: 3.4, rpm: 690, auto: true,  mag: 30, reload: 2.3, ads: 0.2,  spread: 0.005,  move: 0.045, kick: 0.011, bloom: 0.003, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.95 },
     ak:       { name: 'AR-47',        short: 'AR-47',    cls: 'rifle',   rk: 'mag',   dmg: 35,  head: 4.0, rpm: 600, auto: true,  mag: 30, reload: 2.5, ads: 0.21, spread: 0.006,  move: 0.05,  kick: 0.015, bloom: 0.004, pellets: 1, fs: 25, fe: 70,  fmin: 0.8,  speed: 0.95 },
     lmg:      { name: 'Brute LMG',    short: 'Brute',    cls: 'lmg',     rk: 'mag',   dmg: 31,  head: 3.0, rpm: 760, auto: true,  mag: 80, reload: 4.2, ads: 0.3,  spread: 0.014,  move: 0.06,  kick: 0.010, bloom: 0.002, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.85 },
@@ -60,6 +60,15 @@
   };
   const VHALF = 0.68, VTOP = 1.15;
   const ARROW_G = 9; // Fallbeschleunigung der Pfeile (etwas weniger als echte Schwerkraft, fühlt sich besser an)
+  // Spezialpfeile im Bogenmodus: liegen auf der Karte (MAP.apick), Aufheben gibt cnt Schuss, die die nächsten Pfeile ersetzen.
+  // boom: explodiert beim Einschlag (Radius R, Schaden dmg, nimmt nach außen ab). scatter: num Pfeile als Fächer (Winkel fan), je dmg × Bogenschaden.
+  // fire: setzt beim Einschlag eine Brandfläche (Radius R, dur Sekunden, dps Schaden pro Sekunde), Volltreffer zündet zusätzlich.
+  const ARROWS = {
+    boom:    { n: 'Explosivpfeil', d: 'Explodiert beim Einschlag – Flächenschaden', cnt: 3, R: 4.2, dmg: 100, col: [1, 0.28, 0.12] },
+    scatter: { n: 'Streupfeile', d: 'Fünf Pfeile auf einmal – wie eine Schrotflinte', cnt: 3, num: 5, fan: 0.045, dmg: 0.5, col: [1, 0.82, 0.18] },
+    fire:    { n: 'Brandpfeil', d: 'Setzt den Boden in Brand', cnt: 3, R: 2.8, dur: 5, dps: 16, col: [1, 0.52, 0.08] }
+  };
+  const ARROW_KEYS = Object.keys(ARROWS), APICK_MS = 16000;
   const LADDER = ['pistol', 'revolver', 'smg', 'shotgun', 'm4', 'ak', 'lmg', 'scout', 'longbow', 'knife'];
   const PRIMARY = ['smg', 'shotgun', 'm4', 'ak', 'lmg', 'scout', 'longbow', 'bow'];
   const SECONDARY = ['pistol', 'revolver', 'sword'];
@@ -516,7 +525,7 @@
     const spawns = [];
     for (const s of sp) { spawns.push([s[0], 1.5, s[1]]); spawns.push([-s[0], 1.5, -s[1]]); }
     return {
-      HX, HZ, spawns, items: [[0, 1, -12.6], [0, 1, 12.6], [25.5, 3.6, -10], [-25.5, 3.6, 10]], point: [0, 0, 0, 4.2],
+      HX, HZ, spawns, items: [[0, 1, -12.6], [0, 1, 12.6], [25.5, 3.6, -10], [-25.5, 3.6, 10]], apick: [[-17.25, 1, -8.25], [17.25, 1, 8.25], [12.25, 1, -5.75], [-12.25, 1, 5.75]], point: [0, 0, 0, 4.2],
       env: { sun: [0.45, 0.8, 0.35], sunCol: [3.3, 2.95, 2.4], ambT: [0.32, 0.37, 0.48], ambB: [0.26, 0.21, 0.15], fog: [0.88, 0.82, 0.7], fogD: 0.009, skyZ: [0.26, 0.48, 0.8], skyH: [0.9, 0.84, 0.72], sunC: [1, 0.9, 0.7], clouds: 0.35 }
     };
   }
@@ -1036,7 +1045,7 @@
     for (const s of spawnsHalf) { spawns.push([s[0], 2.4, s[1]]); spawns.push([-s[0], 2.4, -s[1]]); }
     const items = [[17.5, 4.4, -20], [-17.5, 4.4, 20], [35.5, 1, -11], [-35.5, 1, 11], [0, 1, -7.5], [0, 1, 7.5]];
     return {
-      HX, HZ, spawns, items, point: [0, 0.15, 0, 5.2],
+      HX, HZ, spawns, items, point: [0, 0.15, 0, 5.2], apick: [[-28.25, 1, -26.25], [28.25, 1, 26.25], [-21.75, 1, -6.25], [21.75, 1, 6.25], [-9.75, 1, -23.25], [9.75, 1, 23.25]],
       env: { sun: [-0.55, 0.6, 0.48], sunCol: [3.3, 2.65, 1.9], ambT: [0.27, 0.33, 0.46], ambB: [0.17, 0.15, 0.13], fog: [0.74, 0.75, 0.79], fogD: 0.0075, skyZ: [0.3, 0.5, 0.82], skyH: [0.86, 0.82, 0.78], sunC: [1, 0.82, 0.58], clouds: 0.5 }
     };
   }
@@ -1975,6 +1984,7 @@
     MAP.spawns = res.spawns.map(s => { const o = [s[0], groundAt(s[0], s[1], s[2]), s[2]]; if (s[3] !== undefined) o.tag = s[3]; return o; });
     MAP.points.forEach(P => { if (res.terrain && P[1] === undefined) P[1] = groundAt(P[0], 60, P[2]); });
     MAP.items = res.items.map(s => [s[0], groundAt(s[0], s[1], s[2]), s[2]]);
+    MAP.apick = (res.apick || []).map(s => [s[0], groundAt(s[0], s[1], s[2]), s[2]]); // Spezialpfeile (Bogenmodus)
     MAP.vehicles = (res.vehicles || []).map((v, i) => ({ id: i + 1, k: v.k, team: v.team, yaw: v.yaw, p: [v.p[0], groundAt(v.p[0], 40, v.p[1]), v.p[1]] }));
     return MAP;
   }
@@ -2160,7 +2170,7 @@
   setMap('stadt');
 
   return {
-    RARITY, FINISHES, rollSkin, skinInfo, TEAMS, ARROW_G, terrainH, TOOLS, TOOL_KEYS, toolOf, GAD, VEH, VHALF, VTOP, rayVeh, vehMat, STREAKS, STREAK_BY, streakMult, KS,
+    RARITY, FINISHES, rollSkin, skinInfo, TEAMS, ARROW_G, ARROWS, ARROW_KEYS, APICK_MS, terrainH, TOOLS, TOOL_KEYS, toolOf, GAD, VEH, VHALF, VTOP, rayVeh, vehMat, STREAKS, STREAK_BY, streakMult, KS,
     ZTYPES, TURRETS, ZSHOP,
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,

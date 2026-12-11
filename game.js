@@ -316,6 +316,40 @@ function loadModels() {
     .catch(e => console.warn('3D-Modelle nicht geladen, nutze Ersatzgrafik:', e && e.message))
     .then(() => { bar.style.width = '100%'; bar.style.opacity = '0'; });
 }
+// Kammerstängel der Repetierer: Im Modell ist er fest mit dem Gehäuse verbunden. Beim Laden wird das Bauteil, das am weitesten
+// nach rechts herausragt, als eigenes Teil 'bolt' abgetrennt (Dreiecke ans Ende des Bereichs 'main' sortiert), damit es sich drehen und zurückziehen lässt.
+function splitBolts(j, data) {
+  for (const k of ['scout', 'longbow']) {
+    const g = j.guns[k]; if (!g || !g.parts.main || g.parts.bolt) continue;
+    const s = g.parts.main[0], n = g.parts.main[1], nt = n / 3, par = new Map();
+    const id = i => { const o = (s + i) * 11; return Math.round(data[o] * 1e4) + ',' + Math.round(data[o + 1] * 1e4) + ',' + Math.round(data[o + 2] * 1e4); };
+    const find = a => { if (!par.has(a)) { par.set(a, a); return a; } let r = a; while (par.get(r) !== r) r = par.get(r); while (a !== r) { const nx = par.get(a); par.set(a, r); a = nx; } return r; };
+    for (let t = 0; t < nt; t++) { const a = find(id(t * 3)); for (let v = 1; v < 3; v++) { const b = find(id(t * 3 + v)); if (b !== a) par.set(b, a); } }
+    const root = new Array(nt), maxX = new Map();
+    for (let t = 0; t < nt; t++) {
+      const r = root[t] = find(id(t * 3));
+      for (let v = 0; v < 3; v++) maxX.set(r, Math.max(maxX.has(r) ? maxX.get(r) : -9, data[(s + t * 3 + v) * 11]));
+    }
+    let best = null, bx = 0.03; for (const [r, x] of maxX) if (x > bx) { bx = x; best = r; }
+    if (best === null) continue;
+    const keep = [], bolt = [];
+    for (let t = 0; t < nt; t++) (root[t] === best ? bolt : keep).push(t);
+    if (!bolt.length || bolt.length > nt * 0.2) continue;
+    const seg = data.slice(s * 11, (s + n) * 11); let o = s * 11;
+    for (const t of keep.concat(bolt)) { data.set(seg.subarray(t * 33, t * 33 + 33), o); o += 33; }
+    const nb = bolt.length * 3;
+    g.parts.main = [s, n - nb]; g.parts.bolt = [s + n - nb, nb];
+    // Drehpunkt = inneres Ende des Stängels (Laufachse), Griffpunkt = Knauf außen
+    let x0 = 9; for (let i = s + n - nb; i < s + n; i++) x0 = Math.min(x0, data[i * 11]);
+    const inn = [0, 0, 0], kn = [0, 0, 0]; let ni = 0, nk = 0;
+    for (let i = s + n - nb; i < s + n; i++) {
+      const x = data[i * 11], y = data[i * 11 + 1], z = data[i * 11 + 2];
+      if (x < x0 + 0.012) { inn[1] += y; inn[2] += z; ni++; }
+      if (x > bx - 0.01) { kn[0] += x; kn[1] += y; kn[2] += z; nk++; }
+    }
+    g.meta.boltC = [0, inn[1] / ni, inn[2] / ni]; g.meta.boltK = kn.map(v => v / nk);
+  }
+}
 function initModels(j, b) {
   const dv = new DataView(b), n = j.cityStart, data = new Float32Array(n * 11);
   for (let i = 0, o = 0; i < n; i++) {
@@ -325,6 +359,7 @@ function initModels(j, b) {
     data[o++] = dv.getUint8(q + 16) / 255; data[o++] = dv.getUint8(q + 17) / 255; data[o++] = dv.getUint8(q + 18) / 255;
     data[o++] = 14; data[o++] = flag ? -200 : -100;
   }
+  splitBolts(j, data);
   MD.gbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, MD.gbuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
   MD.json = j; MD.dv = dv; MD.acc = j.acc;
@@ -334,6 +369,7 @@ function initModels(j, b) {
     G.bbox = m.bbox; G.grip = m.grip;
     if (k === 'knife') continue;
     Object.assign(G, { sightY: m.sightY, irz: m.irz, rail: m.rail, muz: m.muz, under: m.under, hand: m.hand, magB: m.magB, scopeY: m.scopeY, magC: m.magC, cylC: m.cylC, magSize: m.magSize });
+    if (m.boltC) { G.boltC = m.boltC; G.boltK = m.boltK; }
   }
   MD.ok = true;
 }
@@ -715,11 +751,11 @@ const GUN = {
     sightY: 0.128, irz: 0.1, rail: [0.095, -0.02], muz: [0.035, -0.83], under: [-0.03, -0.42], hand: [0, -0.05, -0.42], grip: [-0.06, 0.09], magB: [-0.165, -0.12] },
   scout: { parts: [[0, 0.02, -0.05, 0.045, 0.07, 0.42, K.olive], [0, 0.035, -0.55, 0.02, 0.02, 0.6, K.black], [0.035, 0.03, 0.04, 0.04, 0.015, 0.015, K.steel, 'bolt'],
     [0, -0.05, -0.06, 0.03, 0.06, 0.06, K.black, 'mag'], [0, 0, 0.27, 0.04, 0.085, 0.26, K.olive], [0, -0.05, 0.06, 0.028, 0.08, 0.045, K.olive]],
-    sightY: 0.07, irz: -0.05, rail: [0.055, -0.05], muz: [0.035, -0.85], under: [-0.015, -0.3], hand: [0, -0.04, -0.3], grip: [-0.05, 0.06], magB: [-0.08, -0.06] },
+    sightY: 0.07, irz: -0.05, rail: [0.055, -0.05], muz: [0.035, -0.85], under: [-0.015, -0.3], hand: [0, -0.04, -0.3], grip: [-0.05, 0.06], magB: [-0.08, -0.06], boltC: [0, 0.03, 0.04], boltK: [0.055, 0.03, 0.04] },
   longbow: { parts: [[0, 0.02, -0.05, 0.06, 0.085, 0.5, K.tan], [0, 0.035, -0.68, 0.03, 0.03, 0.78, K.black], [0, 0.035, -1.08, 0.05, 0.045, 0.1, K.black],
     [0.04, 0.03, 0.06, 0.05, 0.018, 0.018, K.steel, 'bolt'], [0, -0.07, -0.08, 0.035, 0.08, 0.08, K.black, 'mag'], [0, 0, 0.3, 0.05, 0.1, 0.28, K.tan],
     [0, -0.07, 0.07, 0.035, 0.1, 0.05, K.dark]],
-    sightY: 0.08, irz: -0.06, rail: [0.0625, -0.06], muz: [0.035, -1.13], under: [-0.025, -0.4], hand: [0, -0.05, -0.4], grip: [-0.07, 0.07], magB: [-0.11, -0.08] },
+    sightY: 0.08, irz: -0.06, rail: [0.0625, -0.06], muz: [0.035, -1.13], under: [-0.025, -0.4], hand: [0, -0.05, -0.4], grip: [-0.07, 0.07], magB: [-0.11, -0.08], boltC: [0, 0.03, 0.06], boltK: [0.065, 0.03, 0.06] },
   bow: { parts: [[0, 0, 0.08, 0.03, 1.2, 0.2, K.wood], [0, 0, -0.45, 0.01, 0.01, 0.78, K.tan]], grip: [0, 0.17], hand: [0, 0, 0], sightY: 0.02, irz: 0, rail: [0.02, 0], muz: [0, -0.6], under: [0, 0], magB: [0, 0] },
   sword: { parts: [[0, 0, -0.42, 0.012, 0.22, 1.05, K.steel]], grip: [0, 0] },
   knife: { parts: [[0, 0.03, -0.17, 0.008, 0.042, 0.2, K.gold], [0, 0.005, -0.03, 0.026, 0.03, 0.1, K.dark], [0, 0.01, -0.085, 0.012, 0.07, 0.014, K.gold]],
@@ -775,8 +811,16 @@ function drawGunMesh(P, key, att, an, emis, F, optic) {
     drawMesh(m, pr[tag], emis, F);
     if (tag === 'mag' && att && att.mag === 'fast' && G.magSize) drawMesh(T4(m, G.magSize[0] + 0.006, 0, 0), pr.mag, emis, F);
   }
+  if (pr.bolt) { const o = an.bolt; drawMesh(o && o !== 'hide' ? boltM(P, G, o) : P, pr.bolt, emis, F); }
   if (pr.irear && !optic) drawMesh(P, pr.irear, emis, F);
   if (pr.scope && optic === 'scope') drawMesh(P, pr.scope, emis, F);
+}
+// Kammerstängel: o = [dx, dy, dz, Drehung um die Laufachse]
+function boltM(P, G, o) {
+  const c = G.boltC || [0, 0, 0];
+  let m = T4(P, c[0] + o[0], c[1] + o[1], c[2] + o[2]);
+  if (o[3]) m = M.mul(m, M.rotZ(o[3]));
+  return T4(m, -c[0], -c[1], -c[2]);
 }
 function sightZ(key, sight) { const G = GUN[key]; return sight === 'iron' || !OPTIC[sight] ? G.irz : G.rail[1] + 0.05; }
 function muzzleZ(key, att) { const G = GUN[key]; if (!G.muz) return 0; return G.muz[1] - (att && att.muzzle === 'sup' ? (WEAPONS[key].cls === 'pistol' ? 0.12 : 0.18) : att && att.muzzle === 'comp' ? 0.06 : 0); }
@@ -811,6 +855,7 @@ function drawWeapon(P, key, att, an, emis, lenses, skin) {
     }
     if (tag === 'mag' && att && att.mag === 'ext') { cy -= p[4] * 0.2; sy *= 1.4; }
     const sk = F && SKINNABLE.has(p[6]);
+    if (tag === 'bolt' && o && o[3] !== undefined) { drawBox(M.box(boltM(P, G, o), p[0], cy, p[2], p[3], sy, p[5], TMP), sk ? F.c : p[6], emis, 1, sk ? F.m : 0); continue; }
     drawBox(M.box(P, p[0] + (o ? o[0] : 0), cy + (o ? o[1] : 0), p[2] + (o ? o[2] : 0), p[3], sy, p[5], TMP), sk ? F.c : p[6], emis, 1, sk ? F.m : 0);
     if (tag === 'mag' && att && att.mag === 'fast') drawBox(M.box(P, p[0] + p[3] + 0.006 + (o ? o[0] : 0), cy + (o ? o[1] : 0), p[2] + (o ? o[2] : 0), p[3], sy, p[5], TMP), K.olive, emis);
   }
@@ -845,7 +890,7 @@ const NADE_COL = { he: K.green, flash: K.gray, smoke: K.olive };
 // ================================================================ Sound
 const Snd = (() => {
   let ac = null, master = null, nb = null;
-  const engines = new Map();
+  const engines = new Map(), skids = new Map();
   const GUNS = { pistol: [0.16, 2600, 0.6, 150], revolver: [0.3, 1800, 0.95, 90], smg: [0.11, 3200, 0.5, 170], shotgun: [0.42, 1300, 1.1, 70], m4: [0.17, 2800, 0.68, 125], ak: [0.22, 2000, 0.82, 95], lmg: [0.2, 1700, 0.78, 85], scout: [0.45, 2300, 0.95, 100], longbow: [0.85, 1200, 1.3, 55] };
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -912,6 +957,12 @@ const Snd = (() => {
     shellIn: A(t => { clk(t, 1400, 700, 0.35, 0.05); clk(t + 0.05, 2600, 1600, 0.2); }),
     pump: A(t => { clk(t, 1200, 600, 0.45, 0.06); clk(t + 0.14, 1600, 800, 0.5, 0.06); }),
     bolt: A(t => { clk(t, 2400, 1400, 0.4); clk(t + 0.18, 2000, 1100, 0.4); clk(t + 0.3, 3000, 2000, 0.35); }),
+    boltOpen: A(t => { clk(t, 2400, 1400, 0.42); clk(t + 0.13, 1900, 1000, 0.42, 0.05); }),
+    boltClose: A(t => { clk(t, 2100, 1200, 0.4, 0.04); clk(t + 0.12, 3200, 2100, 0.42); }),
+    pickup: A((t, pos) => { const o = out(pos, 20); if (!o) return; tone(o, t, 0.08, 660, 660, 0.12, 'triangle'); tone(o, t + 0.08, 0.14, 990, 990, 0.12, 'triangle'); }),
+    ignite: A((t, pos) => { const o = out(pos, 50); if (!o) return; noise(o, t, 0.6, 300, 1800, 0.35, 'bandpass'); noise(o, t + 0.1, 1.5, 900, 400, 0.12, 'lowpass'); }),
+    boost: A(t => { const o = out(); noise(o, t, 0.5, 400, 2400, 0.25, 'bandpass'); tone(o, t, 0.4, 220, 520, 0.08, 'sawtooth'); }),
+    ready: A(t => { const o = out(); tone(o, t, 0.05, 1500, 1500, 0.05, 'sine'); }),
     cylOpen: A(t => clk(t, 2800, 1800, 0.35)),
     cylClose: A(t => { clk(t, 3000, 1600, 0.45); }),
     dry: A(t => clk(t, 4000, 3000, 0.2, 0.02)),
@@ -969,6 +1020,20 @@ const Snd = (() => {
       e.g.gain.setTargetAtTime(k * k * (0.05 + Math.min(1, Math.abs(spd) / 15) * 0.06), tt, 0.1);
       if (e.pn && d > 0.5) e.pn.pan.setTargetAtTime(clamp((dx * cam.r[0] + dz * cam.r[2]) / d, -1, 1) * 0.7, tt, 0.1);
     },
+    // Reifenquietschen: Rauschen, Lautstärke = Rutschen (0 … 1)
+    skid: (id, pos, k) => {
+      if (!ac || ac.state !== 'running') return;
+      let e = skids.get(id);
+      if (k <= 0.01) { if (e) { e.g.gain.setTargetAtTime(0, ac.currentTime, 0.06); if (!e.off) e.off = ac.currentTime; else if (ac.currentTime - e.off > 1) { e.s.stop(); skids.delete(id); } } return; }
+      if (!e) {
+        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), g = ac.createGain();
+        s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 4; f2.type = 'peaking'; f2.frequency.value = 2300; f2.gain.value = 8; g.gain.value = 0;
+        s.connect(f); f.connect(f2); f2.connect(g); g.connect(master); s.start(); e = { s, g, f }; skids.set(id, e);
+      }
+      e.off = 0;
+      const d = Math.hypot(pos[0] - cam.p[0], pos[1] - cam.p[1], pos[2] - cam.p[2]), a = Math.max(0, 1 - d / 60);
+      e.g.gain.setTargetAtTime(a * a * 0.22 * k, ac.currentTime, 0.05); e.f.frequency.setTargetAtTime(950 + 500 * k, ac.currentTime, 0.1);
+    },
     engineIds: () => [...engines.keys()]
   };
 })();
@@ -985,12 +1050,12 @@ const TEAMS = S.TEAMS, teamMode = () => !!(MODES[mode] && MODES[mode].teams);
 const me = {
   streak: 0, ks: [], jugg: false, missile: null,
   p: [0, 0, 0], v: [0, 0, 0], yaw: 0, pitch: 0, onGround: true, crouch: false, alive: false, everSpawned: false, hp: 100, lvl: 0, prog: 0,
-  slot: 0, lastSlot: 2, ammo: [0, 0], reload: null, nextFire: 0, switchT: 0, fireT: -9, cycleDone: true, swingT: -9, throwT: -9, autoBack: 0,
+  slot: 0, lastSlot: 2, ammo: [0, 0], reload: null, nextFire: 0, switchT: 0, fireT: -9, cyc: null, swingT: -9, throwT: -9, autoBack: 0,
   nades: { he: 1, flash: 1, smoke: 1 }, adsWant: false, ads: 0, res: [0, 0], armor: 0, sprint: false, sprintT: 0, bloom: 0, recoilAcc: 0, visY: 0, eyeH: PLAYER.EYE,
   deadAt: 0, killerId: 0, loAt: 0, flashUntil: 0, flashDur: 1, shake: 0, stepPh: 0, bob: 0, protUntil: 0, spreadNow: 0, swayX: 0, swayY: 0,
   lo: savedLo, vmShade: 1
 };
-let items = MAP.items.map(() => true);
+let items = MAP.items.map(() => true), APK = [], FIRES = [];
 let nades = [], smokes = [], parts = [], tracers = [], decals = [], objs = [];
 const keys = new Set();
 let mouseDown = false, mouseEdge = false, locked = false, softLock = false, chatOpen = false, showSB = false, mouseX = 0.5;
@@ -1043,7 +1108,7 @@ function resetMe(p, yaw, lvl, lo, t) {
   me.lo = S.sanitizeLoadout(lo || savedLo);
   me.p = [p[0], p[1], p[2]]; me.v = [0, 0, 0]; me.yaw = yaw; me.pitch = 0; me.onGround = true; me.crouch = false; me.slide = false; me.slideK = 0; me.slideCd = 0; me.emote = null; me.jugg = false; me.missile = null; me.draw = 0; me.drawing = false;
   me.alive = true; me.everSpawned = true; me.hp = 100; me.visY = p[1]; me.eyeH = PLAYER.EYE; me.nades = { he: 1, flash: 1, smoke: 1 };
-  me.recoilAcc = 0; me.flashUntil = 0; me.shake = 0; me.protUntil = t + 1.8; me.loAt = 0; me.adsWant = false; me.ads = 0;
+  me.recoilAcc = 0; me.flashUntil = 0; me.shake = 0; me.protUntil = t + 1.8; me.loAt = 0; me.adsWant = false; me.ads = 0; me.sa = null; me.cyc = null;
   me.lastSlot = mode !== 'gungame' ? 1 : 2;
   const k1 = curKey(1);
   me.ammo[1] = k1 ? stOf(k1).mag : 0;
@@ -1162,7 +1227,7 @@ function applyCfg(map, md, limit, kpl) {
   Object.assign(CP, { owner: -1, cap: -1, prog: 0, score: [0, 0], n: [0, 0] });
   S.setMap(mapId); buildWorld(); setupLight();
   vehInit(); GADS.clear(); rockets = [];
-  nades = []; smokes = []; decals = []; objs = []; tracers = []; items = MAP.items.map(() => true);
+  nades = []; smokes = []; decals = []; objs = []; tracers = []; items = MAP.items.map(() => true); APK = []; FIRES = [];
   $('mapsel').value = mapId; $('modesel').value = mode;
   rangeReset();
   buildLadder();
@@ -1223,6 +1288,8 @@ function vehInterp(t, dt) {
         const mine = me.veh && me.veh.id === v.id && seatKind(v, me.veh.s) === 'gun';
         if (!mine) { v.ty = ang(a.ty, b.ty); v.tp = lerp(a.tp, b.tp, k); }
         const steer = clamp((ang(a.yaw, b.yaw) - a.yaw) * 4, -0.5, 0.5); v.steer = lerp(v.steer, steer, 0.2);
+        // Querrutschen aus den Schnappschüssen schätzen (für Reifenqualm und Quietschen beim Drift anderer)
+        if (b.t > a.t) { const it = 1 / (b.t - a.t), wx = (b.p[0] - a.p[0]) * it, wz = (b.p[2] - a.p[2]) * it; v.slipV = lerp(v.slipV || 0, wx * Math.cos(v.yaw) - wz * Math.sin(v.yaw), 0.25); }
       }
     }
     if (!v.seat[1] || v.dead) { v.ty = v.yaw; v.tp = 0; } // leeres MG ist starr und dreht mit dem Quad
@@ -1230,6 +1297,14 @@ function vehInterp(t, dt) {
     if (v.dead && v.deadT && t - v.deadT < 12 && Math.random() < dt * 14) parts.push({ p: [v.p[0] + rnd(-0.5, 0.5), v.p[1] + 0.8, v.p[2] + rnd(-0.6, 0.6)], v: [rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3)], life: rnd(1.5, 3), max: 3, s0: 0.4, s1: 1.8, c: [0.12, 0.11, 0.1], a: 0.55, soft: 0.3, g: -0.3 });
     if (v.dead && v.deadT && t - v.deadT < 5 && Math.random() < dt * 10) parts.push({ p: [v.p[0] + rnd(-0.4, 0.4), v.p[1] + 0.7, v.p[2] + rnd(-0.5, 0.5)], v: [0, rnd(0.8, 1.6), 0], life: 0.5, max: 0.5, s0: 0.35, s1: 0.1, c: [1, 0.55, 0.15], a: 0.9, add: true, soft: 0.3, g: 0 });
     Snd.engine(v.id, v.p, v.spd, !v.dead && !!v.seat[0] && Math.hypot(v.p[0] - cam.p[0], v.p[2] - cam.p[2]) < 70);
+    // Drift: Reifenqualm an den Hinterrädern und Quietschen
+    const slip = v.dead || v.air ? 0 : clamp((Math.abs(v.slipV || 0) - 1.8) / 4, 0, 1);
+    Snd.skid(v.id, v.p, slip);
+    if (slip > 0 && Math.random() < dt * 40 * slip) {
+      const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), side = Math.random() < 0.5 ? -0.55 : 0.55, x = v.p[0] + side * c + 0.75 * sn, z = v.p[2] - side * sn + 0.75 * c;
+      parts.push({ p: [x, v.p[1] + 0.12, z], v: [rnd(-0.6, 0.6), rnd(0.4, 1.2), rnd(-0.6, 0.6)], life: rnd(0.7, 1.3), max: 1.3, s0: 0.25, s1: rnd(0.9, 1.4),
+        c: mapId === 'land' ? [0.62, 0.58, 0.5] : [0.75, 0.74, 0.72], a: 0.4 * slip + 0.1, soft: 0.6, g: -0.35 });
+    }
     if (!v.dead) v.seat.forEach((id, s) => { if (id) RIDE.set(id, { v, s }); });
     if (!v.dead && Math.abs(v.spd) > 1 && Math.random() < dt * 8) parts.push({ p: [v.p[0] + rnd(-0.5, 0.5), v.p[1] + 0.15, v.p[2] + rnd(-0.5, 0.5)], v: [rnd(-0.5, 0.5), rnd(0.3, 1), rnd(-0.5, 0.5)], life: 0.6, max: 0.6, s0: 0.2, s1: 0.6, c: mapId === 'land' ? [0.55, 0.5, 0.42] : [0.6, 0.55, 0.48], a: 0.25 * Math.min(1, Math.abs(v.spd) / 8), soft: 0.5, g: -0.2 });
   }
@@ -1267,13 +1342,13 @@ function enterSeat(v, s, t) {
   if (wasDrive) { v.local = false; v.spd = 0; v.snaps = [{ t, p: v.p.slice(), yaw: v.yaw, pitch: v.pitch, roll: v.roll, ty: v.ty, tp: v.tp, spd: 0 }]; }
   me.veh = { id: v.id, s }; me.slide = false; me.ads = 0; me.adsWant = false; me.reload = null; me.draw = 0; me.drawing = false; me.v = [0, 0, 0];
   const kind = seatKind(v, s);
-  if (kind === 'drive') { v.local = true; v.vy = 0; v.air = false; v.spd = 0; me.vcam = 0; me.vcamT = t; me.pitch = -0.2; me.ramT = {}; }
+  if (kind === 'drive') { v.local = true; v.vy = 0; v.air = false; v.spd = 0; v.vx = 0; v.vz = 0; v.yr = 0; v.str = 0; v.drift = 0; v.slipV = 0; me.vcam = 0; me.vcamT = t; me.pitch = -0.2; me.ramT = {}; }
   else { me.yaw = wasDrive ? wasYaw : v.yaw; if (kind === 'gun') { v.ty = me.yaw; me.pitch = 0; } }
   if (kind === 'ride' && me.slot > 2) me.slot = curKey(0) ? 0 : 1;
   me.mgHeat = 0; me.mgOver = false;
   Snd.door();
-  if (TOUCH.on) announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse-Knopf · Platz wechseln' : kind === 'gun' ? 'Wischen zielt · Feuer-Knopf schießt' : 'Du kannst mit deiner Waffe schießen', 2.4);
-  else announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'W/S Gas/Bremse · A/D lenken · Leertaste Handbremse · X Platz wechseln · E aussteigen' : kind === 'gun' ? 'Maus zielt · Linksklick feuert · X Platz wechseln · E aussteigen' : 'Du kannst mit deiner Waffe schießen · X Platz wechseln · E aussteigen', 2.4);
+  if (TOUCH.on) announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz wechseln' : kind === 'gun' ? 'Wischen zielt · Feuer-Knopf schießt' : 'Du kannst mit deiner Waffe schießen', 2.4);
+  else announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'W/S Gas/Bremse · A/D lenken · Leertaste + Lenken = Drift · X Platz wechseln · E aussteigen' : kind === 'gun' ? 'Maus zielt · Linksklick feuert · X Platz wechseln · E aussteigen' : 'Du kannst mit deiner Waffe schießen · X Platz wechseln · E aussteigen', 2.4);
 }
 function exitSeat(t, fromServer) {
   const v = me.veh && VH.get(me.veh.id); const kind = v ? seatKind(v, me.veh.s) : '';
@@ -1306,41 +1381,100 @@ function vehGround(v, lx, lz) {
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw), x = v.p[0] + lx * c + lz * s, z = v.p[2] - lx * s + lz * c;
   return S.groundAt(x, v.p[1] + 1.1, z);
 }
+// Fahrphysik mit Reifenhaftung: Die Geschwindigkeit ist ein echter Vektor (v.vx, v.vz). Die Reifen drehen ihn zur Fahrzeugachse hin
+// (Haftung GRIP pro Sekunde) – bei normaler Fahrt fast sofort, im Drift nur langsam, dann rutscht das Quad quer.
+// Drift: Handbremse (Leertaste) bei Tempo + Lenken. Gegenlenken fängt ihn ab, Gas hält ihn. Wer lange driftet, bekommt beim Abfangen einen Schub.
+// Im Drift steuert die Lenkung den Driftwinkel (ANG je voller Einschlag, Handbremse +HB_ANG), die Bahn selbst biegt mit PATH * turn.
+const DRIFT = { GRIP: 10, GRIP_FAST: 6, MIN: 6, PATH: 0.85, ANG: 0.62, HB_ANG: 0.22, K: 3.2, MAXB: 0.95, HB_DEC: 2.6, DRAG: 0.5, SCRUB: 2.4, BOOST_T: 1.0, BOOST: 3.2 };
+function vehBlockedAt(v, x, z) {
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  for (const off of [-0.62, 0.62]) {
+    const cx = x + fx * -off, cz = z + fz * -off, c = S.collide(cx, v.p[1] + 0.55, cz, 0.6, 0.62);
+    if (c && !(c.terr && c.top - v.p[1] < 1.2) && c.top - v.p[1] > 0.5) return true;
+  }
+  for (const o of VH.values()) if (o !== v && !o.dead && Math.hypot(o.p[0] - x, o.p[2] - z) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) return true;
+  return false;
+}
 function vehDrive(v, t, dt) {
   const T = vT(v), down = c => !chatOpen && locked && keys.has(c);
   const ts = TOUCH.on && !chatOpen && locked && Math.hypot(TOUCH.mx, TOUCH.my) > 0.2; // Touch-Stick: vor/zurück = Gas/Bremse, seitlich = lenken
   const fwd = down('KeyW') || down('ArrowUp') || (ts && TOUCH.my < -0.35), back = down('KeyS') || down('ArrowDown') || (ts && TOUCH.my > 0.35), hb = down('Space');
-  const steer = ts && Math.abs(TOUCH.mx) > 0.15 ? clamp(-TOUCH.mx * 1.25, -1, 1) : ((down('KeyA') || down('ArrowLeft')) ? 1 : 0) - ((down('KeyD') || down('ArrowRight')) ? 1 : 0);
+  const steerIn = ts && Math.abs(TOUCH.mx) > 0.15 ? clamp(-TOUCH.mx * 1.25, -1, 1) : ((down('KeyA') || down('ArrowLeft')) ? 1 : 0) - ((down('KeyD') || down('ArrowRight')) ? 1 : 0);
+  // Lenkung mit Tastatur nicht schlagartig: Einschlag baut sich in ~0,2 s auf, zurück zur Mitte schneller
+  const sr = (Math.abs(steerIn) < Math.abs(v.str || 0) || steerIn * (v.str || 0) < 0 ? 9 : 5.5) * dt;
+  v.str = (v.str || 0) + clamp(steerIn - (v.str || 0), -sr, sr);
+  const steer = v.str, oldYaw = v.yaw;
+  let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const vFold = v.vx * fx + v.vz * fz;
   if (!v.air) {
-    if (fwd) v.spd += (v.spd < -0.5 ? T.acc * 2.2 : T.acc) * dt;
-    else if (back) v.spd -= (v.spd > 0.5 ? T.acc * 2.2 : T.acc * 0.7) * dt;
-    else v.spd -= Math.sign(v.spd) * Math.min(Math.abs(v.spd), 2.8 * dt);
-    if (hb) v.spd -= Math.sign(v.spd) * Math.min(Math.abs(v.spd), 13 * dt);
-    v.spd -= Math.sin(v.pitch) * 9.8 * 0.55 * dt; // bergauf langsamer, bergab schneller
-    v.spd = clamp(v.spd, -T.rev, T.max);
-    const sf = clamp(Math.abs(v.spd) / 4, 0, 1) * (1 - 0.35 * clamp((Math.abs(v.spd) - 10) / 8, 0, 1)) * (hb ? 1.35 : 1);
-    v.yaw += steer * T.turn * sf * (v.spd < 0 ? -1 : 1) * dt;
+    let vF = vFold, vL = -v.vx * fz + v.vz * fx;
+    if (fwd) vF += (vF < -0.5 ? T.acc * 2.2 : T.acc) * dt;
+    else if (back) vF -= (vF > 0.5 ? T.acc * 2.2 : T.acc * 0.7) * dt;
+    else vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.8 * dt);
+    if (hb && !v.drift && Math.abs(vF) > DRIFT.MIN && Math.abs(steer) > 0.3 && vF > 0) { v.drift = 1; v.driftT = 0; }
+    if (hb) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (v.drift ? DRIFT.HB_DEC : 13) * dt);
+    vF -= Math.sin(v.gp || 0) * 9.8 * 0.55 * dt; // bergauf langsamer, bergab schneller
+    const boost = (v.boostUntil || 0) > t;
+    vF = clamp(vF, -T.rev, T.max * (boost ? 1.2 : 1));
+    if (!boost && vF > T.max) vF = Math.max(T.max, vF - 6 * dt);
+    const sp = Math.hypot(vF, vL), rev = vF < -0.3, b0 = Math.atan2(vL, rev ? -vF : vF);
+    let b1, s1 = sp, yrT;
+    if (v.drift) {
+      // Bahn biegt mit der Lenkung, das Heck stellt sich auf den Driftwinkel ein (b = Rutschrichtung relativ zur Fahrzeugachse)
+      const path = steer * T.turn * DRIFT.PATH * clamp(sp / 7, 0.4, 1);
+      const bT = clamp(steer * DRIFT.ANG + (hb ? Math.sign(steer) * DRIFT.HB_ANG : 0), -DRIFT.MAXB, DRIFT.MAXB);
+      b1 = clamp(b0 - path * dt, -DRIFT.MAXB, DRIFT.MAXB);
+      yrT = path + DRIFT.K * (bT - b1);
+      s1 = Math.max(0, sp - (DRIFT.DRAG + DRIFT.SCRUB * Math.abs(b1)) * dt);
+      if (fwd) s1 = Math.min(T.max * 1.05, s1 + T.acc * 0.55 * dt); // Gas hält den Drift am Laufen
+    } else {
+      // normale Fahrt: Reifen drehen die Bewegung schnell zur Fahrzeugachse, Tempo bleibt fast erhalten
+      const sf = clamp(Math.abs(vF) / 4, 0, 1) * (1 - 0.35 * clamp((Math.abs(vF) - 10) / 8, 0, 1));
+      yrT = steer * T.turn * sf * (vF < 0 ? -1 : 1);
+      const grip = lerp(DRIFT.GRIP, DRIFT.GRIP_FAST, clamp((Math.abs(vF) - 12) / 6, 0, 1));
+      b1 = b0 * Math.exp(-grip * dt);
+      s1 = sp * (1 - 0.03 * Math.abs(b0 - b1));
+    }
+    v.yr = lerp(v.yr || 0, yrT, Math.min(1, dt * (v.drift ? 14 : 12)));
+    vF = (rev ? -1 : 1) * s1 * Math.cos(b1); vL = s1 * Math.sin(b1);
+    // Drift endet: Handbremse los und wieder fast gerade, oder zu langsam
+    if (v.drift) {
+      v.driftT += dt;
+      if ((!hb && Math.abs(b1) < 0.14) || s1 < 3.5) {
+        if (v.driftT > DRIFT.BOOST_T && s1 > 5) { vF += Math.min(DRIFT.BOOST, v.driftT * 1.2); v.boostUntil = t + 1.4; Snd.boost(); announce('Drift-Boost!', v.driftT.toFixed(1) + ' s gedriftet', 1); }
+        v.drift = 0;
+      }
+    }
+    v.vx = fx * vF - fz * vL; v.vz = fz * vF + fx * vL;
+    // Federung (nur Optik, geht mit an alle): Nase taucht beim Bremsen ein, Aufbau neigt sich in Kurven nach außen
+    const acc = (vF - vFold) / Math.max(dt, 1e-3), lat = vF * v.yr;
+    v.lp = lerp(v.lp || 0, clamp(acc * 0.006, -0.07, 0.05), Math.min(1, dt * 6));
+    v.lr = lerp(v.lr || 0, clamp(-lat * 0.004 - vL * 0.008, -0.1, 0.1), Math.min(1, dt * 6));
+    v.yaw += v.yr * dt;
+    v.slipV = vL; v.spd = vF;
+  } else {
+    v.yaw += steer * 0.6 * dt; v.yr = 0; v.drift = 0; // in der Luft ein wenig drehen
+    v.spd = vFold;
   }
-  v.steer = lerp(v.steer, steer * 0.45, Math.min(1, dt * 10));
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), ox = v.p[0], oz = v.p[2];
-  const vx = v.air ? v.vx : fx * v.spd, vz = v.air ? v.vz : fz * v.spd;
-  v.vx = vx; v.vz = vz;
-  v.p[0] += vx * dt; v.p[2] += vz * dt;
-  // Kollision mit Kästen und anderen Fahrzeugen: zwei Kreise (vorne, hinten)
-  let blocked = false;
-  for (const off of [-0.62, 0.62]) {
-    const cx = v.p[0] + fx * -off, cz = v.p[2] + fz * -off, c = S.collide(cx, v.p[1] + 0.55, cz, 0.6, 0.62);
-    if (c && !(c.terr && c.top - v.p[1] < 1.2) && c.top - v.p[1] > 0.5) blocked = true;
-  }
-  for (const o of VH.values()) if (o !== v && !o.dead && Math.hypot(o.p[0] - v.p[0], o.p[2] - v.p[2]) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) blocked = true;
-  if (blocked) {
-    if (Math.abs(v.spd) > 7) { Snd.crash(v.p); me.shake = Math.max(me.shake, 0.5); }
-    v.p[0] = ox; v.p[2] = oz; v.spd *= -0.2; v.vx = 0; v.vz = 0;
-  }
+  v.steer = lerp(v.steer, v.drift ? clamp(-Math.atan2(v.slipV || 0, Math.max(2, v.spd)) * 0.8, -0.5, 0.5) : steer * 0.45, Math.min(1, dt * 10)); // im Drift: Vorderräder zeigen in Rutschrichtung (Gegenlenken)
+  fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw);
+  const ox = v.p[0], oz = v.p[2], vx = v.vx, vz = v.vz;
+  // Kollision mit Kästen und anderen Fahrzeugen (zwei Kreise vorne/hinten): an Wänden entlangrutschen statt stehen zu bleiben
+  const nx = ox + vx * dt, nz = oz + vz * dt;
+  if (vehBlockedAt(v, nx, nz)) {
+    const sp0 = Math.hypot(vx, vz);
+    if (!vehBlockedAt(v, nx, oz)) { v.p[0] = nx; v.vz *= -0.15; v.vx *= 0.97; }
+    else if (!vehBlockedAt(v, ox, nz)) { v.p[2] = nz; v.vx *= -0.15; v.vz *= 0.97; }
+    else { v.vx *= -0.2; v.vz *= -0.2; if (vehBlockedAt(v, ox, oz)) v.yaw = oldYaw; }
+    const lost = sp0 - Math.hypot(v.vx, v.vz);
+    if (lost > 6) { Snd.crash(v.p); me.shake = Math.max(me.shake, clamp(lost / 18, 0.25, 0.6)); }
+    v.spd = v.vx * fx + v.vz * fz; v.drift = 0;
+  } else { v.p[0] = nx; v.p[2] = nz; }
   // Boden unter den vier Rädern -> Höhe, Nicken, Rollen; über Kuppen abheben
   const fl = vehGround(v, -0.55, -0.75), fr = vehGround(v, 0.55, -0.75), bl = vehGround(v, -0.55, 0.75), br = vehGround(v, 0.55, 0.75);
   const gF = (fl + fr) / 2, gB = (bl + br) / 2, gc = Math.max((gF + gB) / 2, Math.min(fl, fr, bl, br) + 0.05);
   const tp = Math.atan2(gF - gB, 1.5), tr = Math.atan2((fr + br) / 2 - (fl + bl) / 2, 1.1);
+  v.gp = tp;
   if (v.air) {
     v.vy -= PLAYER.G * dt; v.p[1] += v.vy * dt;
     v.pitch = lerp(v.pitch, clamp(Math.atan2(v.vy, Math.max(4, Math.hypot(v.vx, v.vz))) * 0.6, -0.6, 0.5), Math.min(1, dt * 3));
@@ -1348,14 +1482,14 @@ function vehDrive(v, t, dt) {
     if (v.p[1] <= gc) {
       const hard = v.vy < -9;
       if (v.vy < -6) { Snd.crash(v.p); me.shake = Math.max(me.shake, clamp(-v.vy / 20, 0.2, 0.6)); }
-      v.p[1] = gc; v.vy = 0; v.air = false; v.spd = (v.vx * fx + v.vz * fz) * (hard ? 0.75 : 0.95);
+      v.p[1] = gc; v.vy = 0; v.air = false; v.vx *= hard ? 0.75 : 0.95; v.vz *= hard ? 0.75 : 0.95; v.spd = v.vx * fx + v.vz * fz;
     }
   } else {
     // Bodenhaftung: Fällt der Boden schneller weg, als das Quad fallen kann (Kuppe, Schanze), hebt es ab
     const prevY = v.p[1], pred = prevY + v.vy * dt - PLAYER.G * dt * dt;
-    if (Math.abs(v.spd) > 5 && gc < pred - 0.04) { v.air = true; v.vx = vx; v.vz = vz; v.p[1] = pred; }
+    if (Math.hypot(v.vx, v.vz) > 5 && gc < pred - 0.04) { v.air = true; v.p[1] = pred; }
     else { v.vy = lerp(v.vy, clamp((gc - prevY) / dt, -8, 9), 0.5); v.p[1] = gc; }
-    v.pitch = lerp(v.pitch, tp, Math.min(1, dt * 10)); v.roll = lerp(v.roll, tr, Math.min(1, dt * 10));
+    v.pitch = lerp(v.pitch, tp + (v.lp || 0), Math.min(1, dt * 10)); v.roll = lerp(v.roll, tr + (v.lr || 0), Math.min(1, dt * 10));
   }
   // Fußgänger überfahren
   if (Math.abs(v.spd) > 6) for (const p of players.values()) {
@@ -1583,12 +1717,12 @@ function vehHud(t) {
   setDisp('vhud', v ? 'block' : 'none');
   if (v) {
     setTxt('vhname', vT(v).n + ' · ' + (kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer'));
-    setTxt('vhspd', kind === 'drive' ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h' : '');
+    setTxt('vhspd', kind === 'drive' ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h' + (v.drift ? '   ·   DRIFT ' + (v.driftT || 0).toFixed(1) + ' s' + ((v.driftT || 0) > DRIFT.BOOST_T ? ' ✦' : '') : (v.boostUntil || 0) > t ? '   ·   BOOST' : '') : '');
     const hp = clamp(v.hp, 0, 100); if (hc.vhp !== hp) { hc.vhp = hp; const b = $('vhhp'); b.style.width = hp + '%'; b.style.background = hp > 50 ? '#7cd67c' : hp > 25 ? '#e6b84a' : '#e5533d'; }
     setDisp('vhheat', kind === 'gun' ? 'block' : 'none');
     if (kind === 'gun') { const h = Math.round(clamp(me.mgHeat || 0, 0, 1) * 100); if (hc.vheat !== h + (me.mgOver ? 'o' : '')) { hc.vheat = h + (me.mgOver ? 'o' : ''); const b = $('vhheatbar'); b.style.width = h + '%'; b.style.background = me.mgOver ? '#e5533d' : '#f0a640'; } }
-    if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
-    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste Handbremse' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
+    if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
+    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
   }
   // Hinweis zum Einsteigen
   let pr = '';
@@ -1615,7 +1749,7 @@ const NET = {
     players.clear(); m.players.forEach(addPlayer);
     { const mine = players.get(myId); if (mine) { me.prog = mine.prog; me.lvl = mine.lvl || 0; buildLadder(); } }
     for (const q of m.pos) { const p = players.get(q[0]); if (p) { p.pos = [q[1], q[2], q[3]]; p.yaw = q[4]; p.snaps = [{ t, p: p.pos.slice(), yaw: q[4], pitch: 0, fl: 0, slot: 0 }]; } }
-    items = m.items.map(v => !!v);
+    items = m.items.map(v => !!v); APK = Array.isArray(m.apk) ? m.apk.slice() : [];
     smokes = m.smokes.map(s => mkSmoke(s.p, t - (NADES.smoke.duration - s.left)));
     GADS.clear(); for (const g of m.gads || []) GADS.set(g.id, Object.assign({ t0: t - 5 }, g));
     $('menu').classList.remove('on'); $('hud').style.display = 'block';
@@ -1693,7 +1827,12 @@ const NET = {
     if (m.a && m.a.rk && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { rockets.push({ id: 0, p: m.a.o.slice(), v: m.a.v.slice(), mine: false, t0: t, owner: p.id }); Snd.rocket(m.a.o); setFlash(m.a.o, t, 2); return; }
     const rd = RIDE.get(p.id);
     if (m.w === 'vmg' && rd && rd.v.k === 'mquad') { const o = M.pt(turretM(rd.v), 0, 0.03, -0.95); rd.v.fireT = t; for (const e of m.e) { addTracer(o, e); impactFx(e, null); } Snd.shot('lmg', o, false); setFlash(o, t, 0.7); return; }
-    if (m.a && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { addArrow(m.a.o, m.a.v, false, 0, p.id); Snd.bow(m.a.o, 0.8); return; }
+    if (m.a && Array.isArray(m.a.o) && Array.isArray(m.a.v)) {
+      const sk = S.ARROWS[m.a.sk] ? m.a.sk : '';
+      addArrow(m.a.o, m.a.v, false, 0, p.id, sk);
+      if (sk === 'scatter' && Array.isArray(m.a.vs)) for (const v of m.a.vs.slice(0, 4)) if (Array.isArray(v)) addArrow(m.a.o, v, false, 0, p.id, sk);
+      Snd.bow(m.a.o, 0.8); return;
+    }
     const g = gunPos(p);
     for (const e of m.e) { if (!m.s) addTracer(g, e); impactFx(e, null); }
     Snd.shot(m.w, g, !!m.s);
@@ -1705,6 +1844,7 @@ const NET = {
     const lost = me.hp - m.hp; me.hp = m.hp; if (m.ar !== undefined) me.armor = m.ar;
     fx.vign = clamp(0.35 + lost / 60, 0, 1); me.shake = Math.max(me.shake, 0.25);
     if (m.fp) { fx.dirYaw = Math.atan2(-(m.fp[0] - me.p[0]), -(m.fp[2] - me.p[2])); fx.dir = 1; }
+    if (Array.isArray(m.kb) && !me.veh && me.alive) { me.v[0] += clamp(+m.kb[0] || 0, -8, 8); me.v[2] += clamp(+m.kb[1] || 0, -8, 8); if (me.onGround) me.v[1] = Math.max(me.v[1], 1.6); }
     Snd.hurt();
   },
   coins(m) { ZB.coins = m.c; if (m.add > 1) Snd.coin(); },
@@ -1803,7 +1943,7 @@ const NET = {
     feed(k, v, m.w, m.hs, m.k === myId || m.v === myId);
     if (v) for (let i = 0; i < 10; i++) parts.push({ p: [v.pos[0], v.pos[1] + 1.1, v.pos[2]], v: [rnd(-2, 2), rnd(0.5, 3.5), rnd(-2, 2)], life: 0.6, max: 0.6, s0: 0.09, s1: 0.04, c: [0.6, 0.03, 0.03], a: 0.95, soft: 0.5, g: 9 });
     if (m.v === myId) {
-      me.alive = false; me.deadAt = t; me.killerId = m.k; me.adsWant = false; me.ads = 0; me.reload = null; me.hp = 0; mouseDown = false; me.loAt = t + 1.4;
+      me.alive = false; me.deadAt = t; me.killerId = m.k; me.sa = null; me.adsWant = false; me.ads = 0; me.reload = null; me.hp = 0; mouseDown = false; me.loAt = t + 1.4;
       const lost = mode === 'gungame' && m.vl < me.lvl; me.lvl = m.vl; buildLadder();
       Snd.death();
       if (mode === 'zombies') { me.loAt = 0; closeShop(); }
@@ -1853,6 +1993,18 @@ const NET = {
     } else if (m.k === 'smoke') { smokes.push(mkSmoke([p[0], p[1] + 1.2, p[2]], t)); Snd.hiss(p); }
   },
   item(m) { items[m.id] = !!m.on; },
+  // Spezialpfeile (Bogenmodus): Liegeplätze, eigener Vorrat, Brandflächen
+  apks(m) { APK = Array.isArray(m.l) ? m.l.slice() : []; },
+  apk(m) {
+    APK[m.id] = m.k || '';
+    const P = MAP.apick && MAP.apick[m.id];
+    if (m.by && m.got && P) { Snd.pickup(P); if (m.by !== myId) { const by = players.get(m.by); if (by && Math.hypot(P[0] - me.p[0], P[2] - me.p[2]) < 25) announce(by.name + ': ' + S.ARROWS[m.got].n, '', 1.2); } }
+  },
+  sa(m) {
+    const A = S.ARROWS[m.k]; me.sa = A && m.n > 0 ? { k: m.k, n: m.n | 0 } : null;
+    if (A) announce(A.n + ' ×' + m.n, A.d + ' · ersetzt deine nächsten Pfeile', 2);
+  },
+  afire(m, t) { if (Array.isArray(m.p)) { FIRES.push({ p: m.p.slice(), t0: t, until: t + (+m.d || 5) }); if (FIRES.length > 16) FIRES.shift(); Snd.ignite(m.p); } },
   win(m, t) {
     gameState = 'end'; me.adsWant = false; fx.msgUntil = 0;
     const rows = [...players.values()].sort((a, b) => mode !== 'gungame' ? b.kills - a.kills : (b.lvl - a.lvl || b.kills - a.kills)).slice(0, 3);
@@ -1882,7 +2034,7 @@ const NET = {
     setTimeout(openPack, 1600);
   },
   reset() {
-    gameState = 'play'; $('win').style.display = 'none'; nades = []; smokes = []; decals = []; items = items.map(() => true);
+    gameState = 'play'; $('win').style.display = 'none'; nades = []; smokes = []; decals = []; items = items.map(() => true); FIRES = [];
     CP.score = [0, 0]; CP.pts = []; me.prog = 0;
     for (const p of players.values()) { p.lvl = 0; p.prog = 0; p.kills = 0; p.deaths = 0; p.alive = false; p.deadAt = -9; }
     me.lvl = 0; buildLadder();
@@ -1951,15 +2103,19 @@ function vmWorldPos(fwd, right, down) {
 }
 function fireGun(t, key, w, st) {
   if (!me.jugg) me.ammo[me.slot]--;
-  me.nextFire = t + 60 / w.rpm; me.fireT = t; me.cycleDone = false; fx.vmFlash = t; me.protUntil = 0;
+  me.nextFire = t + 60 / w.rpm; me.fireT = t; fx.vmFlash = t; me.protUntil = 0;
+  me.cyc = w.bolt || key === 'shotgun' ? { key, t0: t, iv: 60 / w.rpm, ev: {} } : null;
   const eye = eyePos(), b = basis(me.yaw, me.pitch), a = me.ads;
   const ends = [], hits = [];
   const mz = vmWorldPos(0.75, 0.16 * (1 - a), 0.12 * (1 - a) + 0.05 * a);
   const spread = me.spreadNow;
   let rgHitThisShot = false;
   if (RG.st === 'run') RG.shots++;
+  const rot0 = Math.random() * 6.283;
   for (let i = 0; i < w.pellets; i++) {
-    const an = Math.random() * 6.283, r = spread * (Math.random() + Math.random()) * 0.7;
+    // Schrotflinte: festes Muster (Mitte, innerer Ring 3, äußerer Ring 5) mit wenig Zufall – zuverlässig auf kurze Distanz
+    const pr = w.pattern ? (i === 0 ? [0, 0.06] : i < 4 ? [rot0 + i * 2.094, 0.42] : [rot0 + 0.63 + i * 1.2566, 0.92]) : null;
+    const an = pr ? pr[0] + rnd(-0.15, 0.15) : Math.random() * 6.283, r = pr ? spread * pr[1] * rnd(0.88, 1.12) : spread * (Math.random() + Math.random()) * 0.7;
     let dx = b.f[0] + (b.r[0] * Math.cos(an) + b.u[0] * Math.sin(an)) * r, dy = b.f[1] + (b.u[1] * Math.sin(an)) * r, dz = b.f[2] + (b.r[2] * Math.cos(an) + b.u[2] * Math.sin(an)) * r;
     const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
     const mh = S.rayBoxes(eye[0], eye[1], eye[2], dx, dy, dz, 300);
@@ -1992,7 +2148,12 @@ function fireGun(t, key, w, st) {
   me.yaw += w.kick * st.recoil * 0.4 * rnd(-1, 1) + (w.auto ? Math.sin(t * 2.2) * w.kick * 0.25 : 0);
   me.bloom = Math.min(me.bloom + w.bloom, w.bloom * 9);
   Snd.shot(key, null, st.sup);
-  if (!st.sup) setFlash(mz, t, 1.6);
+  if (!st.sup) setFlash(mz, t, w.pattern ? 2.6 : 1.6);
+  if (w.pattern) { // Breacher: Rauchwolke vor der Mündung, kurzer Rumms in der Kamera
+    me.shake = Math.max(me.shake || 0, 0.07);
+    for (let i = 0; i < 5; i++) parts.push({ p: [mz[0] + b.f[0] * 0.25, mz[1] + b.f[1] * 0.25, mz[2] + b.f[2] * 0.25], v: [b.f[0] * rnd(1.5, 3.5) + rnd(-0.3, 0.3), b.f[1] * 2 + rnd(0.1, 0.5), b.f[2] * rnd(1.5, 3.5) + rnd(-0.3, 0.3)],
+      life: rnd(0.4, 0.8), max: 0.8, s0: 0.1, s1: rnd(0.35, 0.55), c: [0.72, 0.72, 0.7], a: 0.32, soft: 0.6, g: -0.3 });
+  }
   if (w.rk === 'mag' && !w.bolt) ejectCasing(vmWorldPos(0.3, 0.12, 0.06), b, me.v, false);
   send({ t: 'shot', w: me.slot, o: eye, e: ends, hits });
 }
@@ -2026,10 +2187,10 @@ function knifeAttack(t, w) {
 // trifft er, meldet der Schütze den Treffer ('ahit'), der Host prüft ihn gegen die gemerkte Flugbahn.
 const BOW = { BRACE: 0.15, PULL: 0.42 };
 let arrows = [], arrowSeq = 0;
-function addArrow(o, v, mine, id, owner) {
+function addArrow(o, v, mine, id, owner, sk) {
   if (arrows.length > 60) arrows.shift();
   const sp = Math.hypot(v[0], v[1], v[2]) || 1;
-  arrows.push({ p: o.slice(), v: v.slice(), d: [v[0] / sp, v[1] / sp, v[2] / sp], t0: now(), mine, id, owner, stuck: 0 });
+  arrows.push({ p: o.slice(), v: v.slice(), d: [v[0] / sp, v[1] / sp, v[2] / sp], t0: now(), mine, id, owner, stuck: 0, sk: sk || '' });
 }
 function bowTick(t, dt, key, w, st, edge) {
   // Anlegen: beim Spannen kommt der Bogen hoch vors Auge (ohne Zoom – der kommt nur mit Rechtsklick), nach dem Schuss kurz oben bleiben
@@ -2055,10 +2216,24 @@ function shootArrow(t, key, w, st) {
   let dx = b.f[0] + (b.r[0] * Math.cos(an) + b.u[0] * Math.sin(an)) * r, dy = b.f[1] + b.u[1] * Math.sin(an) * r, dz = b.f[2] + (b.r[2] * Math.cos(an) + b.u[2] * Math.sin(an)) * r;
   const l = Math.hypot(dx, dy, dz), sp = w.arrow * (0.4 + 0.6 * k);
   const v = [dx / l * sp, dy / l * sp, dz / l * sp].map(x => Math.round(x * 100) / 100), id = ++arrowSeq;
-  addArrow(eye, v, true, id, myId);
+  const sk = me.sa && me.sa.n > 0 && S.ARROWS[me.sa.k] ? me.sa.k : '';
+  addArrow(eye, v, true, id, myId, sk);
+  const a = { id, v, k: Math.round(k * 100) / 100 };
+  if (sk) {
+    a.sk = sk; me.sa.n--; if (me.sa.n <= 0) me.sa = null;
+    if (sk === 'scatter') { // Fächer: vier weitere Pfeile links/rechts daneben (IDs fortlaufend)
+      a.vs = [];
+      const hy = Math.atan2(v[0], v[2]), hl = Math.hypot(v[0], v[2]);
+      for (const o of [-2, -1, 1, 2]) {
+        const yy = hy + o * S.ARROWS.scatter.fan + rnd(-0.008, 0.008), vy = v[1] + rnd(-0.4, 0.4) * sp * 0.012;
+        const q = [Math.sin(yy) * hl, vy, Math.cos(yy) * hl].map(x => Math.round(x * 100) / 100);
+        a.vs.push(q); addArrow(eye, q, true, ++arrowSeq, myId, sk);
+      }
+    }
+  }
   if (RG.st === 'run') RG.shots++;
   Snd.bow(null, 0.6 + 0.4 * k);
-  send({ t: 'shot', w: me.slot, o: eye, e: [], hits: [], a: { id, v, k: Math.round(k * 100) / 100 } });
+  send({ t: 'shot', w: me.slot, o: eye, e: [], hits: [], a });
   startReload(t); // nächsten Pfeil einlegen
 }
 function stepArrows(t, dt) {
@@ -2089,6 +2264,12 @@ function stepArrows(t, dt) {
       if (A.mine) send({ t: 'ahit', a: A.id, hits: [hit ? { id: hit.id, z: zone, p: end.map(v => Math.round(v * 100) / 100) } : { zid: zh.z.id, z: zh.zone, p: end.map(v => Math.round(v * 100) / 100) }] });
       continue;
     }
+    if ((th || mh) && (A.sk === 'boom' || A.sk === 'fire')) { // Spezialpfeil: Einschlag melden, Effekt kommt vom Host
+      arrows.splice(i, 1);
+      if (A.mine) send({ t: 'aland', a: A.id, p: end.map(v => Math.round(v * 100) / 100) });
+      if (A.sk === 'fire') { A.p = end; A.stuck = t; arrows.push(A); }
+      continue;
+    }
     if (th || mh) { // steckt in Wand oder Scheibe
       A.p = end; A.stuck = t;
       if (th) rangeHit(th, t); else impactFx(end, null);
@@ -2105,7 +2286,49 @@ function drawArrows() {
     const d = A.d, tip = A.p, tail = [tip[0] - d[0] * 0.75, tip[1] - d[1] * 0.75, tip[2] - d[2] * 0.75];
     drawPrim(limbM(tail, tip, 0.006), PRIM.cyl, [0.62, 0.5, 0.33], 0, 30);
     drawPrim(limbM([tip[0] - d[0] * 0.03, tip[1] - d[1] * 0.03, tip[2] - d[2] * 0.03], [tip[0] + d[0] * 0.04, tip[1] + d[1] * 0.04, tip[2] + d[2] * 0.04], 0.012), PRIM.rbox, K.steel2, 0, 14);
-    drawPrim(limbM([tail[0] + d[0] * 0.02, tail[1] + d[1] * 0.02, tail[2] + d[2] * 0.02], [tail[0] + d[0] * 0.13, tail[1] + d[1] * 0.13, tail[2] + d[2] * 0.13], 0.016), PRIM.rbox, [0.8, 0.16, 0.1], 0, 30);
+    const SA = S.ARROWS[A.sk];
+    drawPrim(limbM([tail[0] + d[0] * 0.02, tail[1] + d[1] * 0.02, tail[2] + d[2] * 0.02], [tail[0] + d[0] * 0.13, tail[1] + d[1] * 0.13, tail[2] + d[2] * 0.13], 0.016), PRIM.rbox, SA ? SA.col : [0.8, 0.16, 0.1], 0, 30);
+    if (A.sk === 'boom') drawPrim(limbM([tip[0] - d[0] * 0.16, tip[1] - d[1] * 0.16, tip[2] - d[2] * 0.16], [tip[0] - d[0] * 0.05, tip[1] - d[1] * 0.05, tip[2] - d[2] * 0.05], 0.03), PRIM.cyl, [0.55, 0.12, 0.08], (t * 4 % 1) < 0.5 ? 0.9 : 0.1, 14);
+    else if (A.sk === 'fire') drawPrim(limbM([tip[0] - d[0] * 0.14, tip[1] - d[1] * 0.14, tip[2] - d[2] * 0.14], [tip[0] - d[0] * 0.05, tip[1] - d[1] * 0.05, tip[2] - d[2] * 0.05], 0.022), PRIM.cyl, [1, 0.5, 0.12], 0.9, 0);
+  }
+}
+// Spezialpfeile: Funken-/Flammenspur im Flug, Brandflächen am Boden
+function arrowFx(t, dt) {
+  for (const A of arrows) {
+    if (!A.sk || A.sk === 'scatter' || Math.random() > dt * (A.stuck ? 10 : 50)) continue;
+    if (A.stuck && (A.sk !== 'fire' || t - A.stuck > 5)) continue;
+    const c = A.sk === 'boom' ? [1, 0.75, 0.4] : [1, rnd(0.4, 0.65), 0.1];
+    parts.push({ p: A.p.slice(), v: [rnd(-0.3, 0.3), rnd(0.2, 0.8), rnd(-0.3, 0.3)], life: rnd(0.2, 0.4), max: 0.4, s0: 0.12, s1: 0.03, c, a: 0.9, add: true, soft: 0.2, g: 0 });
+  }
+  const R = S.ARROWS.fire.R;
+  for (let i = FIRES.length - 1; i >= 0; i--) {
+    const F = FIRES[i], left = F.until - t;
+    if (left <= 0) { FIRES.splice(i, 1); continue; }
+    const k = clamp(left / 0.8, 0, 1) * clamp((t - F.t0) / 0.3, 0, 1), n = dt * 70 * k;
+    for (let j = 0; j < n || (j === 0 && Math.random() < n); j++) {
+      const an = Math.random() * 6.283, r = R * Math.sqrt(Math.random()) * 0.95, x = F.p[0] + Math.cos(an) * r, z = F.p[2] + Math.sin(an) * r;
+      parts.push({ p: [x, F.p[1] + 0.05, z], v: [rnd(-0.2, 0.2), rnd(1.2, 2.6), rnd(-0.2, 0.2)], life: rnd(0.35, 0.7), max: 0.7, s0: rnd(0.25, 0.45), s1: 0.05, c: [1, rnd(0.35, 0.6), 0.08], a: 0.85, add: true, soft: 0.3, g: -1 });
+      if (Math.random() < 0.25) parts.push({ p: [x, F.p[1] + 0.6, z], v: [rnd(-0.3, 0.3), rnd(0.8, 1.6), rnd(-0.3, 0.3)], life: rnd(1, 1.8), max: 1.8, s0: 0.3, s1: rnd(0.9, 1.4), c: [0.16, 0.14, 0.13], a: 0.4, soft: 0.3, g: -0.3 });
+    }
+    if (Math.random() < dt * 3) setFlash([F.p[0], F.p[1] + 0.8, F.p[2]], t, 2.5 * k);
+  }
+}
+// Liegende Spezialpfeile: schwebendes Bündel in der Farbe der Sorte, Ring am Boden
+function drawApicks(t) {
+  if (!MAP.apick) return;
+  for (let i = 0; i < MAP.apick.length; i++) {
+    const k = APK[i], A = S.ARROWS[k]; if (!A) continue;
+    const P = MAP.apick[i], c = A.col, bob = Math.sin(t * 2 + i) * 0.08, pulse = 0.55 + 0.35 * Math.sin(t * 4 + i);
+    for (const [w, h] of [[1.1, 0.12], [0.12, 1.1]]) drawBox(M.box(M.trans(P[0], P[1] + 0.03, P[2]), 0, 0, 0, w, 0.03, h, TMP), c, pulse * 0.8);
+    drawBox(M.box(M.trans(P[0], P[1] + 2.2, P[2]), 0, 0, 0, 0.05, 2.6, 0.05, TMP), c, 1); // Leuchtsäule: von weitem zu sehen
+    const m = M.mul(M.trans(P[0], P[1] + 0.75 + bob, P[2]), M.rotY(t * 1.4 + i));
+    const n = k === 'scatter' ? 5 : 3;
+    for (let j = 0; j < n; j++) {
+      const a = (j - (n - 1) / 2) * (k === 'scatter' ? 0.22 : 0.35), tip = M.pt(m, Math.sin(a) * 0.32, 0.12 + Math.cos(a) * 0.3, 0), tail = M.pt(m, -Math.sin(a) * 0.32, 0.12 - Math.cos(a) * 0.3, 0);
+      drawPrim(limbM(tail, tip, 0.018), PRIM.cyl, [0.62, 0.5, 0.33], 0.2, 30);
+      drawPrim(limbM(tail, [tail[0] + (tip[0] - tail[0]) * 0.18, tail[1] + (tip[1] - tail[1]) * 0.18, tail[2] + (tip[2] - tail[2]) * 0.18], 0.032), PRIM.rbox, c, 0.5, 30);
+      drawPrim(limbM([tip[0] + (tail[0] - tip[0]) * 0.08, tip[1] + (tail[1] - tip[1]) * 0.08, tip[2] + (tail[2] - tip[2]) * 0.08], tip, 0.03), PRIM.rbox, k === 'boom' ? [0.6, 0.12, 0.08] : k === 'fire' ? [1, 0.5, 0.12] : K.steel2, k === 'scatter' ? 0 : pulse, 14);
+    }
   }
 }
 // Bogenmodell: Griffstück im Ursprung, Wurfarme nach oben/unten, Sehne hinten (+z), Pfeil zeigt nach -z
@@ -2126,10 +2349,19 @@ function drawBowModel(P, dr, arrow, emis, F, vm) {
     drawPrim(limbM(pt(0, s * L, zt), pt(0, 0.0, nz), 0.0024 * sc), PRIM.cyl, [0.86, 0.84, 0.76], emis, 0);
   }
   if (arrow) {
-    const ax = 0.014, n0 = pt(ax, 0.01, nz), n1 = pt(ax, 0.01, nz - 0.74);
-    drawPrim(limbM(n0, n1, (vm ? 0.008 : 0.0045) * sc), PRIM.cyl, [0.62, 0.5, 0.33], emis, 30); // in der Ego-Ansicht dicker, sonst ist der Schaft kaum zu sehen
-    drawPrim(limbM(pt(ax, 0.01, nz - 0.72), pt(ax, 0.01, nz - 0.8), 0.011 * sc), PRIM.rbox, K.steel2, emis, 14);
-    drawPrim(limbM(pt(ax, 0.01, nz - 0.03), pt(ax, 0.01, nz - 0.13), 0.015 * sc), PRIM.rbox, [0.8, 0.16, 0.1], emis, 30);
+    const sk = typeof arrow === 'string' ? arrow : '', SA = S.ARROWS[sk], ax = 0.014;
+    for (const fan of sk === 'scatter' ? [-1, 0, 1] : [0]) { // Streupfeile: drei Schäfte als Fächer auf der Sehne
+      const ex = ax + fan * 0.045, ey = 0.01 + Math.abs(fan) * 0.008, n0 = pt(ax + fan * 0.006, 0.01, nz), n1 = pt(ex, ey, nz - 0.74);
+      drawPrim(limbM(n0, n1, (vm ? 0.008 : 0.0045) * sc), PRIM.cyl, [0.62, 0.5, 0.33], emis, 30); // in der Ego-Ansicht dicker, sonst ist der Schaft kaum zu sehen
+      drawPrim(limbM(pt(ex, ey, nz - 0.72), pt(ex, ey, nz - 0.8), 0.011 * sc), PRIM.rbox, K.steel2, emis, 14);
+      drawPrim(limbM(pt(ax + fan * 0.006, 0.01, nz - 0.03), pt(ax + fan * 0.012, 0.01, nz - 0.13), 0.015 * sc), PRIM.rbox, SA ? SA.col : [0.8, 0.16, 0.1], emis, 30);
+    }
+    if (sk === 'boom') { // Sprengladung hinter der Spitze, Zünder blinkt
+      drawPrim(limbM(pt(ax, 0.01, nz - 0.6), pt(ax, 0.01, nz - 0.71), 0.03 * sc), PRIM.cyl, [0.55, 0.12, 0.08], emis, 14);
+      drawPrim(limbM(pt(ax, 0.028, nz - 0.64), pt(ax, 0.034, nz - 0.66), 0.008 * sc), PRIM.rbox, [1, 0.25, 0.1], (now() * 3 % 1) < 0.5 ? 1 : 0.2, 0);
+    } else if (sk === 'fire') { // ölgetränkter Lappen, glüht
+      drawPrim(limbM(pt(ax, 0.01, nz - 0.62), pt(ax, 0.01, nz - 0.71), 0.022 * sc), PRIM.cyl, [1, 0.5, 0.12], 0.7 + 0.3 * Math.sin(now() * 17), 0);
+    }
   }
 }
 // Schwert: Griff im Ursprung, Klinge nach -z
@@ -2169,14 +2401,21 @@ function drawBowVM(t, camW) {
   m = M.mul(M.mul(M.mul(m, M.rotZ(lerp(0.75, 0.16, a) + 0.25 * spr + 0.14 * sl)), M.rotY(lerp(0.38, 0, a))), M.rotX(lerp(-0.16, 0, a)));
   m = M.box(m, 0, 0, 0, VMS * 0.8, VMS * 0.8, VMS * 0.8);
   const r = me.reload, has = me.ammo[me.slot] > 0;
-  let arrow = has, rh = [0.012, -0.005, BOW.BRACE + BOW.PULL * d + 0.02];
-  if (r && r.kind === 'arrow') { // Pfeil aus dem Köcher holen und einlegen
+  const sk = me.sa && me.sa.n > 0 ? me.sa.k : '';
+  let arrow = has ? sk || true : false, rh = [0.012, -0.005, BOW.BRACE + BOW.PULL * d + 0.02], inHand = 0;
+  if (r && r.kind === 'arrow') { // Pfeil aus dem Köcher holen, nach vorn schwenken und einlegen
     const k = clamp((t - r.t0) / r.dur, 0, 1), out = Math.sin(clamp(k / 0.75, 0, 1) * Math.PI);
     rh = [0.012 + 0.12 * out, -0.005 - 0.3 * out, BOW.BRACE + 0.02 + 0.15 * out];
-    arrow = k > 0.6;
+    arrow = k > 0.62 ? sk || true : false;
+    if (k > 0.3 && k <= 0.62) inHand = smooth(seg(k, 0.3, 0.42));
   }
   const mine = players.get(myId), sleeve = mine ? mine.col : K.dark2;
   drawWeapon(m, 'bow', null, { draw: d, arrow, vm: true }, 0, null, me.lo.skin && me.lo.skin.bow);
+  if (inHand > 0) { // Pfeil zwischen den Fingern, Spitze schwenkt nach vorn
+    const h = M.pt(m, rh[0] - 0.01, rh[1] + 0.02, rh[2]), tp = M.pt(m, rh[0] + 0.05 * (1 - inHand), rh[1] + 0.02 - 0.25 * (1 - inHand), rh[2] - 0.72 * inHand + 0.2 * (1 - inHand)), sc = VMS * 0.8;
+    drawPrim(limbM(h, tp, 0.008 * sc), PRIM.cyl, [0.62, 0.5, 0.33], 0, 30);
+    drawPrim(limbM(h, [h[0] + (tp[0] - h[0]) * 0.13, h[1] + (tp[1] - h[1]) * 0.13, h[2] + (tp[2] - h[2]) * 0.13], 0.015 * sc), PRIM.rbox, S.ARROWS[sk] ? S.ARROWS[sk].col : [0.8, 0.16, 0.1], 0, 30);
+  }
   bowArm(m, camW, [-0.005, -0.012, 0.016], [-0.26, -0.38, 0.06], sleeve);
   bowArm(m, camW, rh, [0.24, -0.36, 0.1], sleeve);
 }
@@ -2392,11 +2631,12 @@ function startReload(t) {
   if (!SET.adsHold) me.adsWant = false;
 }
 function dropMag(key) {
-  const G = GUN[key]; if (!G.magSize) return;
+  const G = GUN[key], sz = G.magSize || [0.024, 0.075, 0.06];
   const b = basis(me.yaw, me.pitch), p = vmWorldPos(0.35, 0.1, 0.3);
-  addObj(p, [me.v[0] * 0.5 + b.r[0] * 0.3, -1.2, me.v[2] * 0.5 + b.r[2] * 0.3], G.magSize.map(v => v * 1.1), K.dark, 10);
+  addObj(p, [me.v[0] * 0.5 + b.r[0] * 0.3, -1.2, me.v[2] * 0.5 + b.r[2] * 0.3], sz.map(v => v * 1.1), K.dark, 10);
   if (MD.guns[key] && MD.guns[key].mag && G.magC) objs[objs.length - 1].mesh = key;
 }
+const RLB = [0.64, 0.93]; // Leer-Nachladen der Repetierer: Kammerstängel in diesem Abschnitt
 function reloadTick(t) {
   const r = me.reload; if (!r) return;
   if (r.slot !== me.slot) { me.reload = null; return; }
@@ -2416,7 +2656,8 @@ function reloadTick(t) {
   if (r.kind === 'mag') {
     ev('out', 0.13, () => { Snd.magout(); dropMag(r.key); });
     ev('in', 0.6, () => Snd.magin());
-    if (r.empty) ev('ch', 0.77, () => Snd.charge());
+    if (r.empty && WEAPONS[r.key].bolt) { ev('bo', lerp(RLB[0], RLB[1], 0.15), () => Snd.boltOpen()); ev('bc', lerp(RLB[0], RLB[1], 0.55), () => Snd.boltClose()); }
+    else if (r.empty) ev('ch', 0.77, () => Snd.charge());
   } else if (r.kind === 'cyl') {
     ev('open', 0.08, () => Snd.cylOpen());
     ev('ej', 0.26, () => { const b = basis(me.yaw, me.pitch), p = vmWorldPos(0.3, 0.06, 0.12); for (let i = 0; i < 6; i++) addObj(p, [rnd(-0.5, 0.5), rnd(-1.5, 0), rnd(-0.5, 0.5)], [0.012, 0.012, 0.03], K.brass, 6); void b; });
@@ -2430,10 +2671,33 @@ function reloadTick(t) {
     me.reload = null;
   }
 }
+// Zeitplan des Repetierens (Anteile des Schussabstands 60/rpm): Pumpe vor/zurück, Kammerstängel greifen … loslassen.
+// Während der Stängel bewegt wird, geht das Zielfernrohr vom Auge weg – sobald es wieder da ist, ist die Waffe schussbereit.
+const CYC = { PUMP: [0.14, 0.6], BOLT: [0.1, 0.8], ADS: [0.08, 0.7] };
+function boltBusy(t, w) {
+  const cy = me.cyc; if (!cy || !w || !w.bolt) return false;
+  const ph = (t - cy.t0) / cy.iv; return ph > CYC.ADS[0] && ph < CYC.ADS[1];
+}
+// Kammerstängel-Pose für lp = 0 … 1: Hand greifen, hochdrehen, zurückziehen (Hülse fliegt), vorschieben, abklappen, Hand zurück.
+// Schreibt an.bolt und die Waffenneigung in P, liefert die Zielposition der rechten Hand (Waffenkoordinaten) und deren Gewicht.
+function boltPose(lp, G, P, an, a) {
+  if (lp <= 0 || lp >= 1) return null;
+  const hk = smooth(seg(lp, 0, 0.15)) * (1 - smooth(seg(lp, 0.85, 1)));
+  const rot = smooth(seg(lp, 0.15, 0.29)) * (1 - smooth(seg(lp, 0.71, 0.85)));
+  const pull = smooth(seg(lp, 0.29, 0.45)) * (1 - smooth(seg(lp, 0.55, 0.71)));
+  const rz = 1.1 * rot, dz = 0.09 * pull;
+  an.bolt = [0, 0, dz, rz];
+  // Waffe kippt und schwenkt nach links, damit der Stängel (rechte Seite) zur Kamera zeigt; kleiner Ruck an den Anschlägen
+  P.rz += 0.5 * hk * (1 - 0.6 * a); P.ry += 0.22 * hk; P.x -= 0.02 * hk; P.y -= 0.02 * hk; P.z -= 0.03 * hk; P.rx += 0.1 * hk;
+  P.z += 0.01 * (Math.sin(seg(lp, 0.29, 0.47) * Math.PI) + Math.sin(seg(lp, 0.53, 0.71) * Math.PI));
+  P.rx -= 0.03 * Math.sin(seg(lp, 0.7, 0.8) * Math.PI);
+  const c = G.boltC || [0, 0, 0], k = G.boltK || [0.05, 0, 0], dx = k[0] - c[0], dy = k[1] - c[1], co = Math.cos(rz), si = Math.sin(rz);
+  return { k: hk, p: [c[0] + dx * co - dy * si + 0.03, c[1] + dx * si + dy * co - 0.035, k[2] + dz + 0.05] }; // Hand greift von rechts unten, verdeckt den Stängel nicht
+}
 function weaponTick(t, dt) {
   const key = curKey(), w = key ? WEAPONS[key] : null, st = key ? stOf(key) : null;
   // Zielen (ADS)
-  const canAds = me.alive && w && !w.melee && !me.emote && !me.reload && !(me.veh && mySeat() !== 'ride') && !me.sprint && t >= me.switchT + 0.2 && gameState === 'play' && locked;
+  const canAds = me.alive && w && !w.melee && !me.emote && !me.reload && !boltBusy(t, w) && !(me.veh && mySeat() !== 'ride') && !me.sprint && t >= me.switchT + 0.2 && gameState === 'play' && locked;
   const rate = 1 / Math.max(0.05, st ? st.ads : 0.2), prev = me.ads;
   me.ads = clamp(me.ads + (canAds && me.adsWant ? rate : -rate * 1.4) * dt, 0, 1);
   if (prev < 0.05 && me.ads >= 0.05) Snd.ads();
@@ -2445,18 +2709,28 @@ function weaponTick(t, dt) {
     if (!me.onGround) s += w.move * 1.4 + 0.03;
     s += w.move * 0.8 * me.sprintT;
     if (w.cls === 'sniper') s += w.noscope * (1 - smooth(a));
-    s *= lerp(st.hip, 1, a) * (1 - (w.cls === 'shotgun' ? 0.25 : 0.7) * a);
+    s *= lerp(st.hip, 1, a) * (1 - (w.cls === 'shotgun' ? 0.35 : 0.7) * a);
     if (me.crouch && me.onGround && !me.slide) s *= 0.75;
     if (w.cls === 'bow') s *= 1.6 - 0.6 * smooth(me.draw || 0);
     me.spreadNow = s;
   } else me.spreadNow = 0.004;
   me.bloom = Math.max(0, me.bloom - dt * 0.07);
   if (t - me.fireT > 0.14 && me.recoilAcc > 0) { const dec = me.recoilAcc * (1 - Math.exp(-7 * dt)); me.pitch -= dec * 0.7; me.recoilAcc -= dec; if (me.recoilAcc < 0.0005) me.recoilAcc = 0; }
-  // Repetieren nach dem Schuss (Pumpe / Kammerstängel)
-  if (w && !me.cycleDone && t - me.fireT > 0.22 * 60 / w.rpm && (w.bolt || key === 'shotgun') && me.ammo[me.slot] > 0) {
-    me.cycleDone = true;
-    if (key === 'shotgun') { Snd.pump(); ejectCasing(vmWorldPos(0.3, 0.1, 0.06), basis(me.yaw, me.pitch), me.v, true); }
-    else { Snd.bolt(); ejectCasing(vmWorldPos(0.25, 0.1, 0.02), basis(me.yaw, me.pitch), me.v, false); }
+  // Repetieren nach dem Schuss: Pumpe (Breacher) bzw. Kammerstängel (Repetierer). Ablauf und Zeiten in CYC; Waffenwechsel/Nachladen bricht ab.
+  const cy = me.cyc;
+  if (cy && (cy.key !== key || me.reload || !me.alive)) me.cyc = null;
+  else if (cy) {
+    const ph = (t - cy.t0) / cy.iv, ev = (n, at, fn) => { if (ph >= at && !cy.ev[n]) { cy.ev[n] = 1; fn(); } };
+    if (key === 'shotgun') {
+      ev('p', CYC.PUMP[0], () => Snd.pump());
+      ev('e', lerp(CYC.PUMP[0], CYC.PUMP[1], 0.45), () => ejectCasing(vmWorldPos(0.3, 0.1, 0.06), basis(me.yaw, me.pitch), me.v, true));
+    } else {
+      const at = x => lerp(CYC.BOLT[0], CYC.BOLT[1], x);
+      ev('o', at(0.15), () => Snd.boltOpen());
+      ev('e', at(0.45), () => ejectCasing(vmWorldPos(0.25, 0.1, 0.02), basis(me.yaw, me.pitch), me.v, false));
+      ev('c', at(0.55), () => Snd.boltClose());
+    }
+    if (ph >= 1) { me.cyc = null; if (w.bolt && me.ammo[me.slot] > 0) { fx.ready = t; Snd.ready(); } }
   }
   if (!me.alive || gameState !== 'play') { mouseEdge = false; return; }
   if (me.autoBack && t >= me.autoBack) { me.autoBack = 0; me.slot = me.lastSlot < 3 && curKey(me.lastSlot) ? me.lastSlot : 0; me.switchT = t; me.nextFire = Math.max(me.nextFire, t + 0.25); }
@@ -3439,6 +3713,8 @@ function renderSB() {
 const hc = {}; let sbTimer = 0, fpsN = 0, fpsT = 0, fps = 0;
 function setTxt(id, v) { if (hc[id] !== v) { hc[id] = v; $(id).textContent = v; } }
 function setDisp(id, v) { if (hc['d' + id] !== v) { hc['d' + id] = v; $(id).style.display = v; } }
+function setCls(id, v) { if (hc['c' + id] !== v) { hc['c' + id] = v; $(id).className = 'hud ' + v; } }
+function setVar(id, k, v) { if (hc['v' + id + k] !== v) { hc['v' + id + k] = v; $(id).style.setProperty(k, v); } }
 function setOp(id, v) { v = Math.round(v * 100) / 100; if (hc['o' + id] !== v) { hc['o' + id] = v; $(id).style.opacity = v; } }
 function hud(t, dt) {
   const key = curKey(), w = key ? WEAPONS[key] : null, st = key ? stOf(key) : null, a = me.ads;
@@ -3451,7 +3727,7 @@ function hud(t, dt) {
   setDisp('zinfo', mode === 'zombies' && gameState !== 'lobby' ? 'block' : 'none');
   if (mode === 'zombies') { setTxt('zcoins', String(ZB.coins)); setTxt('zarmor', me.armor > 0 ? 'Weste ' + me.armor : ''); }
   setTxt('wname', vk === 'gun' ? WEAPONS.vmg.name : vk === 'drive' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
-  setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
+  setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
   const ns = me.slot + ':' + me.nades.he + me.nades.flash + me.nades.smoke;
   if (hc.ns !== ns) { hc.ns = ns; [...$('nades').children].forEach((el, i) => { el.className = (me.slot === i + 3 ? 'sel ' : '') + (me.nades[NADE_KEYS[i]] > 0 ? '' : 'empty'); }); }
   setDisp('reload', me.reload && me.alive && me.reload.kind !== 'arrow' ? 'block' : 'none');
@@ -3464,6 +3740,11 @@ function hud(t, dt) {
   setDisp('cross', showCross ? 'block' : 'none');
   setOp('cross', w && w.cls === 'bow' ? 1 : clamp(1 - a * 3, 0, 1));
   if (showCross) { const gap = Math.round(3 + Math.tan(me.spreadNow) / Math.tan(curFov * Math.PI / 360) * innerHeight / 2); if (hc.gap !== gap) { hc.gap = gap; $('cross').style.setProperty('--gap', gap + 'px'); } }
+  // Repetier-Ring (Scharfschützengewehre): füllt sich bis zur Schussbereitschaft, blitzt grün auf, wenn sie erreicht ist
+  const cyN = me.cyc && w && w.bolt && me.alive && !me.reload ? clamp((t - me.cyc.t0) / me.cyc.iv, 0, 1) : -1, rdy = t - (fx.ready || -9);
+  if (cyN >= 0) { setOp('cyc', 0.95); setCls('cyc', ''); setVar('cyc', '--p', Math.round(cyN * 50) / 50); }
+  else if (rdy < 0.4 && me.alive) { setOp('cyc', 1 - rdy / 0.4); setCls('cyc', 'ok'); }
+  else setOp('cyc', 0);
   const ov = overlayNow();
   setDisp('scope', ov && st.sight === 'scope' ? 'block' : 'none');
   setDisp('acog', ov && st.sight === 'acog' ? 'block' : 'none');
@@ -3690,6 +3971,10 @@ function drawPlayer(p, t, seat) {
   const hp = key ? handPos(key, p.lo && p.lo.att[key]) : null;
   let gripL = hp ? P3(WP, hp[0], hp[1], hp[2]) : P3(C, -0.16, 0.34, -0.17);
   if (bow) gripR = P3(WP, 0.012, 0, BOW.BRACE + BOW.PULL * ((p.fl & 2) ? 0.7 : 0));
+  if (w && w.bolt && !dead && p.rl < 0.01) { // Repetieren: rechte Hand an den Kammerstängel, zurück und wieder vor
+    const lp = seg((t - p.fireT) / (60 / w.rpm), CYC.BOLT[0], CYC.BOLT[1]), hk = Math.sin(lp * Math.PI), pull = Math.sin(seg(lp, 0.25, 0.75) * Math.PI);
+    if (hk > 0) gripR = lerp3(gripR, P3(WP, 0.07, 0.03 + 0.02 * pull, 0.03 + 0.09 * pull), Math.min(1, hk * 1.6));
+  }
   if (seat && seat.grips) { gripL = seat.grips[0]; gripR = seat.grips[1]; } // Lenker bzw. MG-Griffe
   if (emo >= 0) { const a = 0.13 * Math.min(1, emo * 4), sn = Math.sin(eph); gripR = P3(C, 0.26, 0.36 + a * sn, -0.34); gripL = P3(C, -0.26, 0.36 - a * sn, -0.34); }
   for (const s of [-1, 1]) {
@@ -3710,7 +3995,7 @@ function drawPlayer(p, t, seat) {
 function vmPose(t) {
   const key = curKey(), mk_ = key || (me.slot === 6 ? toolKey() : NADE_KEYS[me.slot - 3]), G = GUN[mk_], st = key ? stOf(key) : null, w = key ? WEAPONS[key] : null;
   const P = { x: 0.16, y: -0.16, z: -0.4, rx: 0, ry: 0, rz: 0 }, an = {};
-  let hand = key ? handPos(key, st && st.att) : null, gripHide = false;
+  let hand = key ? handPos(key, st && st.att) : null, gripHide = false, rhand = null, extra = null;
   const a = smooth(me.ads);
   if (st && a > 0 && !w.melee) { P.x = lerp(P.x, 0, a); P.y = lerp(P.y, -sightY(key, st.sight) * VMS, a); P.z = lerp(P.z, -0.24 - sightZ(key, st.sight) * VMS, a); }
   const hs = Math.hypot(me.v[0], me.v[2]) / PLAYER.RUN, bobK = 1 - 0.85 * a;
@@ -3724,23 +4009,23 @@ function vmPose(t) {
   const sw = smooth((t - me.switchT) / 0.3);
   P.y -= (1 - sw) * 0.3; P.rx -= (1 - sw) * 0.7;
   const kick = Math.max(0, 1 - (t - me.fireT) * 10);
-  if (w && !w.melee) { P.z += 0.045 * kick * (1 - 0.5 * a) * (st ? st.recoil : 1); P.rx += 0.07 * kick * (1 - 0.6 * a); }
+  if (w && !w.melee) { const sg = w.pattern ? 1.7 : 1; P.z += 0.045 * sg * kick * (1 - 0.5 * a) * (st ? st.recoil : 1); P.rx += 0.07 * sg * kick * (1 - 0.6 * a); }
   // Schlitten bleibt hinten, wenn die Pistole leer ist
   if (key === 'pistol' && me.ammo[me.slot] === 0) an.slide = [0, 0, 0.035];
   else if (key === 'pistol' && kick > 0.4) an.slide = [0, 0, 0.035 * kick];
-  // Repetieren
-  if (w && (w.bolt || key === 'shotgun') && me.fireT > 0 && !me.reload) {
-    const iv = 60 / w.rpm, ph = (t - me.fireT) / iv;
-    if (ph > 0.2 && ph < 0.75) {
-      const c = Math.sin(seg(ph, 0.2, 0.75) * Math.PI);
-      if (key === 'shotgun') { an.pump = [0, 0, 0.1 * c]; if (hand) hand[2] += 0.1 * c; }
-      else { an.bolt = [0, 0.01 * c, 0.07 * c]; P.rz += 0.12 * c * (1 - a); }
-    }
+  // Repetieren nach dem Schuss (Zeitplan CYC): Pumpe mit der linken Hand, Kammerstängel mit der rechten Hand
+  const cy = me.cyc;
+  if (w && cy && cy.key === key && !me.reload) {
+    const ph = (t - cy.t0) / cy.iv;
+    if (key === 'shotgun') {
+      const c = Math.sin(seg(ph, CYC.PUMP[0], CYC.PUMP[1]) * Math.PI);
+      if (c > 0) { an.pump = [0, 0, 0.11 * c]; if (hand) hand[2] += 0.11 * c; P.rz -= 0.07 * c * (1 - 0.6 * a); P.z += 0.015 * c; P.y -= 0.008 * c; }
+    } else if (w.bolt) rhand = boltPose(seg(ph, CYC.BOLT[0], CYC.BOLT[1]), G, P, an, a);
   }
   const r = me.reload;
   if (r && r.kind === 'mag' && G) {
-    const k = clamp((t - r.t0) / r.dur, 0, 1), u = k * (r.empty ? 1 : 0.76);
-    const tin = smooth(seg(u, 0, 0.12)), tout = r.empty ? smooth(seg(u, 0.88, 1)) : smooth(seg(u, 0.66, 0.76)), tilt = tin * (1 - tout);
+    const k = clamp((t - r.t0) / r.dur, 0, 1), u = k * (r.empty ? 1 : 0.76), bolt = w && w.bolt;
+    const tin = smooth(seg(u, 0, 0.12)), tout = r.empty ? smooth(seg(u, bolt ? 0.93 : 0.88, 1)) : smooth(seg(u, 0.66, 0.76)), tilt = tin * (1 - tout);
     P.rz += 0.62 * tilt; P.rx += 0.05 * tilt; P.ry += 0.25 * tilt; P.y += 0.06 * tilt; P.x -= 0.07 * tilt;
     let mdy = 0, hide = false;
     if (u >= 0.12 && u < 0.28) mdy = -0.42 * Math.pow(seg(u, 0.12, 0.28), 2);
@@ -3750,11 +4035,22 @@ function vmPose(t) {
     const mb = G.magB, atMag = [0, mb[0] - 0.02 + (hide ? -0.45 : mdy), mb[1] + 0.01];
     const hk = u < 0.1 ? smooth(seg(u, 0.03, 0.1)) : u < 0.62 ? 1 : 1 - smooth(seg(u, 0.62, 0.72));
     if (hand) hand = lerp3(hand, atMag, hk); else hand = atMag;
-    if (r.empty && u > 0.74 && u < 0.9) {
-      const c = Math.sin(seg(u, 0.74, 0.9) * Math.PI);
-      an.bolt = [0, 0, 0.06 * c]; P.rx += 0.06 * c; P.z += 0.02 * c;
+    // Modelle ohne eigenes Magazin-Teil (Repetierer): Magazin in der Hand mitzeichnen
+    if (MD.guns[key] && !MD.guns[key].mag && u > 0.12 && u < 0.6) extra = { mag: [0, mb[0] + 0.035 + (hide ? -0.45 : mdy), mb[1]] };
+    // Magazin einschlagen: kurzer Ruck nach oben
+    const sl = Math.sin(seg(u, 0.58, 0.68) * Math.PI); P.y += 0.016 * sl; P.rx -= 0.07 * sl;
+    if (r.empty && bolt) rhand = boltPose(seg(u, RLB[0], RLB[1]), G, P, an, a);
+    else if (r.empty && key !== 'pistol') { // Spannhebel mit der linken Hand zurückziehen und losschnellen lassen
+      const ch = CHG[key] || [0, 0.06, 0.08], h2 = smooth(seg(u, 0.68, 0.74)) * (1 - smooth(seg(u, 0.84, 0.9)));
+      const pull = smooth(seg(u, 0.74, 0.79)) * (1 - seg(u, 0.8, 0.815));
+      hand = lerp3(hand, [ch[0] + (ch[0] > 0 ? 0.02 : ch[0] < 0 ? -0.02 : 0), ch[1] + 0.01, ch[2] + 0.02 + 0.05 * pull], h2);
+      an.bolt = [0, 0, 0.06 * pull]; P.rz -= 0.12 * h2 * (ch[0] < 0 ? -1 : 1); P.z += 0.012 * pull;
+      P.rx -= 0.04 * Math.sin(seg(u, 0.8, 0.86) * Math.PI);
     }
-    if (key === 'pistol' && r.empty) an.slide = u < 0.8 ? [0, 0, 0.035] : [0, 0, 0.035 * (1 - seg(u, 0.8, 0.86))];
+    if (key === 'pistol' && r.empty) { // Schlitten fängt, Fanghebel löst
+      an.slide = u < 0.8 ? [0, 0, 0.035] : [0, 0, 0.035 * (1 - seg(u, 0.8, 0.83))];
+      const j = Math.sin(seg(u, 0.8, 0.88) * Math.PI); P.rx -= 0.08 * j; P.z += 0.012 * j;
+    }
   } else if (r && r.kind === 'shell') {
     const up = smooth(seg(t - r.t0, 0, 0.3)), down = r.endAt ? smooth(seg(t, r.endAt - 0.4, r.endAt - 0.05)) : 0, tilt = up * (1 - down);
     P.rz -= 0.55 * tilt; P.rx += 0.12 * tilt; P.y -= 0.03 * tilt;
@@ -3764,9 +4060,12 @@ function vmPose(t) {
       const dn = ph < 0.4 ? smooth(ph / 0.4) : ph < 0.82 ? 1 - smooth((ph - 0.4) / 0.42) : 0;
       const hp = lerp3(port, low, dn); hp[2] -= ph > 0.82 ? (ph - 0.82) / 0.18 * 0.05 : 0;
       hand = lerp3(hand, hp, up);
+      // Patrone zwischen den Fingern, bis sie im Ladefenster verschwindet; Waffe wippt beim Eindrücken
+      if (ph > 0.3 && ph < 0.95 && up > 0.5) extra = { shell: [hand[0] + 0.006, hand[1] + 0.048, hand[2] - 0.02] };
+      const j = Math.sin(seg(ph, 0.84, 0.98) * Math.PI); P.y += 0.008 * j; P.rz -= 0.03 * j;
     } else if (r.empty) {
       const c = Math.sin(seg(t, r.endAt - 0.33, r.endAt - 0.05) * Math.PI);
-      an.pump = [0, 0, 0.1 * c]; if (hand) hand[2] += 0.1 * c;
+      an.pump = [0, 0, 0.11 * c]; if (hand) hand[2] += 0.11 * c; P.z += 0.012 * c;
     }
   } else if (r && r.kind === 'cyl') {
     const k = clamp((t - r.t0) / r.dur, 0, 1);
@@ -3777,6 +4076,9 @@ function vmPose(t) {
     const cylP = G.cylC ? [-0.07, G.cylC[1], G.cylC[2]] : [-0.07, 0.028, 0.02], low = [-0.05, -0.3, 0.1];
     const hk = smooth(seg(k, 0.4, 0.58)) * (1 - smooth(seg(k, 0.72, 0.8)));
     hand = lerp3(hand, lerp3(low, cylP, hk), smooth(seg(k, 0.36, 0.45)) * (1 - smooth(seg(k, 0.8, 0.92))));
+    // Schnelllader mit sechs Patronen in der Hand; Trommel zuklappen mit Ruck
+    if (k > 0.4 && k < 0.66) extra = { rounds: [hand[0] - 0.005, hand[1] + 0.03, hand[2] - 0.02] };
+    const j = Math.sin(seg(k, 0.82, 0.9) * Math.PI); P.rz -= 0.1 * j; P.y += 0.01 * j;
   } else if (r && r.kind === 'rocket') { // neue Rakete vorne aufstecken
     const k = clamp((t - r.t0) / r.dur, 0, 1), dip = Math.sin(k * Math.PI);
     P.rx += 0.35 * dip; P.y -= 0.07 * dip; P.rz += 0.25 * dip; P.x -= 0.03 * dip;
@@ -3801,8 +4103,10 @@ function vmPose(t) {
     if (k >= 0 && k < 1.2) { P.z -= Math.sin(clamp(k, 0, 1) * Math.PI) * 0.3; P.y += k * 0.1; if (k > 0.35) gripHide = true; }
     P.y += 0.02;
   }
-  return { key, mk: mk_, G, st, P, an, hand, hide: gripHide };
+  return { key, mk: mk_, G, st, P, an, hand, rhand, extra, hide: gripHide };
 }
+// Spannhebel (Waffenkoordinaten) für das Leer-Nachladen: M4 oben hinten, AR-47 rechts, Viper und Brute links
+const CHG = { smg: [-0.03, 0.035, -0.1], m4: [-0.03, 0.055, 0.03], ak: [0.03, 0.03, -0.05], lmg: [-0.03, 0.06, -0.1] };
 function drawArm(m, hp, sleeve, right) {
   // Handschuh mit Knöcheln, Bündchen und Tarnärmel (Ärmel als verjüngte Röhre vom Handgelenk zum Ellbogen)
   const sc = Math.hypot(m[0], m[1], m[2]), sl = mixC(sleeve, [0.36, 0.36, 0.3], 0.28);
@@ -3827,8 +4131,13 @@ function drawViewmodel(t, camW, lenses) {
   const att = V.st ? V.st.att : null;
   drawWeapon(m, V.mk, att, V.an, 0, lenses, me.lo.skin && me.lo.skin[V.mk]);
   const mine = players.get(myId), sleeve = mine ? mine.col : K.dark2, gr = V.G.grip || [-0.05, 0.03];
-  drawArm(m, [0, gr[0], gr[1]], sleeve, true);
+  const rh = V.rhand ? lerp3([0, gr[0], gr[1]], V.rhand.p, V.rhand.k) : [0, gr[0], gr[1]];
+  drawArm(m, rh, sleeve, true);
   if (V.hand) drawArm(m, V.hand, sleeve, false);
+  const X = V.extra;
+  if (X && X.mag) drawBox(M.box(m, X.mag[0], X.mag[1], X.mag[2], 0.024, 0.075, 0.058, TMP), K.dark, 0);
+  if (X && X.shell) { const p = X.shell; drawBox(M.box(m, p[0], p[1], p[2], 0.024, 0.024, 0.062, TMP), [0.72, 0.12, 0.1], 0); drawBox(M.box(m, p[0], p[1], p[2] + 0.036, 0.026, 0.026, 0.014, TMP), K.brass, 0, 1, 14); }
+  if (X && X.rounds) for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283, p = X.rounds; drawBox(M.box(m, p[0] + Math.cos(an) * 0.012, p[1] + Math.sin(an) * 0.012, p[2], 0.009, 0.009, 0.03, TMP), K.brass, 0, 1, 14); }
   if (V.key && V.key !== 'knife' && t - fx.vmFlash < 0.045 && !V.st.sup) return M.pt(m, 0, V.G.muz[0], muzzleZ(V.key, att) - 0.05);
   return null;
 }
@@ -3917,7 +4226,7 @@ function frame() {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.v[1] -= p.g * dt; p.p[0] += p.v[0] * dt; p.p[1] += p.v[1] * dt; p.p[2] += p.v[2] * dt; }
   if (parts.length > 500) parts.splice(0, parts.length - 500);
   stepObjs(dt);
-  stepArrows(t, dt);
+  stepArrows(t, dt); arrowFx(t, dt);
   stepRockets(t, dt);
   missileTick(t, dt); airTick(t);
   DRONES = DRONES.filter(d => t < d.until);
@@ -4014,7 +4323,7 @@ function frame() {
   for (const p of players.values()) if (p.id !== myId || selfVis) drawPlayer(p, t);
   for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < 260) drawVehicle(v, t);
   drawGads(t); drawRockets(t); if (mode === 'zombies') drawZWorld(t);
-  drawArrows();
+  drawArrows(); drawApicks(t);
   drawKs(t);
   for (let i = 0; i < items.length; i++) {
     if (!items[i] || !MAP.items[i]) continue; const ip = MAP.items[i];
@@ -4156,22 +4465,21 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
+  { t: 'Waffen-, Quad- & Bogen-Update', d: '11.12.2026', items: [
+    ['n', 'Bogenmodus: Spezialpfeile liegen auf der Karte (Leuchtsäule) – Explosivpfeil mit Flächenschaden, Streupfeile (fünf auf einmal wie eine Schrotflinte) und Brandpfeil, der den Boden anzündet. Je 3 Schuss, gehen beim Tod verloren.'],
+    ['n', 'Quads driften: Leertaste + Lenken bei Tempo. Lenken hält den Driftwinkel, Gegenlenken fängt ab, wer über eine Sekunde driftet, bekommt einen Drift-Boost. Reifenqualm und Quietschen inklusive.'],
+    ['v', 'Fahrphysik: echte Reifenhaftung, weicher Lenkeinschlag, das Quad neigt sich in Kurven und taucht beim Bremsen ein, an Wänden rutscht es entlang statt hängenzubleiben.'],
+    ['v', 'Scharfschützengewehre: Nach jedem Schuss siehst du die Hand am Kammerstängel – hochdrehen, zurückziehen, Hülse fliegt, vorschieben. Das Zielfernrohr geht dabei kurz vom Auge, ein Ring am Fadenkreuz zeigt, wann du wieder schießen kannst (grün = bereit).'],
+    ['v', 'Nachladen: Magazin einschlagen mit Ruck, Spannhebel beim Leer-Nachladen, Schlitten-Fang bei der Pistole, Schnelllader beim Revolver, Patrone in der Hand bei der Schrotflinte, Pfeil in der Hand beim Bogen.'],
+    ['v', 'Breacher: 9 Schrote in festem Muster (zuverlässig auf kurze Distanz), mehr Schaden bis 7 m, schnelleres Pumpen und Nachladen, kräftiger Rückstoß und Mündungsrauch – Treffer schubsen den Gegner zurück.']
+  ] },
   { t: 'Karten-Update: Wüstendorf & Altstadt', d: '10.12.2026', items: [
     ['v', 'Wüstendorf neu gestaltet: Lehmhaus mit Balkenköpfen und Einrichtung, Zinnen und Pfeiler an der Stadtmauer, Markthalle mit Ständen und Stoffbahnen, Ziehbrunnen in der Mitte, Karren, Fässer, Sonnensegel – und hinter der Mauer eine Stadt mit Minarett.'],
     ['v', 'Altstadt: neuer Brunnen auf dem Platz, Lieferwagen als echtes 3D-Modell, Bushaltestelle, Parkbänke, Holzkisten, Betonleitwände, Pavillon und Gerüst überarbeitet.'],
     ['v', 'Altstadt-Wohnhaus mit Fensterläden, Vordach, Schornstein und gestreifter Café-Markise.'],
     ['f', 'Altstadt-Wohnhaus: Die Treppe ins Obergeschoss beginnt nicht mehr hinter der Küchenzeile – der Aufgang ist frei, das Obergeschoss wieder erreichbar.'],
     ['f', 'Küstenland: Die Treppen der Wachtürme und des Hochsitzes führen jetzt zur Plattform hinauf.']
-  ] },
-  { t: 'Laserschwert & Zombie-Update', d: '04.12.2026', items: [
-    ['n', 'Laserschwert-Skins für das Langschwert: Blau, Grün, Rot und Violett – sofort im Loadout unter „Skin“ wählbar, mit leuchtender Klinge und Summ-Klang.'],
-    ['n', 'Zombies: Barrikaden an allen Zaunlücken. Zombies reißen sie ein, mit E halten nagelst du sie wieder zu (+10 Coins pro Brett).'],
-    ['n', 'Zombies: Explodierer ab Welle 4 und der Boss „Schlächter“ in jeder 5. Welle.'],
-    ['n', 'Zombies: Power-ups – Max. Munition, Insta-Kill, Doppelte Coins und Atombombe.'],
-    ['n', 'Zombies: Werkstatt im Südosten der Tankstelle mit der Wunderkiste (950 Coins für eine zufällige Waffe).'],
-    ['f', 'Zombies bleiben nicht mehr am Spawn hängen – Wellen enden wieder zuverlässig.'],
-    ['f', 'Beim Springen an Bordsteinen, Stufen oder Hängen bleibt man nicht mehr in der Luft stehen und verliert keinen Schwung mehr.']
-  ] },
+  ] }
 ];
 function renderNews() {
   const el = $('news'); if (!el) return;
