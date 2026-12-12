@@ -764,8 +764,6 @@ const GUN = {
   flash: { parts: [[0, 0, -0.04, 0.06, 0.11, 0.06, K.gray], [0, 0.07, -0.04, 0.035, 0.03, 0.035, K.steel], [0, 0.0, -0.04, 0.064, 0.02, 0.064, [0.3, 0.5, 0.9]]], grip: [-0.02, -0.04] },
   smoke: { parts: [[0, 0, -0.04, 0.065, 0.13, 0.065, K.olive], [0, 0.08, -0.04, 0.035, 0.03, 0.035, K.steel], [0, 0.02, -0.04, 0.069, 0.02, 0.069, K.gray]], grip: [-0.02, -0.04] },
   // Werkzeuge (in der rechten Hand wie Granaten) und Raketenwerfer
-  medbag: { parts: [[0, 0, -0.05, 0.14, 0.085, 0.1, [0.92, 0.92, 0.9]], [0, 0.044, -0.05, 0.07, 0.005, 0.02, K.red], [0, 0.044, -0.05, 0.02, 0.005, 0.07, K.red]], grip: [-0.02, -0.04] },
-  ammobag: { parts: [[0, 0, -0.05, 0.15, 0.09, 0.1, K.olive], [0, 0, -0.05, 0.154, 0.022, 0.104, [0.85, 0.7, 0.15]], [0, 0.052, -0.05, 0.07, 0.015, 0.015, K.black]], grip: [-0.02, -0.04] },
   claymore: { parts: [[0, 0.02, -0.06, 0.14, 0.08, 0.03, K.olive], [0, 0.065, -0.06, 0.035, 0.015, 0.015, K.dark], [0, 0.02, -0.076, 0.09, 0.022, 0.004, K.tan]], grip: [-0.02, -0.04] },
   mine: { parts: [[0, 0, -0.06, 0.15, 0.035, 0.15, K.olive], [0, 0.025, -0.06, 0.05, 0.015, 0.05, K.dark]], grip: [-0.02, -0.04] },
   rpg: { parts: [[0, 0.02, -0.12, 0.085, 0.085, 0.95, K.olive], [0, 0.02, 0.38, 0.12, 0.12, 0.07, K.dark], [0, 0.02, -0.6, 0.1, 0.1, 0.04, K.dark],
@@ -1587,7 +1585,7 @@ function drawVehicle(v, t) {
   if (t - (v.fireT || -9) < 0.04) drawPrim(M.box(TM, 0, 0.03, -1.0, 0.18, 0.18, 0.3, TMP), PRIM.sph, [1, 0.8, 0.4], 1, 0);
 }
 // ================================================================ Werkzeug-Slot (Taste T)
-// Minen, Claymores, Medipacks und Munitionspakete werden vor dem Spieler abgelegt; der Host löst sie aus.
+/// Minen und Claymores werden vor dem Spieler abgelegt; der Host löst sie aus (oder sie explodieren bei Beschuss).
 // Der Raketenwerfer schießt eine echte Rakete (Flugbahn mit leichter Schwerkraft), der Einschlag geht per 'rboom' an den Host.
 const GADS = new Map(); let rockets = [], rocketId = 1;
 const toolKey = () => S.toolOf(mode, me.lo);
@@ -1678,15 +1676,6 @@ function drawGads(t) {
           drawPrim(limbM(o, [o[0] + (e[0] - o[0]) * k, o[1] + (e[1] - o[1]) * k, o[2] + (e[2] - o[2]) * k], 0.0035), PRIM.cyl, own ? [0.2, 1, 0.3] : [1, 0.1, 0.06], 1, 0);
         }
       }
-    } else if (g.k === 'medbag') {
-      drawPrim(M.box(m, 0, 0.1, 0, 0.36, 0.2, 0.26, TMP), PRIM.rbox, [0.92, 0.92, 0.9], 0, 33);
-      drawPrim(M.box(m, 0, 0.205, 0, 0.18, 0.012, 0.05, TMP), PRIM.rbox, [0.85, 0.1, 0.1], 0.3, 0);
-      drawPrim(M.box(m, 0, 0.205, 0, 0.05, 0.012, 0.18, TMP), PRIM.rbox, [0.85, 0.1, 0.1], 0.3, 0);
-      if (Math.random() < 0.08) parts.push({ p: [g.p[0] + rnd(-1.5, 1.5), g.p[1] + 0.2, g.p[2] + rnd(-1.5, 1.5)], v: [0, 0.8, 0], life: 0.9, max: 0.9, s0: 0.08, s1: 0.02, c: [0.3, 1, 0.4], a: 0.8, add: true, soft: 0.3, g: 0 });
-    } else if (g.k === 'ammobag') {
-      drawPrim(M.box(m, 0, 0.12, 0, 0.42, 0.24, 0.26, TMP), PRIM.rbox, [0.33, 0.36, 0.24], 0, 31);
-      drawPrim(M.box(m, 0, 0.12, 0, 0.43, 0.05, 0.27, TMP), PRIM.rbox, [0.85, 0.7, 0.15], 0.1, 14);
-      drawPrim(limbM(M.pt(m, -0.1, 0.24, 0), M.pt(m, 0.1, 0.24, 0), 0.015), PRIM.cyl, [0.1, 0.1, 0.1], 0, 33);
     }
   }
 }
@@ -1705,7 +1694,8 @@ const mySeat = () => { const v = myVeh(); return v ? seatKind(v, me.veh.s) : '';
 // Kamera: Fahrer und Schütze in der dritten Person, Beifahrer schaut aus den eigenen Augen
 function vehCam() {
   const v = myVeh(); if (!v) return null;
-  const kind = seatKind(v, me.veh.s); if (kind === 'ride') return null;
+  const kind = seatKind(v, me.veh.s);
+  if (kind === 'ride') return null;
   let yaw, pitch, tg, dist;
   if (kind === 'drive') { yaw = v.yaw + me.vcam; pitch = me.pitch; tg = [v.p[0], v.p[1] + 1.75, v.p[2]]; dist = 5.4; }
   else { yaw = me.yaw; pitch = me.pitch; const g = gunStand(v), r = basis(yaw, 0).r; tg = [g[0] + r[0] * 0.8, g[1] + 2.4, g[2] + r[2] * 0.8]; dist = 2.9; }
@@ -1724,13 +1714,18 @@ function vehHud(t) {
     if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
     else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
   }
-  // Hinweis zum Einsteigen
+  // Hinweis zum Einsteigen / Interagieren
   let pr = '';
   if (!v && me.alive && gameState === 'play') {
     const n = nearVeh(3.3);
     if (n) { const f = prefSeat(n); pr = f < 0 ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n + ' (' + (f === 0 ? 'Fahrer' : seatKind(n, 1) === 'gun' ? 'MG-Schütze' : 'Beifahrer') + ')'; }
   }
   if (!pr && !v && me.alive && gameState === 'play' && mode === 'zombies') { const n = zNear(); if (n) pr = n.k === 'box' ? 'E – Wunderkiste (' + S.ZBOX.cost + ' Coins)' : 'E halten – Barrikade nageln (+10 Coins)'; }
+  if (!pr && !v && me.alive && gameState === 'play' && mode === 'range' && MAP.range && MAP.range.course) {
+    const cs = MAP.range.course, ds = Math.hypot(me.p[0] - cs.start[0], me.p[2] - cs.start[2]), df = Math.hypot(me.p[0] - cs.finish[0], me.p[2] - cs.finish[2]);
+    if (ds < 3.4) pr = RG.pk.st === 'run' ? 'E – Parcours neu starten' : 'E – Parkour & Häuserkampf starten';
+    else if (df < 3.4 && RG.pk.st !== 'run') pr = 'E – Parkour & Häuserkampf nochmal starten';
+  }
   setTxt('vprompt', pr); setDisp('vprompt', pr ? 'block' : 'none');
   // Werkzeug-Anzeige
   const tk = toolKey(), tt = tk ? 'T ' + S.TOOLS[tk].short + ' ×' + me.toolN : '';
@@ -2106,11 +2101,12 @@ function fireGun(t, key, w, st) {
   me.nextFire = t + 60 / w.rpm; me.fireT = t; fx.vmFlash = t; me.protUntil = 0;
   me.cyc = w.bolt || key === 'shotgun' ? { key, t0: t, iv: 60 / w.rpm, ev: {} } : null;
   const eye = eyePos(), b = basis(me.yaw, me.pitch), a = me.ads;
-  const ends = [], hits = [];
+  const ends = [], hits = [], gadHit = new Set();
   const mz = vmWorldPos(0.75, 0.16 * (1 - a), 0.12 * (1 - a) + 0.05 * a);
   const spread = me.spreadNow;
   let rgHitThisShot = false;
   if (RG.st === 'run') RG.shots++;
+  if (RG.pk.st === 'run') RG.pk.shots++;
   const rot0 = Math.random() * 6.283;
   for (let i = 0; i < w.pellets; i++) {
     // Schrotflinte: festes Muster (Mitte, innerer Ring 3, äußerer Ring 5) mit wenig Zufall – zuverlässig auf kurze Distanz
@@ -2132,13 +2128,18 @@ function fireGun(t, key, w, st) {
       if (rr && rr.t * sc < best) { best = rr.t * sc; hit = null; zh = { z, zone: rr.zone }; }
     }
     const th = rangeRay(eye, dx, dy, dz, best);
-    if (th) { best = th.t; hit = null; }
+    if (th) { best = th.t; hit = null; zh = null; }
     let vh = null; // Fahrzeuge fangen Kugeln ab (Insassen ragen oben heraus)
-    for (const v of VH.values()) { if (v.dead || (me.veh && me.veh.id === v.id)) continue; const tt = S.rayVeh(eye[0], eye[1], eye[2], dx, dy, dz, v); if (tt >= 0 && tt < best) { best = tt; vh = v; } }
+    for (const v of VH.values()) { if (v.dead || (me.veh && me.veh.id === v.id)) continue; const tt = S.rayVeh(eye[0], eye[1], eye[2], dx, dy, dz, v); if (tt >= 0 && tt < best) { best = tt; vh = v; hit = null; zh = null; } }
+    let gh = null; // Claymores und Minen lassen sich anschießen und explodieren dabei
+    for (const g of GADS.values()) { const tt = S.rayGad(eye[0], eye[1], eye[2], dx, dy, dz, g); if (tt >= 0 && tt < best) { best = tt; gh = g; vh = null; hit = null; zh = null; } }
     const end = [eye[0] + dx * best, eye[1] + dy * best, eye[2] + dz * best];
     ends.push(end.map(v => Math.round(v * 100) / 100));
-    if (vh) { hits.push({ vid: vh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); impactFx(end, null); Snd.tink(end); }
-    else if (zh && !th) { hits.push({ zid: zh.z.id, z: zh.zone, p: end }); bloodFx(end); }
+    if (gh) {
+      if (!gadHit.has(gh.id)) { gadHit.add(gh.id); hits.push({ gid: gh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); fx.hit = 1; $('hit').className = 'hud'; Snd.hit(false); }
+      impactFx(end, null); Snd.tink(end);
+    } else if (vh) { hits.push({ vid: vh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); impactFx(end, null); Snd.tink(end); }
+    else if (zh) { hits.push({ zid: zh.z.id, z: zh.zone, p: end }); bloodFx(end); }
     else if (th) { if (i === 0 || !rgHitThisShot) rangeHit(th, t); rgHitThisShot = true; impactFx(end, th.g.fixed ? { ax: 2, sg: 1 } : null); }
     else if (hit) { hits.push({ id: hit.id, z: zone, p: end }); bloodFx(end); } else if (mh) impactFx(end, mh);
     if (!st.sup) addTracer(mz, end);
@@ -2162,7 +2163,7 @@ function knifeAttack(t, w) {
   const sword = w.cls === 'sword';
   const saber = sword && me.lo && me.lo.skin && S.FINISHES[me.lo.skin.sword] && S.FINISHES[me.lo.skin.sword].laser;
   if (saber) Snd.saber(); else if (sword) Snd.sword(); else Snd.knife();
-  const eye = eyePos(); let best = null;
+  const eye = eyePos(); let best = null, thBest = null;
   for (const off of sword ? [0, -0.16, 0.16, -0.32, 0.32, -0.48, 0.48] : [0, -0.14, 0.14, -0.28, 0.28]) {
     const b = basis(me.yaw + off, me.pitch);
     const mh = S.rayBoxes(eye[0], eye[1], eye[2], b.f[0], b.f[1], b.f[2], w.range);
@@ -2177,10 +2178,17 @@ function knifeAttack(t, w) {
       const rr = S.rayPlayer(o2[0], o2[1], o2[2], b.f[0], b.f[1], b.f[2], z.pos, 0);
       if (rr && rr.t * sc < lim && (!best || rr.t * sc < best.t)) best = { t: rr.t * sc, zid: z.id, p: [eye[0] + b.f[0] * rr.t * sc, eye[1] + b.f[1] * rr.t * sc, eye[2] + b.f[2] * rr.t * sc] };
     }
+    for (const g of GADS.values()) {
+      const tt = S.rayGad(eye[0], eye[1], eye[2], b.f[0], b.f[1], b.f[2], g);
+      if (tt >= 0 && tt < lim && (!best || tt < best.t)) best = { t: tt, gid: g.id, p: [eye[0] + b.f[0] * tt, eye[1] + b.f[1] * tt, eye[2] + b.f[2] * tt] };
+    }
+    if (!thBest) { const th = rangeRay(eye, b.f[0], b.f[1], b.f[2], lim); if (th) thBest = th; }
     if (best) break;
   }
-  if (best) bloodFx(best.p);
-  send({ t: 'shot', w: me.slot, o: eye, e: [], hits: best ? [best.zid ? { zid: best.zid, z: 1, p: best.p } : { id: best.id, z: 1, p: best.p }] : [] });
+  if (best && !best.gid) bloodFx(best.p);
+  else if (best && best.gid) { impactFx(best.p, null); Snd.tink(best.p); }
+  else if (thBest) { rangeHit(thBest, t); }
+  send({ t: 'shot', w: me.slot, o: eye, e: [], hits: best ? [best.gid ? { gid: best.gid, z: 1, p: best.p } : best.zid ? { zid: best.zid, z: 1, p: best.p } : { id: best.id, z: 1, p: best.p }] : [] });
 }
 // ------------------------------------------------------- Bogen und Pfeile
 // Maus halten = spannen (0 … 1 in w.drawT Sekunden), loslassen = Pfeil. Der Pfeil fliegt als Geschoss mit Fallkurve;
@@ -2213,7 +2221,7 @@ function shootArrow(t, key, w, st) {
   const k = clamp(me.draw, 0.15, 1);
   me.ammo[me.slot]--; me.nextFire = t + 60 / w.rpm; me.fireT = t; me.protUntil = 0; me.draw = 0; me.drawing = false;
   const eye = eyePos(), b = basis(me.yaw, me.pitch), an = Math.random() * 6.283, r = me.spreadNow * (Math.random() + Math.random()) * 0.7;
-  let dx = b.f[0] + (b.r[0] * Math.cos(an) + b.u[0] * Math.sin(an)) * r, dy = b.f[1] + b.u[1] * Math.sin(an) * r, dz = b.f[2] + (b.r[2] * Math.cos(an) + b.u[2] * Math.sin(an)) * r;
+  let dx = b.f[0] + (b.r[0] * Math.cos(an) + b.u[0] * Math.sin(an)) * r, dy = b.f[1] + (b.u[1] * Math.sin(an)) * r, dz = b.f[2] + (b.r[2] * Math.cos(an) + b.u[2] * Math.sin(an)) * r;
   const l = Math.hypot(dx, dy, dz), sp = w.arrow * (0.4 + 0.6 * k);
   const v = [dx / l * sp, dy / l * sp, dz / l * sp].map(x => Math.round(x * 100) / 100), id = ++arrowSeq;
   const sk = me.sa && me.sa.n > 0 && S.ARROWS[me.sa.k] ? me.sa.k : '';
@@ -2232,6 +2240,7 @@ function shootArrow(t, key, w, st) {
     }
   }
   if (RG.st === 'run') RG.shots++;
+  if (RG.pk.st === 'run') RG.pk.shots++;
   Snd.bow(null, 0.6 + 0.4 * k);
   send({ t: 'shot', w: me.slot, o: eye, e: [], hits: [], a });
   startReload(t); // nächsten Pfeil einlegen
@@ -2245,7 +2254,7 @@ function stepArrows(t, dt) {
     const sp = Math.hypot(A.v[0], A.v[1], A.v[2]), step = sp * dt, d = [A.v[0] / sp, A.v[1] / sp, A.v[2] / sp], o = A.p;
     A.d = d;
     const mh = S.rayBoxes(o[0], o[1], o[2], d[0], d[1], d[2], step);
-    let best = mh ? mh.t : step, hit = null, zone = 1, zh = null;
+    let best = mh ? mh.t : step, hit = null, zone = 1, zh = null, gh = null;
     for (const p of players.values()) {
       if (p.id === A.owner || !p.alive) continue;
       const rr = S.rayPlayer(o[0], o[1], o[2], d[0], d[1], d[2], p.pos, p.fl & 1);
@@ -2256,9 +2265,18 @@ function stepArrows(t, dt) {
       const rr = S.rayPlayer(o2[0], o2[1], o2[2], d[0], d[1], d[2], z.pos, 0);
       if (rr && rr.t * sc < best) { best = rr.t * sc; hit = null; zh = { z, zone: rr.zone }; }
     }
+    if (A.mine) for (const g of GADS.values()) {
+      const tt = S.rayGad(o[0], o[1], o[2], d[0], d[1], d[2], g);
+      if (tt >= 0 && tt < best) { best = tt; hit = null; zh = null; gh = g; }
+    }
     const th = A.mine ? rangeRay(o, d[0], d[1], d[2], best) : null;
-    if (th) { best = th.t; hit = null; zh = null; }
+    if (th) { best = th.t; hit = null; zh = null; gh = null; }
     const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
+    if (gh) {
+      impactFx(end, null); Snd.tink(end); arrows.splice(i, 1);
+      if (A.mine) send({ t: 'ahit', a: A.id, hits: [{ gid: gh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }] });
+      continue;
+    }
     if (hit || zh) {
       bloodFx(end); arrows.splice(i, 1);
       if (A.mine) send({ t: 'ahit', a: A.id, hits: [hit ? { id: hit.id, z: zone, p: end.map(v => Math.round(v * 100) / 100) } : { zid: zh.z.id, z: zh.zone, p: end.map(v => Math.round(v * 100) / 100) }] });
@@ -2973,7 +2991,7 @@ function touchHud() {
   if (!TOUCH.on || !$('touch').classList.contains('on')) return;
   const vk = mySeat(), inV = !!vk, w = curKey() ? WEAPONS[curKey()] : null;
   const prompt = $('vprompt').style.display === 'block' ? $('vprompt').textContent : '';
-  const useTxt = inV ? 'Aussteigen' : prompt && !/besetzt/.test(prompt) ? prompt.replace(/^E( halten)? – /, '') : mode === 'range' ? 'Challenge' : '';
+  const useTxt = inV ? 'Aussteigen' : prompt && !/besetzt/.test(prompt) ? prompt.replace(/^E( halten)? – /, '') : mode === 'range' ? (me.p[0] >= 13.5 ? 'Parcours' : 'Challenge') : '';
   const ksTxt = me.ks && me.ks.length && !me.missile && gameState === 'play' ? S.STREAK_BY[me.ks[me.ks.length - 1]].name : '';
   const key = [vk, useTxt, ksTxt, toolCan(), me.nades.he + me.nades.flash + me.nades.smoke, keys.has('KeyC'), me.adsWant, mode, !!w && w.melee].join('|');
   if (hc.touch === key) return; hc.touch = key;
@@ -3420,14 +3438,50 @@ function cpMarks(vp) {
   });
 }
 // ========================================================== Schießstand
-// Feste Scheiben auf 10/25/50 m (immer da) und die Challenge: 45 s lang tauchen bewegliche Scheiben auf.
-const RG = { st: 'idle', t0: 0, end: 0, score: 0, shots: 0, hits: 0, best: +store.get('rangeBest', 0) || 0, tg: [], next: 0, fixed: [] };
+// Feste Scheiben auf 10/25/50 m (immer da), 45-s-Challenge sowie Ostbereich: Hüpf-Parkour & 4-Raum-Übungshaus (House Clearing).
+const RG = {
+  st: 'idle', t0: 0, end: 0, score: 0, shots: 0, hits: 0, best: +store.get('rangeBest', 0) || 0, tg: [], next: 0, fixed: [],
+  pk: { st: 'idle', t0: 0, time: 0, best: +store.get('parkourBest', 0) || 0, tg: [], zones: new Set(), hits: 0, total: 0, hs: 0, civ: 0, shots: 0 }
+};
+function courseMakeTargets(up0) {
+  const cs = MAP.range && MAP.range.course;
+  return cs ? cs.targets.map((o, i) => ({ id: i, x: o.x, y: o.y, z: o.z, yaw: o.yaw, zone: o.zone, kind: o.kind, act: up0 ? 1 : 0, up: up0 ? 1 : 0, upT: 0, hitT: 0 })) : [];
+}
 function rangeReset() {
   RG.st = 'idle'; RG.tg = []; RG.score = 0; RG.shots = 0; RG.hits = 0;
   RG.fixed = MAP.range ? MAP.range.targets.map(([x, z]) => { const d = MAP.range.line - z; return { x, y: 1.45, z, r: d > 40 ? 0.75 : d > 20 ? 0.55 : 0.42, fixed: true, d }; }) : [];
+  const pk = RG.pk;
+  pk.st = 'idle'; pk.t0 = 0; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0;
+  pk.tg = courseMakeTargets(true);
+  pk.total = pk.tg.filter(g => g.kind === 'hostile').length;
+}
+function courseStart(t) {
+  const cs = MAP.range && MAP.range.course; if (!cs) return;
+  RG.st = 'idle'; RG.tg = [];
+  const pk = RG.pk;
+  pk.st = 'count'; pk.t0 = t; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0;
+  pk.tg = courseMakeTargets(false);
+  pk.total = pk.tg.filter(g => g.kind === 'hostile').length;
+  // Sauber an der Startlinie aufstellen, Richtung Parkour (Norden) blicken, Magazin voll
+  me.p = cs.start.slice(); me.visY = cs.start[1]; me.v = [0, 0, 0]; me.yaw = 0; me.pitch = 0; me.slide = false; me.reload = null;
+  const k0 = curKey(0), k1 = curKey(1);
+  if (k0 && !WEAPONS[k0].melee) me.ammo[0] = stOf(k0).mag;
+  if (k1 && !WEAPONS[k1].melee) me.ammo[1] = stOf(k1).mag;
+  announce('Parcours bereit!', 'Hüpf-Parkour & Übungshaus · Rot = treffen, Blau = nicht schießen!', 1.6);
+}
+function courseActivateZone(z, t) {
+  const pk = RG.pk; if (pk.zones.has(z)) return;
+  pk.zones.add(z);
+  let popped = null;
+  for (const g of pk.tg) if (g.zone === z && !g.act) { g.act = 1; g.upT = t; popped = g; }
+  if (popped) Snd.tink([popped.x, popped.y + 1, popped.z]);
 }
 function rangeStart(t) {
-  if (mode !== 'range' || !me.alive || RG.st === 'count' || RG.st === 'run') return;
+  if (mode !== 'range' || !me.alive) return;
+  if (me.p[0] >= 13.5 && MAP.range && MAP.range.course) { courseStart(t); return; }
+  if (RG.st === 'count' || RG.st === 'run') return;
+  // Klassische 45-s-Challenge auf den Schießbahnen; Parcours zurück ins freie Training
+  if (RG.pk.st !== 'idle') { RG.pk.st = 'idle'; RG.pk.tg = courseMakeTargets(true); }
   RG.st = 'count'; RG.t0 = t; RG.tg = []; RG.score = 0; RG.shots = 0; RG.hits = 0;
   announce('Bereit?', 'Triff so viele Scheiben wie möglich – je weiter und je mittiger, desto mehr Punkte', 3);
 }
@@ -3459,21 +3513,82 @@ function rangeTick(t, dt) {
     else { const a = t - g.t0; g.up = a < 0.18 ? a / 0.18 : a > g.life ? Math.max(0, 1 - (a - g.life) / 0.18) : 1; }
   }
   RG.tg = RG.tg.filter(g => (g.hitT ? t - g.hitT < 0.6 : g.kind === 'slide' ? Math.abs(g.x) < 12.6 : t - g.t0 < g.life + 0.2));
+  // ---- Parkour & Häuserkampf
+  const cs = MAP.range && MAP.range.course, pk = RG.pk;
+  if (!cs) return;
+  if (pk.st === 'count') {
+    me.p = cs.start.slice(); me.visY = cs.start[1]; me.v = [0, 0, 0];
+    if (t >= pk.t0 + 1.5) { pk.st = 'run'; pk.t0 = t; courseActivateZone(0, t); Snd.level(); announce('Los!', 'Ab über den Parkour ins Übungshaus!', 1.2); }
+  }
+  if (pk.st === 'run') {
+    pk.time = t - pk.t0;
+    const x = me.p[0], z = me.p[2];
+    if (x > 14 && z < -3.5) courseActivateZone(1, t);
+    if (x > 25.0 && z < -6.0) courseActivateZone(2, t);
+    if (x < 27.0 && z < -13.6) courseActivateZone(3, t);
+    if (z < -23.0) courseActivateZone(4, t);
+    if (Math.hypot(x - cs.finish[0], z - cs.finish[2]) < cs.finishR) {
+      const miss = pk.total - pk.hits, pen = miss * 3 + pk.civ * 3 - pk.hs * 0.5;
+      const fin = Math.max(1, Math.round((pk.time + pen) * 10) / 10);
+      const rec = !pk.best || fin < pk.best;
+      if (rec) { pk.best = fin; store.set('parkourBest', fin); }
+      pk.st = 'done'; pk.time = fin;
+      const partsTxt = [fin.toFixed(1) + ' s', pk.hits + '/' + pk.total + ' Ziele'];
+      if (pk.hs) partsTxt.push(pk.hs + ' Kopftreffer (−' + (pk.hs * 0.5).toFixed(1) + ' s)');
+      if (miss) partsTxt.push(miss + ' verpasst (+' + (miss * 3) + ' s)');
+      if (pk.civ) partsTxt.push(pk.civ + ' Zivilist (+' + (pk.civ * 3) + ' s)');
+      partsTxt.push('E = nochmal');
+      announce(rec ? 'Neuer Parcours-Rekord!' : 'Parcours geschafft!', partsTxt.join(' · '), 6);
+      if (rec || (miss === 0 && pk.civ === 0)) Snd.win(); else Snd.level();
+    }
+  }
+  for (const g of pk.tg) {
+    if (g.act && g.up < 1) g.up = Math.min(1, (t - g.upT) / 0.16);
+    if (g.hitT && (pk.st === 'idle' || pk.st === 'done') && t - g.hitT > 2.6) { g.hitT = 0; g.up = 0; g.act = 1; g.upT = t; }
+  }
 }
-// Strahl gegen Zielscheiben (Scheiben stehen senkrecht, Vorderseite zeigt zur Schützenlinie)
+// Strahl gegen Zielscheiben (Schießbahnen + gedrehte Klappziele im Parkour/Übungshaus)
 function rangeRay(o, dx, dy, dz, maxT) {
-  if (mode !== 'range' || dz >= -1e-4) return null;
+  if (mode !== 'range') return null;
   let best = null;
-  for (const g of RG.fixed.concat(RG.tg)) {
+  if (dz < -1e-4) for (const g of RG.fixed.concat(RG.tg)) {
     if (g.hitT || (g.kind === 'pop' && g.up < 0.8)) continue;
     const t = (g.z - o[2]) / dz; if (t <= 0 || t >= maxT || (best && t >= best.t)) continue;
     const ex = o[0] + dx * t - g.x, ey = o[1] + dy * t - g.y;
     if (Math.abs(ex) < g.r && Math.abs(ey) < g.r) best = { t, g, ring: Math.min(5, 1 + Math.floor((1 - Math.max(Math.abs(ex), Math.abs(ey)) / g.r) * 5)) };
   }
+  for (const g of RG.pk.tg) {
+    if (g.hitT || g.up < 0.7) continue;
+    const c = Math.cos(g.yaw), s = Math.sin(g.yaw), rx = o[0] - g.x, rz = o[2] - g.z;
+    const lx = rx * c - rz * s, lz = rx * s + rz * c, ldx = dx * c - dz * s, ldz = dx * s + dz * c;
+    if (Math.abs(ldz) < 1e-4) continue;
+    const tt = -lz / ldz; if (tt <= 0 || tt >= maxT || (best && tt >= best.t)) continue;
+    const hx = lx + ldx * tt, hy = o[1] + dy * tt - g.y;
+    const head = Math.abs(hx) < 0.19 && hy >= 1.05 && hy <= 1.44;
+    const body = Math.abs(hx) < 0.34 && hy >= 0.24 && hy < 1.05;
+    if (head || body) best = { t: tt, g, course: true, hs: head, ring: head ? 5 : 4 };
+  }
   return best;
 }
 function rangeHit(h, t) {
-  const g = h.g, pts = Math.round(h.ring * 10 * (1 + g.d / 30) * (g.kind === 'slide' ? 1.3 : 1));
+  const g = h.g;
+  if (h.course) {
+    g.hitT = t;
+    fx.hit = 1; fx.dmgNum = 1;
+    if (g.kind === 'civil') {
+      $('hit').className = 'hud hs';
+      $('dmgnum').textContent = RG.pk.st === 'run' ? 'Zivilist! +3 s' : 'Zivilist – nicht schießen!';
+      Snd.dry();
+      if (RG.pk.st === 'run') RG.pk.civ++;
+    } else {
+      $('hit').className = 'hud' + (h.hs ? ' hs' : '');
+      $('dmgnum').textContent = h.hs ? (RG.pk.st === 'run' ? 'Kopftreffer −0,5 s' : 'Kopftreffer!') : 'Ziel getroffen';
+      Snd.hit(h.hs);
+      if (RG.pk.st === 'run') { RG.pk.hits++; if (h.hs) RG.pk.hs++; }
+    }
+    return;
+  }
+  const pts = Math.round(h.ring * 10 * (1 + g.d / 30) * (g.kind === 'slide' ? 1.3 : 1));
   fx.hit = 1; fx.dmgNum = 1; $('hit').className = 'hud' + (h.ring === 5 ? ' hs' : '');
   $('dmgnum').textContent = g.fixed ? h.ring + ' Ring · ' + Math.round(g.d) + ' m' : '+' + pts + (h.ring === 5 ? ' Volltreffer' : '');
   Snd.hit(h.ring === 5);
@@ -3489,6 +3604,39 @@ function drawTarget(g, t) {
   m = M.mul(m, piv);
   const rings = [[1, [0.94, 0.93, 0.88]], [0.8, [0.12, 0.12, 0.13]], [0.6, [0.94, 0.93, 0.88]], [0.4, [0.85, 0.16, 0.12]], [0.2, [0.98, 0.8, 0.15]]];
   rings.forEach(([k, c], i) => drawBox(M.box(m, 0, g.r, 0.012 * i, 2 * g.r * k, 2 * g.r * k, 0.03, TMP), c, g.fixed ? 0.05 : 0.15));
+}
+// Interaktive Klappziele im Parkour & Übungshaus (Rot = Feind, Blau = Zivilist/Nicht schießen)
+function drawCourseTarget(g, t) {
+  const base = M.mul(M.trans(g.x, g.y, g.z), M.rotY(g.yaw));
+  drawBox(M.box(base, 0, 0.025, 0, 0.56, 0.05, 0.32, TMP), [0.22, 0.23, 0.25], 0, 1, 8);
+  const up = g.up || 0, fall = g.hitT ? Math.min(1, (t - g.hitT) / 0.28) : 0;
+  const m = M.mul(base, M.mul(M.trans(0, 0.05, 0), M.rotX(-(1 - up) * 1.52 - fall * 1.5)));
+  const civ = g.kind === 'civil';
+  const main = civ ? [0.18, 0.48, 0.88] : [0.84, 0.17, 0.14], trim = civ ? [0.94, 0.96, 0.98] : [0.98, 0.82, 0.18];
+  drawBox(M.box(m, 0, 0.16, 0, 0.07, 0.32, 0.05, TMP), [0.3, 0.31, 0.33], 0, 1, 8);             // Ständer
+  drawBox(M.box(m, 0, 0.64, 0, 0.62, 0.76, 0.045, TMP), main, 0.12);                             // Torso
+  drawBox(M.box(m, 0, 1.21, 0, 0.32, 0.36, 0.045, TMP), main, 0.12);                             // Kopf
+  if (civ) { // Weißes Schutz-Kreuz auf beiden Seiten
+    for (const sg of [-1, 1]) {
+      drawBox(M.box(m, 0, 0.68, sg * 0.028, 0.32, 0.1, 0.012, TMP), trim, 0.35);
+      drawBox(M.box(m, 0, 0.68, sg * 0.028, 0.1, 0.32, 0.012, TMP), trim, 0.35);
+    }
+  } else { // Trefferzonen (Brustring + Kopfpunkt) auf beiden Seiten sichtbar
+    for (const sg of [-1, 1]) {
+      drawBox(M.box(m, 0, 0.68, sg * 0.028, 0.34, 0.34, 0.012, TMP), [0.95, 0.94, 0.9], 0.2);
+      drawBox(M.box(m, 0, 0.68, sg * 0.036, 0.16, 0.16, 0.012, TMP), trim, 0.35);
+      drawBox(M.box(m, 0, 1.22, sg * 0.028, 0.16, 0.18, 0.012, TMP), [0.96, 0.94, 0.9], 0.3);
+    }
+  }
+}
+function drawCourseMarkers(t) {
+  const cs = MAP.range && MAP.range.course; if (!cs) return;
+  const bob = Math.sin(t * 2.4) * 0.14;
+  // Schwebender Marker über START (Orange) und ZIEL (Grün)
+  const sm = M.mul(M.trans(cs.start[0], cs.start[1] + 2.5 + bob, cs.start[2]), M.mul(M.rotY(t * 1.4), M.rotZ(0.785)));
+  drawBox(M.box(sm, 0, 0, 0, 0.36, 0.36, 0.36, TMP), [1, 0.65, 0.12], 0.9);
+  const fm = M.mul(M.trans(cs.finish[0], cs.finish[1] + 2.3 + bob, cs.finish[2]), M.mul(M.rotY(-t * 1.6), M.rotZ(0.785)));
+  drawBox(M.box(fm, 0, 0, 0, 0.42, 0.42, 0.42, TMP), [0.22, 0.95, 0.35], 0.95);
 }
 
 // Barrikaden (Bretter je nach Zustand) und Power-ups auf dem Boden
@@ -3770,12 +3918,25 @@ function hud(t, dt) {
     const pw = (ZB.insta > t ? '   ·   INSTA-KILL ' + Math.ceil(ZB.insta - t) + ' s' : '') + (ZB.dbl > t ? '   ·   DOPPELTE COINS ' + Math.ceil(ZB.dbl - t) + ' s' : '');
     setTxt('topbar', ZB.phase === 1 ? 'Welle ' + ZB.wave + (ZB.wave % 5 === 0 ? ' (Boss)' : '') + '   ·   Zombies übrig: ' + ZB.left + '   ·   B = Shop' + pw : ZB.phase === 2 ? (ZB.wave ? 'Welle ' + ZB.wave + ' geschafft – ' : 'Macht euch bereit – ') + 'nächste Welle in ' + nx + ' s   ·   B = Shop' : 'Zombies');
   } else if (mode === 'range') {
-    const run = RG.st === 'run', cnt = RG.st === 'count';
-    setTxt('topbar', cnt ? 'Challenge startet in ' + Math.ceil(RG.t0 + 3 - t) + ' …' : run ? 'Zielscheiben-Challenge läuft' : 'Schießstand   ·   E = Challenge starten   ·   B = Waffe wählen   ·   Scheiben auf 10 / 25 / 50 m');
-    setDisp('rangehud', RG.st !== 'idle' ? 'flex' : 'none');
-    if (RG.st !== 'idle') {
-      setTxt('rgtime', run ? String(Math.max(0, Math.ceil(RG.end - t))) : cnt ? '45' : '0');
-      setTxt('rgscore', String(RG.score)); setTxt('rghits', RG.hits + '/' + RG.shots); setTxt('rgbest', String(RG.best));
+    const pk = RG.pk, pkAct = pk.st !== 'idle', pkRun = pk.st === 'run', pkCnt = pk.st === 'count', inEast = me.p[0] >= 13.5;
+    if (pkAct) {
+      setTxt('topbar', pkCnt ? 'Parcours startet in ' + Math.ceil(pk.t0 + 1.5 - t) + ' …' : pkRun ? 'Parkour & Häuserkampf   ·   Rot = treffen, Blau = Zivilist   ·   E = Neustart' : 'Parcours beendet   ·   E = nochmal starten   ·   B = Waffe wählen');
+      setDisp('rangehud', 'flex');
+      setTxt('rg1l', 'Zeit'); setTxt('rg2l', 'Ziele'); setTxt('rg3l', 'Bonus/Strafe'); setTxt('rg4l', 'Rekord');
+      setTxt('rgtime', pkCnt ? '0.0 s' : pk.time.toFixed(1) + ' s');
+      setTxt('rgscore', pk.hits + '/' + pk.total);
+      const net = pk.civ * 3 - pk.hs * 0.5;
+      setTxt('rghits', (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net).toFixed(1) + ' s');
+      setTxt('rgbest', pk.best ? pk.best.toFixed(1) + ' s' : '—');
+    } else {
+      const run = RG.st === 'run', cnt = RG.st === 'count';
+      setTxt('topbar', cnt ? 'Challenge startet in ' + Math.ceil(RG.t0 + 3 - t) + ' …' : run ? 'Zielscheiben-Challenge läuft' : inEast ? 'Parkour & Häuserkampf   ·   E = Parcours starten   ·   B = Waffe wählen   ·   Rot = treffen, Blau = Zivilist' : 'Schießstand   ·   E = Challenge starten   ·   Durchgang rechts = Parkour & Übungshaus   ·   B = Waffe wählen');
+      setDisp('rangehud', RG.st !== 'idle' ? 'flex' : 'none');
+      if (RG.st !== 'idle') {
+        setTxt('rg1l', 'Zeit'); setTxt('rg2l', 'Punkte'); setTxt('rg3l', 'Treffer'); setTxt('rg4l', 'Rekord');
+        setTxt('rgtime', run ? String(Math.max(0, Math.ceil(RG.end - t))) : cnt ? '45' : '0');
+        setTxt('rgscore', String(RG.score)); setTxt('rghits', RG.hits + '/' + RG.shots); setTxt('rgbest', String(RG.best));
+      }
     }
   } else if (teamMode()) {
     const myTeam = mine ? mine.team : 0, hp = cpHere();
@@ -3816,7 +3977,7 @@ function viewMatrix(e, b) {
   return new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0,
     -(r[0] * e[0] + r[1] * e[1] + r[2] * e[2]), -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), f[0] * e[0] + f[1] * e[1] + f[2] * e[2], 1]);
 }
-function remoteKey(p) { return p.slot === 6 ? (p.lo && p.lo.t) || 'medbag' : p.slot >= 3 ? NADE_KEYS[p.slot - 3] : (S.slotWeapon(mode, p.lvl, p.lo, p.slot, p.fl & 64) || 'knife'); }
+function remoteKey(p) { return p.slot === 6 ? (p.lo && p.lo.t) || 'claymore' : p.slot >= 3 ? NADE_KEYS[p.slot - 3] : (S.slotWeapon(mode, p.lvl, p.lo, p.slot, p.fl & 64) || 'knife'); }
 // ------------------------------------------------------- Spielerfiguren
 // Figur aus runden Grundformen: Stiefel, Beine mit Knien, Tarnhose, Tarnjacke in der Spielerfarbe, Plattenträger mit
 // Magazintaschen, Funkgerät, Rucksack, Armbinde, Helm mit Schutzbrille und Halstuch. Beine und Arme werden per
@@ -4332,7 +4493,7 @@ function frame() {
     drawBox(M.box(m, 0, 0, 0, 0.3, 0.3, 0.1, TMP), [0.1, 0.75, 0.2], 0.6); drawBox(M.box(m, 0, 0, 0, 0.1, 0.3, 0.3, TMP), [0.1, 0.75, 0.2], 0.6);
     drawBox(M.box(m, 0, 0, 0, 0.44, 0.1, 0.1, TMP), [0.1, 0.75, 0.2], 0.6); drawBox(M.box(m, 0, 0, 0, 0.1, 0.1, 0.44, TMP), [0.1, 0.75, 0.2], 0.6);
   }
-  if (mode === 'range') { for (const g of RG.fixed) drawTarget(g, t); for (const g of RG.tg) drawTarget(g, t); }
+  if (mode === 'range') { for (const g of RG.fixed) drawTarget(g, t); for (const g of RG.tg) drawTarget(g, t); for (const g of RG.pk.tg) drawCourseTarget(g, t); drawCourseMarkers(t); }
   if (mode === 'zombies') {
     if (ZM.ok) drawZombiesGL(t, false, { vp, eye, env, lp: fx.lightP, flashI, shadows }); else { for (const z of ZB.list.values()) drawZombie(z, t, 0); for (const c of ZB.corpses) drawZombie(c, t, 1); }
     for (const u of ZB.turrets.values()) drawTurret(u, t);
@@ -4465,6 +4626,11 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
+  { t: 'Schießstand-Parcours & Sprengfallen-Update', d: '12.12.2026', items: [
+    ['n', 'Schießstand erweitert: Neuer Hüpf-Parkour (Sprungplattformen & Slide-Hindernis) und 4-Raum-Übungshaus (House Clearing) rechts durch den Durchgang – mit 15 interaktiven Klappzielen (rot = Gegner, blau = Zivilist), Zeitmessung, Kopftreffer-Bonus und Rekord.'],
+    ['n', 'Claymores & Panzerminen lassen sich jetzt anschießen und zerstören – sie explodieren dabei sofort (auch durch Granaten, Raketen und Kettenreaktionen).'],
+    ['v', 'Werkzeug-Slot entschlackt: Medipack und Munitionspaket wurden entfernt; verfügbar sind jetzt Claymore, Panzermine und Raketenwerfer.']
+  ] },
   { t: 'Waffen-, Quad- & Bogen-Update', d: '11.12.2026', items: [
     ['n', 'Bogenmodus: Spezialpfeile liegen auf der Karte (Leuchtsäule) – Explosivpfeil mit Flächenschaden, Streupfeile (fünf auf einmal wie eine Schrotflinte) und Brandpfeil, der den Boden anzündet. Je 3 Schuss, gehen beim Tod verloren.'],
     ['n', 'Quads driften: Leertaste + Lenken bei Tempo. Lenken hält den Driftwinkel, Gegenlenken fängt ab, wer über eine Sekunde driftet, bekommt einen Drift-Boost. Reifenqualm und Quietschen inklusive.'],
@@ -4472,13 +4638,6 @@ const NEWS = [
     ['v', 'Scharfschützengewehre: Nach jedem Schuss siehst du die Hand am Kammerstängel – hochdrehen, zurückziehen, Hülse fliegt, vorschieben. Das Zielfernrohr geht dabei kurz vom Auge, ein Ring am Fadenkreuz zeigt, wann du wieder schießen kannst (grün = bereit).'],
     ['v', 'Nachladen: Magazin einschlagen mit Ruck, Spannhebel beim Leer-Nachladen, Schlitten-Fang bei der Pistole, Schnelllader beim Revolver, Patrone in der Hand bei der Schrotflinte, Pfeil in der Hand beim Bogen.'],
     ['v', 'Breacher: 9 Schrote in festem Muster (zuverlässig auf kurze Distanz), mehr Schaden bis 7 m, schnelleres Pumpen und Nachladen, kräftiger Rückstoß und Mündungsrauch – Treffer schubsen den Gegner zurück.']
-  ] },
-  { t: 'Karten-Update: Wüstendorf & Altstadt', d: '10.12.2026', items: [
-    ['v', 'Wüstendorf neu gestaltet: Lehmhaus mit Balkenköpfen und Einrichtung, Zinnen und Pfeiler an der Stadtmauer, Markthalle mit Ständen und Stoffbahnen, Ziehbrunnen in der Mitte, Karren, Fässer, Sonnensegel – und hinter der Mauer eine Stadt mit Minarett.'],
-    ['v', 'Altstadt: neuer Brunnen auf dem Platz, Lieferwagen als echtes 3D-Modell, Bushaltestelle, Parkbänke, Holzkisten, Betonleitwände, Pavillon und Gerüst überarbeitet.'],
-    ['v', 'Altstadt-Wohnhaus mit Fensterläden, Vordach, Schornstein und gestreifter Café-Markise.'],
-    ['f', 'Altstadt-Wohnhaus: Die Treppe ins Obergeschoss beginnt nicht mehr hinter der Küchenzeile – der Aufgang ist frei, das Obergeschoss wieder erreichbar.'],
-    ['f', 'Küstenland: Die Treppen der Wachtürme und des Hochsitzes führen jetzt zur Plattform hinauf.']
   ] }
 ];
 function renderNews() {

@@ -40,17 +40,15 @@
   const STREAK_BY = {}; for (const s of STREAKS) STREAK_BY[s.k] = s;
   const streakMult = mode => mode === 'zombies' ? 5 : (mode === 'dm' || mode === 'ctp') ? 1 : 0;
   const KS = { droneDur: 20, mSpeed: 30, mBoost: 68, mTime: 10, mR: 7.5, mDmg: 230, airR: 6.5, airDmg: 170, airDelay: 2.6, airN: 5, airGap: 5.5, jugHp: 300, jugSpeed: 0.82, bounty: 30 };
-  // Werkzeuge (dritter Slot, Taste T): Anzahl pro Leben; Gun Game ohne Werkzeug
+  // Werkzeuge (dritter Slot, Taste T): Anzahl pro Leben; Gun Game und Bogenmodus ohne Werkzeug
   const TOOLS = {
-    medbag:   { n: 'Medipack', short: 'Medi', d: 'Abwerfen: heilt dich und dein Team in der Nähe (10 LP/s für 12 s)', count: 2 },
-    ammobag:  { n: 'Munitionspaket', short: 'Munition', d: 'Abwerfen: füllt Granaten, Raketen und im Zombie-Modus Munition für dich und dein Team auf', count: 2 },
-    claymore: { n: 'Claymore', short: 'Claymore', d: 'Richtmine mit Stolperlaser – explodiert, wenn ein Gegner davor vorbeiläuft', count: 2 },
-    mine:     { n: 'Panzermine', short: 'Mine', d: 'Auf den Boden legen – explodiert, wenn ein gegnerisches Fahrzeug darüberfährt', count: 2 },
+    claymore: { n: 'Claymore', short: 'Claymore', d: 'Richtmine mit Stolperlaser – explodiert bei Gegnern oder Beschuss', count: 2 },
+    mine:     { n: 'Panzermine', short: 'Mine', d: 'Auf den Boden legen – explodiert bei gegnerischen Fahrzeugen oder Beschuss', count: 2 },
     rpg:      { n: 'Raketenwerfer', short: 'RPG', d: 'Eine Rakete geladen, zwei in Reserve – stark gegen Fahrzeuge und Gruppen', count: 3 }
   };
-  const TOOL_KEYS = ['medbag', 'ammobag', 'claymore', 'mine', 'rpg'];
+  const TOOL_KEYS = ['claymore', 'mine', 'rpg'];
   const toolOf = (mode, lo) => mode === 'gungame' || mode === 'bogen' || !lo ? null : lo.t;
-  const GAD = { claymore: { r: 3.4, cos: 0.55, dmg: 140, R: 6.5, vdmg: 70 }, mine: { r: 1.7, dmg: 90, R: 4.5, vdmg: 330 }, medbag: { r: 3.6, hps: 10, dur: 12 }, ammobag: { r: 3.6, dur: 15 },
+  const GAD = { claymore: { r: 3.4, cos: 0.55, dmg: 140, R: 6.5, vdmg: 70 }, mine: { r: 1.7, dmg: 90, R: 4.5, vdmg: 330 },
     rocket: { speed: 46, g: 2.2, R: 4.2, dmg: 125, vdmg: 270 }, life: 240 };
   // ------------------------------------------------------------- Fahrzeuge
   // Quads: Vorderseite -z, y = 0 am Boden. seats: Sitzart je Platz ('drive' Fahrer, 'ride' Beifahrer, 'gun' MG-Schütze)
@@ -133,7 +131,7 @@
   }
   function sanitizeLoadout(lo) {
     lo = lo && typeof lo === 'object' ? lo : {};
-    const out = { p: PRIMARY.indexOf(lo.p) >= 0 ? lo.p : 'm4', s: SECONDARY.indexOf(lo.s) >= 0 ? lo.s : 'pistol', t: TOOL_KEYS.indexOf(lo.t) >= 0 ? lo.t : 'medbag', att: {}, skin: {} };
+    const out = { p: PRIMARY.indexOf(lo.p) >= 0 ? lo.p : 'm4', s: SECONDARY.indexOf(lo.s) >= 0 ? lo.s : 'pistol', t: TOOL_KEYS.indexOf(lo.t) >= 0 ? lo.t : 'claymore', att: {}, skin: {} };
     // Zombie-Modus: gekaufte Waffen (Primär anfangs keine, Sekundär Pistole)
     out.zp = PRIMARY.indexOf(lo.zp) >= 0 ? lo.zp : null; out.zs = SECONDARY.indexOf(lo.zs) >= 0 ? lo.zs : 'pistol';
     if (lo.skin && typeof lo.skin === 'object') for (const k of Object.keys(WEAPONS)) { const F = FINISHES[lo.skin[k]]; if (F && (!F.only || F.only.includes(k))) out.skin[k] = lo.skin[k]; }
@@ -1051,17 +1049,26 @@
   }
 
   // ----------------------------------------------------- Karte 3: Schießstand
-  // Schützenlinie bei z = 25, Bahnen nach -z (Zielscheiben bis 60 m), überdachter Stand dahinter
+  // Westseite (x -14..14): klassische Schießbahnen (10/25/50 m) mit Schützentisch bei z = 25.
+  // Ostseite (x 14..39): Hüpf-Parkour (z 26..-5) + 4-Raum-Übungshaus (House Clearing, z -6..-32) mit interaktiven Zielen.
   function buildRange(K) {
-    const { B, D } = K, HX = 14, HZ = 36, M = MAT;
+    const { B, D, Q, hide } = K, HX = 42, HZ = 38, M = MAT;
     const C = { grass: [0.36, 0.52, 0.27], gravel: [0.66, 0.6, 0.5], conc: [0.66, 0.66, 0.64], wall: [0.58, 0.56, 0.52], wood: [0.55, 0.38, 0.22],
-      dark: [0.16, 0.17, 0.19], earth: [0.45, 0.36, 0.26], y: [0.95, 0.78, 0.15], o: [0.95, 0.5, 0.12], r: [0.85, 0.18, 0.14], roof: [0.42, 0.43, 0.45], lamp: [1, 0.9, 0.7] };
+      dark: [0.16, 0.17, 0.19], earth: [0.45, 0.36, 0.26], y: [0.95, 0.78, 0.15], o: [0.95, 0.5, 0.12], r: [0.85, 0.18, 0.14], g: [0.22, 0.78, 0.32],
+      roof: [0.42, 0.43, 0.45], lamp: [1, 0.9, 0.7], brick: [0.64, 0.46, 0.36], plaster: [0.76, 0.74, 0.68], asph: [0.3, 0.31, 0.33] };
     B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.grass, M.grass);
+    // ---- Klassischer Schießstand (West)
     D(-13, -34, 13, 24.6, 0, 0.02, C.gravel, M.sand);
     B(-13, 24.6, 13, 35, 0, 0.12, C.conc, M.tiles);
-    B(-14, -36, -13, 36, 0, 4.5, C.wall, M.concrete); B(13, -36, 14, 36, 0, 4.5, C.wall, M.concrete);
-    B(-14, 35, 14, 36, 0, 4.5, C.wall, M.concrete);
-    B(-14, -36, 14, -34, 0, 9, C.earth, M.sand);                     // Kugelfang
+    B(-14, -36, -13, 36, 0, 4.5, C.wall, M.concrete);
+    B(13, -36, 14, 28.4, 0, 4.5, C.wall, M.concrete);                 // Trennwand mit Durchgang zum Parcours
+    B(13, 28.4, 14, 32.6, 3.0, 4.5, C.wall, M.concrete);              // Türsturz Durchgang (z 28.4..32.6)
+    B(13, 32.6, 14, 36, 0, 4.5, C.wall, M.concrete);
+    D(12.95, 28.2, 14.05, 28.45, 0.12, 3.05, C.o, M.paint); D(12.95, 32.55, 14.05, 32.8, 0.12, 3.05, C.o, M.paint); D(12.95, 28.2, 14.05, 32.8, 2.95, 3.15, C.o, M.paint);
+    B(-14, 35, 40, 36, 0, 4.5, C.wall, M.concrete);                   // Südmauer komplett
+    B(14, -36, 40, -35, 0, 4.5, C.wall, M.concrete);                  // Nordmauer Ostbereich
+    B(39, -36, 40, 36, 0, 4.5, C.wall, M.concrete);                   // Ostmauer
+    B(-14, -36, 14, -34, 0, 9, C.earth, M.sand);                      // Kugelfang
     for (let i = 0; i < 5; i++) B(-13, -34 + i * 0.9, 13, -33.1 + i * 0.9, 0, 6 - i * 1.3, C.earth, M.sand);
     B(-13, 24.6, 13, 25.2, 0.12, 1.08, C.wood, M.wood);               // Schützentisch
     for (const x of [-8.7, -4.35, 0, 4.35, 8.7]) B(x - 0.05, 25.2, x + 0.05, 28.2, 0.12, 2.3, C.dark, M.metal);
@@ -1073,16 +1080,144 @@
     // Waffentische hinten im Stand
     B(-11, 32.4, -5, 33.4, 0.12, 1.0, C.wood, M.wood); B(5, 32.4, 11, 33.4, 0.12, 1.0, C.wood, M.wood);
     B(-1.2, 32.6, 1.2, 33.6, 0.12, 0.9, C.dark, M.metal);
-    // Wald rund um den Stand (nur Kulisse hinter den Mauern)
-    D(-60, -70, -15, 60, -1, 0, C.grass, M.grass); D(15, -70, 60, 60, -1, 0, C.grass, M.grass); D(-15, -70, 15, -37, -1, 0, C.grass, M.grass); D(-15, 37, 15, 60, -1, 0, C.grass, M.grass);
+
+    // ---- Ostbereich: Start-Zone, Hüpf-Parkour & Übungshaus (House Clearing)
+    B(13, 26.8, 39, 35, 0, 0.12, C.conc, M.tiles);                    // Start-Zone (bündig mit Schützenstand)
+    D(11.4, 30.15, 17.2, 30.85, 0.12, 0.145, C.o, M.paint);           // Leitlinie vom Schießstand zum Parcours
+    D(14, -5.8, 36.2, 26.8, 0, 0.02, C.gravel, M.sand);               // Kiesbett im Parkour
+    B(36.2, -35, 39, 26.8, 0, 0.12, C.asph, M.asphalt);               // Rückweg-Korridor vom Ausgang zum Start
+    for (let z = -30; z <= 24; z += 6) D(37.35, z, 37.85, z + 2.4, 0.12, 0.145, C.y, M.paint);
+    B(35.8, -5.8, 36.2, 26.8, 0, 1.25, C.wood, M.wood);               // Geländer zwischen Parkour und Rückweg
+
+    // Start-Pad & Start-Tor
+    D(17.2, 28.4, 20.8, 31.6, 0.12, 0.15, C.y, M.paint);
+    B(16.3, 26.5, 16.7, 26.9, 0.12, 3.6, C.dark, M.metal); B(21.3, 26.5, 21.7, 26.9, 0.12, 3.6, C.dark, M.metal);
+    B(16.3, 26.5, 21.7, 26.9, 3.2, 3.65, C.o, M.paint);
+
+    // Teil 1: Hüpf-Parkour (Plattformen P0..P7 mit gelben Kantenmarkierungen, Duck-/Slide-Balken & Aufstiegstreppen)
+    B(16.6, 23.8, 21.4, 26.6, 0, 0.44, C.conc, M.concrete);           // P0: Anlauf-Podest (Stufe 0,32 m)
+    D(16.6, 23.8, 21.4, 24.05, 0.44, 0.46, C.y, M.paint);
+    B(17.2, 20.0, 20.8, 22.1, 0, 1.00, C.wood, M.wood);               // P1: Sprung 1 (1,7 m, +0,56 m)
+    D(17.2, 20.0, 20.8, 20.22, 1.00, 1.02, C.y, M.paint);
+    B(17.4, 15.8, 21.0, 17.9, 0, 1.55, C.conc, M.concrete);           // P2: Sprung 2 (2,1 m, +0,55 m)
+    D(20.78, 15.8, 21.0, 17.9, 1.55, 1.57, C.y, M.paint);
+    B(23.0, 13.8, 26.8, 16.6, 0, 1.85, C.wood, M.wood);               // P3: Sprung 3 schräg (2,0 m, +0,30 m)
+    D(23.0, 13.8, 26.8, 14.02, 1.85, 1.87, C.y, M.paint);
+    B(29.8, 11.4, 31.8, 13.2, 0, 1.75, C.conc, M.concrete);           // Podest für Parkour-Ziel #1
+    B(23.4, 4.8, 26.6, 11.6, 0, 1.85, C.conc, M.metal);               // P4: Laufsteg (Sprung 4: 2,2 m)
+    D(23.4, 11.38, 26.6, 11.6, 1.85, 1.87, C.y, M.paint); D(23.4, 4.8, 26.6, 5.02, 1.85, 1.87, C.y, M.paint);
+    // Slide-/Duck-Hindernis auf P4 (Durchgangshöhe 1,45 m – stehend 1,8 m blockiert, geduckt/Slide 1,3 m passt durch)
+    B(23.2, 7.8, 23.5, 8.5, 1.85, 4.1, C.dark, M.metal); B(26.5, 7.8, 26.8, 8.5, 1.85, 4.1, C.dark, M.metal);
+    B(23.2, 7.8, 26.8, 8.5, 3.30, 4.1, C.r, M.paint);
+    D(23.2, 8.48, 26.8, 8.55, 3.30, 3.55, C.y, M.paint); D(23.2, 7.75, 26.8, 7.82, 3.30, 3.55, C.y, M.paint);
+    // Sicherheits-Treppe vom Kiesbett auf P4 (vor dem Slide-Balken), falls man herunterfällt
+    for (let i = 0; i < 6; i++) B(26.6, 12.6 - i * 0.65, 28.2, 13.25 - i * 0.65, 0, Math.min(1.85, (i + 1) * 0.31), C.wood, M.wood);
+    B(26.6, 8.8, 28.2, 9.95, 0, 1.85, C.wood, M.wood);                 // oberes Podest bündig zu P4
+    B(18.0, 3.4, 19.8, 5.2, 0, 1.55, C.conc, M.concrete);             // Podest für Parkour-Ziel #2
+    B(28.6, 1.8, 32.2, 4.6, 0, 1.50, C.wood, M.wood);                 // P5: Sprung 5 (2,0 m, -0,35 m)
+    D(28.6, 1.8, 28.82, 4.6, 1.50, 1.52, C.y, M.paint);
+    B(23.8, -2.0, 27.2, 0.4, 0, 1.10, C.conc, M.concrete);            // P6: Sprung 6 (2,0 m, -0,40 m)
+    D(23.8, -2.0, 27.2, -1.78, 1.10, 1.12, C.y, M.paint);
+    B(21.8, -6.0, 28.4, -3.8, 0, 0.44, C.conc, M.tiles);              // P7: Eingangs-Podest vor dem Übungshaus
+    D(23.8, -5.95, 26.2, -4.0, 0.44, 0.46, C.o, M.paint);
+    Q('zk:TrafficCone_1', 23.0, -5.1, 0.2, 0.67, { y: 0.44 }); Q('zk:TrafficCone_2', 27.0, -5.1, 1.4, 0.74, { y: 0.44 });
+    Q('zk:Pallet', 15.6, 21.0, 0.2, [0.9, null, 1.2]); Q('zk:Pallet', 33.8, 14.5, 1.3, [0.9, null, 1.2]);
+    Q('zk:PlasticBarrier', 15.5, 9.0, 1.57, 0.65); Q('zk:PlasticBarrier', 34.4, 7.0, 1.57, 0.65);
+
+    // Teil 2: Übungshaus – House Clearing / CQB Killhouse (x 16..36, z -32..-6, 4 taktische Räume)
+    const H = 3.5;
+    B(16, -32, 36, -6, 0, 0.06, C.conc, M.tiles);                     // Hausboden
+    // Außenwände (Ziegel)
+    B(16, -6.0, 23.8, -5.7, 0, H, C.brick, M.brick);                  // Süd links
+    B(26.2, -6.0, 36, -5.7, 0, H, C.brick, M.brick);                  // Süd rechts
+    B(23.8, -6.0, 26.2, -5.7, 2.5, H, C.brick, M.brick);              // Eingangssturz
+    D(23.75, -6.04, 23.9, -5.66, 0.06, 2.55, C.o, M.paint); D(26.1, -6.04, 26.25, -5.66, 0.06, 2.55, C.o, M.paint); D(23.75, -6.04, 26.25, -5.66, 2.45, 2.6, C.o, M.paint);
+    B(16, -32, 16.3, -5.7, 0, H, C.brick, M.brick);                   // West
+    B(16, -32, 36, -31.7, 0, H, C.brick, M.brick);                    // Nord
+    B(35.7, -32, 36, -29.2, 0, H, C.brick, M.brick);                  // Ost Nord
+    B(35.7, -26.8, 36, -5.7, 0, H, C.brick, M.brick);                 // Ost Süd
+    B(35.7, -29.2, 36, -26.8, 2.5, H, C.brick, M.brick);              // Ausgangssturz
+    D(35.66, -29.25, 36.04, -29.1, 0.06, 2.55, C.g, M.paint); D(35.66, -26.9, 36.04, -26.75, 0.06, 2.55, C.g, M.paint); D(35.66, -29.25, 36.04, -26.75, 2.45, 2.6, C.g, M.paint);
+    // Innenwände: Raum 1 (Eingang) -> Raum 2 (Wohnzimmer) -> Raum 3 (Küche/Flur) -> Raum 4 (Zielraum)
+    B(16.3, -14.15, 26.15, -13.85, 0, H, C.plaster, M.plaster);       // Trennwand R1 / R3
+    B(26.0, -9.2, 26.3, -6.0, 0, H, C.plaster, M.plaster);            // R1 / R2 Süd
+    B(26.0, -11.4, 26.3, -9.2, 2.5, H, C.plaster, M.plaster);         // Tür R1 -> R2
+    B(26.0, -16.8, 26.3, -11.4, 0, H, C.plaster, M.plaster);          // Mittelstück R1-R3 / R2
+    B(26.0, -19.0, 26.3, -16.8, 2.5, H, C.plaster, M.plaster);        // Tür R2 -> R3
+    B(26.0, -24.0, 26.3, -19.0, 0, H, C.plaster, M.plaster);          // Nordstück R3 / R2
+    // Wand zu Raum 4 (mit Fenster in R3 und Durchgang x 23.0..25.4)
+    B(16.3, -24.15, 18.2, -23.85, 0, H, C.plaster, M.plaster);
+    B(18.2, -24.15, 20.8, -23.85, 0, 1.05, C.plaster, M.plaster);     // Fensterbrüstung R3 -> R4
+    B(18.2, -24.15, 20.8, -23.85, 2.35, H, C.plaster, M.plaster);     // Fenstersturz
+    B(20.8, -24.15, 23.0, -23.85, 0, H, C.plaster, M.plaster);
+    B(23.0, -24.15, 25.4, -23.85, 2.5, H, C.plaster, M.plaster);      // Tür R3 -> R4
+    B(25.4, -24.15, 35.7, -23.85, 0, H, C.plaster, M.plaster);        // Wand R2 / R4
+    // Offene Dachbalken (Übungshaus-Optik + Sonnenlicht in den Räumen)
+    for (let z = -30; z <= -7.5; z += 4.5) D(16, z - 0.14, 36, z + 0.14, H, H + 0.25, C.wood, M.wood);
+
+    // Einrichtung & Deckung im Übungshaus
+    // Raum 1 (Eingangshalle)
+    B(20.2, -10.8, 22.0, -9.8, 0.06, 1.05, C.wood, M.wood);
+    Q('fu:pottedPlant', 25.2, -6.6, 0.3, 0.85, { y: 0.06 });
+    Q('fu:cardboardBoxClosed', 22.8, -13.2, 0.4, 0.52, { y: 0.06 });
+    // Raum 2 (Wohnzimmer)
+    B(29.8, -14.8, 33.4, -14.5, 0.06, 1.25, C.wood, M.wood);          // halbhohe Trennwand
+    hide(true); B(33.9, -11.4, 35.2, -9.3, 0.06, 0.85, C.wood, M.wood); B(32.2, -10.8, 33.1, -9.7, 0.06, 0.5, C.wood, M.wood); hide(false);
+    Q('fu:loungeSofa', 34.55, -10.35, -Math.PI / 2, [2.0, 0.85, 1.1], { y: 0.06 });
+    Q('fu:tableCoffee', 32.65, -10.25, 0, [0.9, 0.48, 1.1], { y: 0.06 });
+    B(27.0, -21.2, 28.4, -19.8, 0.06, 1.05, C.wood, M.wood);
+    Q('fu:bookcaseOpen', 35.1, -18.8, -Math.PI / 2, [1.2, 1.8, 0.5], { y: 0.06 });
+    // Raum 3 (Küche / Flur)
+    B(19.6, -19.2, 20.6, -16.2, 0.06, 1.05, C.conc, M.concrete);      // Theke
+    Q('fu:cardboardBoxOpen', 20.1, -16.8, 0.9, 0.48, { y: 1.05 });
+    hide(true); B(16.7, -15.3, 17.4, -14.6, 0.06, 1.11, C.dark, M.metal); hide(false);
+    Q('zk:Barrel', 17.05, -14.95, 0.4, [0.7, 1.05, 0.7], { y: 0.06 });
+    // Raum 4 (Zielraum & Finish)
+    B(25.2, -28.6, 27.4, -27.8, 0.06, 1.05, C.wood, M.wood);
+    hide(true); B(20.6, -28.0, 21.3, -27.3, 0.06, 1.11, C.dark, M.metal); hide(false);
+    Q('zk:Barrel', 20.95, -27.65, 1.2, [0.7, 1.05, 0.7], { y: 0.06 });
+    Q('fu:cardboardBoxClosed', 26.3, -28.2, 0.2, 0.48, { y: 1.05 });
+    D(32.0, -29.8, 35.2, -26.2, 0.06, 0.10, C.g, M.paint);            // ZIEL-Feld im Endraum
+
+    // Wald rund um das gesamte Gelände (Kulisse außerhalb der Mauern)
+    D(-70, -75, -15, 70, -1, 0, C.grass, M.grass); D(41, -75, 75, 70, -1, 0, C.grass, M.grass);
+    D(-15, -75, 41, -37, -1, 0, C.grass, M.grass); D(-15, 37, 41, 70, -1, 0, C.grass, M.grass);
     const fr = seeded(5), FT = [['nt:CommonTree_3', 6.5], ['nt:PineTree_1', 7], ['nt:BirchTree_2', 7.5], ['nt:PineTree_2', 8], ['nt:CommonTree_4', 6]];
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 42; i++) {
       const side = i % 3, t = FT[i % FT.length], k = fr();
-      const x = side === 2 ? -14 + k * 28 : (side ? 1 : -1) * (17 + fr() * 14), z = side === 2 ? -40 - fr() * 10 : -34 + k * 72;
-      K.Q(t[0], x, z, fr() * 6, t[1] * (0.85 + fr() * 0.3), { org: true, far: true });
+      const x = side === 2 ? -14 + k * 54 : (side ? 43 + fr() * 14 : -17 - fr() * 14), z = side === 2 ? -40 - fr() * 12 : -34 + k * 72;
+      Q(t[0], x, z, fr() * 6, t[1] * (0.85 + fr() * 0.3), { org: true, far: true });
     }
     const spawns = [[-6.5, 1, 29.5], [0, 1, 29.5], [6.5, 1, 29.5], [-2.2, 1, 30.5], [2.2, 1, 30.5]];
-    return { HX, HZ, spawns, items: [], range: { line: 25, targets: [[-7, 15], [0, 15], [7, 15], [-7, 0], [0, 0], [7, 0], [-7, -25], [0, -25], [7, -25]] },
+    // Interaktiver Parkour & House-Clearing-Parcours (Zonen 0..4 schalten Ziele fortschreitend hoch)
+    const course = {
+      start: [19.0, 0.12, 30.0],
+      finish: [33.6, 0.06, -28.0],
+      finishR: 2.3,
+      targets: [
+        // Zone 0: Parkour (sofort beim Start aktiv)
+        { x: 30.8, y: 1.75, z: 12.3, yaw: -1.1, zone: 0, kind: 'hostile' },
+        { x: 18.9, y: 1.55, z: 4.3,  yaw:  1.1, zone: 0, kind: 'hostile' },
+        { x: 20.0, y: 0.06, z: -4.8, yaw:  0.8, zone: 0, kind: 'hostile' },
+        // Zone 1: Raum 1 (Eingangshalle)
+        { x: 17.5, y: 0.06, z: -8.2,  yaw:  1.57, zone: 1, kind: 'hostile' },
+        { x: 20.8, y: 0.06, z: -12.4, yaw:  0.15, zone: 1, kind: 'hostile' },
+        { x: 17.6, y: 0.06, z: -12.5, yaw:  0.75, zone: 1, kind: 'civil' },
+        // Zone 2: Raum 2 (Wohnzimmer)
+        { x: 34.4, y: 0.06, z: -7.5,  yaw: -1.35, zone: 2, kind: 'hostile' },
+        { x: 31.6, y: 0.06, z: -16.0, yaw:  0.0,  zone: 2, kind: 'hostile' },
+        { x: 34.0, y: 0.06, z: -22.2, yaw: -0.65, zone: 2, kind: 'hostile' },
+        // Zone 3: Raum 3 (Küche / Flur)
+        { x: 18.2, y: 0.06, z: -17.6, yaw:  1.57, zone: 3, kind: 'hostile' },
+        { x: 17.8, y: 0.06, z: -22.2, yaw:  1.2,  zone: 3, kind: 'hostile' },
+        { x: 21.8, y: 0.06, z: -22.5, yaw:  0.3,  zone: 3, kind: 'civil' },
+        // Zone 4: Raum 4 (Zielraum)
+        { x: 18.6, y: 0.06, z: -29.8, yaw:  1.25, zone: 4, kind: 'hostile' },
+        { x: 26.4, y: 0.06, z: -30.2, yaw:  0.0,  zone: 4, kind: 'hostile' },
+        { x: 31.2, y: 0.06, z: -25.8, yaw: -1.25, zone: 4, kind: 'hostile' }
+      ]
+    };
+    return { HX, HZ, spawns, items: [], range: { line: 25, targets: [[-7, 15], [0, 15], [7, 15], [-7, 0], [0, 0], [7, 0], [-7, -25], [0, -25], [7, -25]], course },
       env: { sun: [-0.4, 0.75, 0.5], sunCol: [3.3, 2.85, 2.2], ambT: [0.3, 0.36, 0.48], ambB: [0.2, 0.19, 0.15], fog: [0.78, 0.82, 0.86], fogD: 0.006, skyZ: [0.28, 0.5, 0.84], skyH: [0.86, 0.85, 0.82], sunC: [1, 0.88, 0.66], clouds: 0.4 } };
   }
 
@@ -2097,6 +2232,12 @@
     const lx = rx * c - rz * s, lz = rx * s + rz * c, ldx = dx * c - dz * s, ldz = dx * s + dz * c;
     return rayAABB(lx, oy - v.p[1], lz, ldx, dy, ldz, -VHALF, 0.05, T.len[0], VHALF, VTOP, T.len[1]);
   }
+  // Strahl gegen abgelegte Claymores und Minen (anschussfähig). Liefert t oder -1.
+  function rayGad(ox, oy, oz, dx, dy, dz, g) {
+    if (!g || (g.k !== 'mine' && g.k !== 'claymore')) return -1;
+    const r = g.k === 'mine' ? 0.25 : 0.23, h = g.k === 'mine' ? 0.22 : 0.36;
+    return rayAABB(ox, oy, oz, dx, dy, dz, g.p[0] - r, g.p[1], g.p[2] - r, g.p[0] + r, g.p[1] + h, g.p[2] + r);
+  }
   // Punkt im Fahrzeugraum -> Welt (mit Neigung): v = { p, yaw, pitch, roll }
   function vehMat(v, x, y, z) {
     const cr = Math.cos(v.roll || 0), sr = Math.sin(v.roll || 0), cp = Math.cos(v.pitch || 0), sp = Math.sin(v.pitch || 0), cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
@@ -2170,7 +2311,7 @@
   setMap('stadt');
 
   return {
-    RARITY, FINISHES, rollSkin, skinInfo, TEAMS, ARROW_G, ARROWS, ARROW_KEYS, APICK_MS, terrainH, TOOLS, TOOL_KEYS, toolOf, GAD, VEH, VHALF, VTOP, rayVeh, vehMat, STREAKS, STREAK_BY, streakMult, KS,
+    RARITY, FINISHES, rollSkin, skinInfo, TEAMS, ARROW_G, ARROWS, ARROW_KEYS, APICK_MS, terrainH, TOOLS, TOOL_KEYS, toolOf, GAD, VEH, VHALF, VTOP, rayVeh, rayGad, vehMat, STREAKS, STREAK_BY, streakMult, KS,
     ZTYPES, TURRETS, ZSHOP,
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,

@@ -11,12 +11,12 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Grafik:** Low-Poly-Stil mit flächigen Materialien, Echtzeit-Schatten, spiegelnde Fenster, Himmel mit Wolken, drei Qualitätsstufen (Standard: Mittel)
 - **Utility:** HE-, Blend- und Rauchgranate, Medipacks
 - **News im Hauptmenü:** Neben dem Menü stehen die Neuerungen der letzten zwei Updates (Daten in `NEWS` in game.js – bei jedem Update oben einen Eintrag einfügen, der älteste fällt weg)
-- **Werkzeug-Slot (Taste T):** Medipack, Munitionspaket, Claymore, Panzermine oder Raketenwerfer – im Loadout wählbar
+- **Werkzeug-Slot (Taste T):** Claymore, Panzermine (beide können angeschossen und gesprengt werden) oder Raketenwerfer – im Loadout wählbar
 - **Fahrzeuge auf Küstenland:** ziviles Quad (Fahrer + Beifahrer) und Militär-Quad mit drehbarem MG auf der Ladefläche, das ein zweiter Spieler bedient
 - **Belohnung:** Wer eine Runde gewinnt, öffnet ein Glückspaket mit einem zufälligen Waffen-Skin
 - **Lobby:** Nach dem Erstellen landet ihr in einer Lobby mit Spiel-Code, Spielerliste, Modus, Karte, Anzahl und Stärke der Bots – erst der Host startet das Spiel. Nach jeder Runde geht es dorthin zurück.
 - **Zombies:** Koop-Modus auf der eigenen Karte „Tankstelle“ (Dämmerung): Welle um Welle von Zombies, Coins für Kills, Shop mit Waffen, Munition, Granaten, Medipacks, Schutzweste und Geschütztürmen
-- **Schießstand:** Alle Waffen mit allen Aufsätzen ausprobieren, Scheiben auf 10/25/50 m und eine 45-Sekunden-Challenge mit fahrenden und aufklappenden Zielscheiben (Rekord wird gespeichert)
+- **Schießstand:** Alle Waffen mit allen Aufsätzen ausprobieren, Scheiben auf 10/25/50 m, 45-Sekunden-Challenge sowie ein eigener **Hüpf-Parkour & Häuserkampf-Parcours (House Clearing)** mit 4 Räumen und interaktiven Klappzielen (Rekorde werden gespeichert)
 - **Außerdem:** Scoreboard (Tab), Killfeed, Chat, Kopfschüsse, Bots in drei Stärken, bis zu 12 Spieler
 
 ---
@@ -55,7 +55,8 @@ Du brauchst nur einen kostenlosen GitHub-Account.
 **Schießstand** startet sofort einen Übungsplatz nur für dich (kein Internet nötig):
 - **B** öffnet die Waffenwahl – Primär- und Sekundärwaffe samt Aufsätzen wechseln sofort.
 - Feste Scheiben stehen auf 10 m (gelbe Marke), 25 m (orange) und 50 m (rot); ein Treffer zeigt Ring und Entfernung.
-- **E** startet die **Zielscheiben-Challenge**: 45 Sekunden lang fahren Scheiben quer über die Bahnen oder klappen kurz hoch. Punkte gibt es nach Ring (Volltreffer in der Mitte am meisten), Entfernung und Bewegung. Oben stehen Zeit, Punkte, Treffer/Schüsse und dein Rekord (wird im Browser gespeichert).
+- **E** am Schützentisch startet die **Zielscheiben-Challenge**: 45 Sekunden lang fahren Scheiben quer über die Bahnen oder klappen kurz hoch. Punkte gibt es nach Ring (Volltreffer in der Mitte am meisten), Entfernung und Bewegung. Oben stehen Zeit, Punkte, Treffer/Schüsse und dein Rekord (wird im Browser gespeichert).
+- **Parkour & Häuserkampf (House Clearing):** Durch den orange markierten Durchgang rechts im Stand gelangst du in den Übungsbereich mit **Hüpf-Parkour** (Sprungplattformen, Slide-/Duck-Hindernis und Sicherheits-Treppe) sowie einem **4-Raum-Übungshaus** mit Einrichtung, Deckung und 15 interaktiven Klappzielen (rot = Gegner treffen, blau = Zivilist nicht schießen). Alle Ziele reagieren auch im freien Training; **E** im Parcours-Bereich startet den Zeitlauf mit fortschreitend hochklappenden Zielen, Kopftreffer-Bonus (−0,5 s), Zeitstrafen für verpasste Ziele oder Zivilisten (+3 s) und gespeicherter Bestzeit.
 
 Gut zu wissen:
 - Die Verbindung läuft direkt zwischen den Browsern (WebRTC). Nur zum Kennenlernen der Browser wird kurz der kostenlose öffentliche Vermittlungsdienst von [PeerJS](https://peerjs.com) benutzt; die Bibliothek wird beim Erstellen/Beitreten von jsDelivr geladen.
@@ -84,13 +85,13 @@ Gut zu wissen:
 | F | Killserien-Belohnung einsetzen (die zuletzt verdiente zuerst) |
 | 7 | Emote „6 7“: beide Hände wippen im Wechsel, die Kamera schaut von außen zu (Maus dreht um die Figur). Bewegen, Schießen oder 7 beendet es |
 | 4 / 5 / 6 | HE- / Blend- / Rauchgranate (G wechselt durch) |
-| T | Werkzeug (Medipack, Munitionspaket, Claymore, Mine oder Raketenwerfer) |
+| T | Werkzeug (Claymore, Panzermine oder Raketenwerfer) |
 | E | In ein Quad einsteigen bzw. aussteigen. Von hinten steigst du direkt ans MG (bzw. auf den Beifahrersitz), sonst auf den Fahrersitz |
 | X (im Quad) | Platz wechseln, z. B. vom Fahrersitz ans MG – auch wenn der Fahrersitz danach leer ist |
 | Tab | Scoreboard |
 | Enter | Chat |
 | B | Zombies: Shop öffnen · Schießstand: Waffe wählen |
-| E | Schießstand: Challenge starten (sonst: Fahrzeug) |
+| E | Schießstand: Challenge oder Parkour & Häuserkampf starten (sonst: Fahrzeug) |
 | Esc | Menü: Loadout, Maus, Sichtfeld, Lautstärke, Grafik, Vollbild, zurück zur Lobby, Einladungslink |
 
 **Strg+W:** Wer geduckt vorwärts läuft oder aus dem Sprint rutscht, drückt Strg+W – das schließt normalerweise den Browser-Tab. Im Spiel fragt der Browser deshalb vorher nach („Seite verlassen?“ → *Abbrechen*). Sicherer ist **Esc → Vollbild**: Im Vollbild sperrt das Spiel die Tastenkombination (Chrome/Edge). Alternativ duckt auch **C**.
@@ -136,23 +137,21 @@ Im Hauptmenü wählst du unter **Steuerung** zwischen „Maus & Tastatur“ und 
 - **Linke Bildschirmhälfte:** Daumen auflegen, dort erscheint ein Stick. Wenig auslenken = langsam gehen, ganz nach vorne = sprinten. Im Quad: vor/zurück = Gas/Bremse, seitlich = lenken.
 - **Rechte Bildschirmhälfte:** wischen zum Umschauen (Empfindlichkeit im Pausenmenü unter „Wisch-Empfindlichkeit“).
 - **Knöpfe rechts:** Feuer (beim Halten weiter wischen zum Zielen), Zielen (an/aus), Sprung, Ducken (an/aus, im Sprint = Rutschen), Laden, Waffe wechseln, Granate, Werkzeug, Messer. Links am Stick gibt es einen zweiten Feuerknopf.
-- **Kontext:** Der Knopf **E** erscheint bei Quads (einsteigen, aussteigen) und am Schießstand, **Platz** im Quad, der **★-Knopf** für eine Killserien-Belohnung.
+- **Kontext:** Der Knopf **E** erscheint bei Quads (einsteigen, aussteigen) und am Schießstand (Challenge / Parcours), **Platz** im Quad, der **★-Knopf** für eine Killserien-Belohnung.
 - **Oben links:** ☰ Pause/Einstellungen/Loadout, Scoreboard, Chat, Emote „6 7“ und im Zombie-Modus bzw. am Schießstand der Shop/Loadout-Knopf.
 - Tipp: In Safari über „Teilen → Zum Home-Bildschirm“ hinzufügen, dann startet Blockfeuer im Vollbild ohne Adressleiste.
 
 ## Werkzeug-Slot
 
-Neben Primär- und Sekundärwaffe wählst du im Loadout ein **Werkzeug** (nicht im Gun Game). Taste **T** nimmt es in die Hand, Linksklick legt es vor dir ab bzw. feuert. Ein **Munitionspaket** füllt auch Raketen nach.
+Neben Primär- und Sekundärwaffe wählst du im Loadout ein **Werkzeug** (nicht im Gun Game und Bogenmodus). Taste **T** nimmt es in die Hand, Linksklick legt es vor dir ab bzw. feuert. Abgelegte **Claymores und Panzerminen** können angeschossen oder durch Explosionen zerstört werden – sie explodieren dabei sofort (Kettenreaktionen möglich; der Schütze bekommt die Kill-Wertung).
 
 | Werkzeug | Anzahl | Wirkung |
 |---|---|---|
-| Medipack | 2 | Tasche am Boden, heilt dich und dein Team im Umkreis von 3,6 m (10 LP/s für 12 s) |
-| Munitionspaket | 2 | Füllt Granaten, Raketen und im Zombie-Modus die Munition für dich und dein Team (je Spieler einmal, 15 s lang) |
-| Claymore | 2 | Richtmine mit sichtbarem Stolperlaser (eigenes Team grün, Gegner rot): explodiert nach vorne, wenn ein Gegner davor vorbeiläuft. Scharf nach 1,5 s |
-| Panzermine | 2 | Liegt flach am Boden, reagiert nur auf **Fahrzeuge mit Gegnern** und zerstört ein Quad fast sicher |
+| Claymore | 2 | Richtmine mit sichtbarem Stolperlaser (eigenes Team grün, Gegner rot): explodiert nach vorne, wenn ein Gegner davor vorbeiläuft – oder rundum, wenn sie angeschossen wird. Scharf nach 1,5 s |
+| Panzermine | 2 | Liegt flach am Boden, reagiert auf **Fahrzeuge mit Gegnern** (zerstört ein Quad fast sicher) und explodiert ebenfalls sofort bei Beschuss |
 | Raketenwerfer | 3 Raketen | Rakete mit leichtem Bogen, großer Explosion (auch gegen Fahrzeuge: ein ziviles Quad fällt mit einem Treffer, das Militär-Quad mit zwei). Nachladen dauert 2,4 s |
 
-Von jeder Sorte liegen höchstens zwei Stück pro Spieler; das älteste verschwindet beim dritten. Abgelegtes bleibt bis zu 4 Minuten liegen (Medipack 12 s, Munitionspaket 15 s).
+Von jeder Sorte liegen höchstens zwei Stück pro Spieler; das älteste verschwindet beim dritten. Abgelegte Claymores und Minen bleiben bis zu 4 Minuten liegen.
 
 ## Fahrzeuge
 

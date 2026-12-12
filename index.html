@@ -305,6 +305,7 @@
   .shitem.owned .pr { color: var(--green); } .shitem:disabled { opacity: .45; }
   #rangehud { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); display: none; gap: 22px; background: rgba(0, 0, 0, .5); padding: 8px 18px; font-size: 15px; font-variant-numeric: tabular-nums; z-index: 3; }
   #rangehud b { color: var(--acc2); font-size: 20px; }
+  #rangehud em { font-style: normal; }
   #pause .set .row { flex-wrap: nowrap; gap: 8px; } #pause .set button { padding: 7px 10px; font-size: 12px; }
   #pause h2 { margin: 0 0 16px; letter-spacing: .2em; font-size: 20px; }
   #pause h3 { margin-top: 22px; }
@@ -381,7 +382,7 @@
   <div class="hud" id="tag"></div>
   <div class="hud mono" id="stats"></div>
   <div class="hud" id="topbar"></div>
-  <div id="rangehud"><span>Zeit <b id="rgtime">45</b></span><span>Punkte <b id="rgscore">0</b></span><span>Treffer <b id="rghits">0/0</b></span><span>Rekord <b id="rgbest">0</b></span></div>
+  <div id="rangehud"><span><em id="rg1l">Zeit</em> <b id="rgtime">45</b></span><span><em id="rg2l">Punkte</em> <b id="rgscore">0</b></span><span><em id="rg3l">Treffer</em> <b id="rghits">0/0</b></span><span><em id="rg4l">Rekord</em> <b id="rgbest">0</b></span></div>
   <div class="hud" id="cpbar"><b id="cpa" class="ta">0</b><div class="cpmid"><div id="cppts"></div><div class="cptrack"><i id="cpfill"></i></div><span id="cpst">Punkt neutral</span></div><b id="cpb" class="tb">0</b></div>
   <div class="hud" id="cpmarks"></div>
   <div class="hud" id="feed"></div>
@@ -442,7 +443,7 @@
           <span><kbd>Sprung</kbd> <kbd>Ducken</kbd></span><span>Ducken schaltet um; im Sprint ducken = Rutschen</span>
           <span><kbd>Laden</kbd> <kbd>Waffe</kbd></span><span>Nachladen · nächste Waffe</span>
           <span><kbd>Granate</kbd> <kbd>Werkz.</kbd> <kbd>Messer</kbd></span><span>Granate, Werkzeug-Slot, schneller Messerangriff</span>
-          <span><kbd>E</kbd></span><span>Erscheint bei Quads und am Schießstand: einsteigen / aussteigen</span>
+          <span><kbd>E</kbd></span><span>Erscheint bei Quads und am Schießstand: einsteigen / aussteigen / Parcours</span>
           <span><kbd>Platz</kbd></span><span>Im Quad: Platz wechseln. Fahren mit dem Stick, Sprung-Knopf = Handbremse</span>
           <span><kbd>☰</kbd></span><span>Pause, Einstellungen, Loadout. Daneben Scoreboard, Chat, Emote</span>
           <span><kbd>Tipp</kbd></span><span>In Safari „Zum Home-Bildschirm“ hinzufügen – dann läuft das Spiel im Vollbild</span>
@@ -458,7 +459,7 @@
           <span><kbd>R</kbd></span><span>Nachladen</span>
           <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>Q</kbd></span><span>Primär · Sekundär · Messer · letzte</span>
           <span><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd></span><span>HE-, Blend-, Rauchgranate</span>
-          <span><kbd>T</kbd></span><span>Werkzeug: Medipack, Munitionspaket, Claymore, Mine oder Raketenwerfer</span>
+          <span><kbd>T</kbd></span><span>Werkzeug: Claymore, Panzermine oder Raketenwerfer</span>
           <span><kbd>E</kbd></span><span>Ins Quad einsteigen / aussteigen (von hinten direkt ans MG)</span>
           <span><kbd>X</kbd></span><span>Im Quad: Platz wechseln (Fahrer ↔ MG bzw. Beifahrer)</span>
           <span><kbd>V</kbd></span><span>Schneller Messerangriff (ohne Waffenwechsel)</span>
@@ -478,7 +479,7 @@
           <li><b>Bogenschützen:</b> nur Bogen und Schwert auf Altstadt oder Wüstendorf – 25 Kills gewinnen.</li>
           <li><b>Lobby:</b> Wer ein Spiel erstellt, stellt dort Modus, Karte und Bots ein, teilt den Code und startet.</li>
           <li><b>Zombies:</b> gemeinsam Wellen überleben, mit Coins im Shop (B) Waffen, Munition, Granaten, Medipacks und Geschütztürme kaufen.</li>
-          <li><b>Schießstand:</b> alle Waffen testen, E startet die Zielscheiben-Challenge.</li>
+          <li><b>Schießstand:</b> alle Waffen testen, Zielscheiben-Challenge sowie Hüpf-Parkour &amp; Häuserkampf-Übung (E).</li>
           <li><b>Punkt erobern:</b> Team Blau gegen Rot. Steht nur dein Team im Ring in der Mitte, wird der Punkt erobert; gehalten bringt er 1 Punkt pro Sekunde – 180 gewinnen.</li>
           <li>Pro Leben: 1 HE-, 1 Blend-, 1 Rauchgranate. Medipacks liegen auf der Karte.</li>
           <li>Zielen über das Visier macht dich genauer, aber langsamer.</li>

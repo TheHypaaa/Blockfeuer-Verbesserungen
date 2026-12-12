@@ -321,6 +321,14 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         const acc = new Map();
         for (const h of m.hits.slice(0, w.pellets)) {
           if (!h || !vec(h.p)) continue;
+          if (h.gid) { // Treffer auf Claymore oder Mine: sofort zerstören & explodieren lassen
+            const g = gads.find(q => q.id === h.gid && (q.k === 'claymore' || q.k === 'mine')); if (!g) continue;
+            if (dist3(h.p, g.p) > 1.2) continue;
+            const d = dist3(o, h.p); if (w.melee && d > w.range + 1.2) continue;
+            if (!S.losClear(o, [g.p[0], g.p[1] + 0.2, g.p[2]]) && d > 0.8) continue;
+            gadDetonate(g, pl);
+            continue;
+          }
           if (h.vid) { // Treffer auf ein Fahrzeug: Kugeln machen dort weniger Schaden
             const v = vehs.find(q => q.id === h.vid); if (!v || v.dead || v === vehOf(pl)) continue;
             if (dist3(h.p, [v.p[0], v.p[1] + 0.6, v.p[2]]) > 2.6) continue;
@@ -381,6 +389,12 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1, dmg = w.dmg * (0.3 + 0.7 * A.k) * S.zoneMult(w, zone) * (A.mul || 1);
         if (A.sk === 'boom') { arrowBoom(pl, h.p); return; } // Volltreffer mit Explosivpfeil: Explosion am Ziel
         if (A.sk === 'fire') arrowFire(pl, h.p);
+        if (h.gid) {
+          const g = gads.find(q => q.id === h.gid && (q.k === 'claymore' || q.k === 'mine')); if (!g) return;
+          if (dist3(h.p, g.p) > 1.2) return;
+          gadDetonate(g, pl);
+          return;
+        }
         if (h.zid) {
           const z = Z.list.find(q => q.id === h.zid); if (!z) return;
           if (Math.hypot(h.p[0] - z.p[0], h.p[2] - z.p[2]) > 2.4 * z.s || h.p[1] < z.p[1] - 0.5 || h.p[1] > z.p[1] + 2.6 * z.s) return;
@@ -447,12 +461,12 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         applyDamage(q, pl, Math.abs(v.spd) * 8, 'quad', 1, v.p);
         break;
       }
-      case 'gad': { // Werkzeug ablegen (Mine, Claymore, Medipack, Munitionspaket)
+      case 'gad': { // Werkzeug ablegen (Mine, Claymore)
         if (!pl.alive || state !== 'play' || !vec(m.p) || !num(m.yaw)) return;
-        const k = S.toolOf(mode, pl.lo); if (!k || k === 'rpg' || (pl.toolN || 0) <= 0 || pl.veh) return;
+        const k = S.toolOf(mode, pl.lo); if ((k !== 'claymore' && k !== 'mine') || (pl.toolN || 0) <= 0 || pl.veh) return;
         if (dist3(m.p, pl.p) > 4 || t - (pl.lastGad || 0) < 600) return;
         pl.toolN--; pl.lastGad = t; pl.protUntil = 0;
-        const g = { id: gadId++, k, owner: pl.id, team: pl.team, p: m.p.map(r2), yaw: m.yaw, armAt: t + (k === 'claymore' ? 1500 : 2000), next: 0, served: new Set(), until: t + (k === 'medbag' ? GAD.medbag.dur * 1000 : k === 'ammobag' ? GAD.ammobag.dur * 1000 : GAD.life * 1000) };
+        const g = { id: gadId++, k, owner: pl.id, team: pl.team, p: m.p.map(r2), yaw: m.yaw, armAt: t + (k === 'claymore' ? 1500 : 2000), until: t + GAD.life * 1000 };
         const mine = gads.filter(q => q.owner === pl.id && q.k === k);
         if (mine.length >= 2) gadDel(mine[0]);
         gads.push(g);
@@ -605,6 +619,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         applyDamage(q, owner, NADES.he.dmg * (1 - d / NADES.he.radius), 'he', 1, src);
       }
       vExplode(src, NADES.he.radius, 150, owner);
+      gadExplode(src, NADES.he.radius, owner);
       for (const z of [...Z.list]) { const d = dist3(src, [z.p[0], z.p[1] + 1, z.p[2]]); if (d < NADES.he.radius * 1.1 && S.losClear(src, [z.p[0], z.p[1] + 1, z.p[2]])) zDamage(z, owner, NADES.he.dmg * 1.6 * (1 - d / (NADES.he.radius * 1.1)), 1); }
     }
     if (n.k === 'flash') for (const z of Z.list) { if (dist3(n.p, z.p) < 11 && S.losClear([n.p[0], n.p[1] + 0.3, n.p[2]], [z.p[0], z.p[1] + 1.5, z.p[2]])) z.stun = now() + 4000; }
@@ -652,6 +667,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     broadcast({ t: 'boom', id: 0, k: 'big', p: pos.map(r2), r: R });
     const src = [pos[0], pos[1] + 0.5, pos[2]];
     vExplode(src, R, dmg * 1.6, owner);
+    gadExplode(src, R, owner);
     for (const q of [...players.values()]) {
       if (!q.alive || q === owner) continue;
       const chest = [q.p[0], q.p[1] + 0.95, q.p[2]], head = [q.p[0], q.p[1] + 1.6, q.p[2]], d = dist3(src, chest);
@@ -761,19 +777,33 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
   let gads = [], gadId = 1;
   const GAD = S.GAD;
   function gadDel(g) { const i = gads.indexOf(g); if (i >= 0) gads.splice(i, 1); broadcast({ t: 'gadx', id: g.id }); }
-  function gadBoom(g, R, dmg, vdmg, cone) {
-    const owner = players.get(g.owner) || null, src = [g.p[0], g.p[1] + 0.35, g.p[2]], f = [-Math.sin(g.yaw), -Math.cos(g.yaw)];
+  function gadBoom(g, R, dmg, vdmg, cone, by, shot) {
+    const attacker = by || players.get(g.owner) || null, src = [g.p[0], g.p[1] + 0.35, g.p[2]], f = [-Math.sin(g.yaw), -Math.cos(g.yaw)];
     broadcast({ t: 'boom', id: 0, k: 'big', p: src.map(r2), r: R * 0.6 });
     gadDel(g);
     for (const q of [...players.values()]) {
-      if (!q.alive || q === owner) continue;
+      if (!q.alive || (!shot && q === attacker)) continue;
       const c = [q.p[0], q.p[1] + 0.9, q.p[2]], d = dist3(src, c); if (d > R) continue;
       if (cone && ((c[0] - src[0]) * f[0] + (c[2] - src[2]) * f[1]) / Math.max(0.1, Math.hypot(c[0] - src[0], c[2] - src[2])) < 0.2) continue;
       if (!S.losClear(src, c) && d > 1.2) continue;
-      applyDamage(q, owner, dmg * (1 - 0.7 * d / R), g.k, 1, src);
+      applyDamage(q, attacker, dmg * (1 - 0.7 * d / R), g.k, 1, src);
     }
-    for (const z of [...Z.list]) { const c = [z.p[0], z.p[1] + 1, z.p[2]], d = dist3(src, c); if (d < R && (!cone || ((c[0] - src[0]) * f[0] + (c[2] - src[2]) * f[1]) / Math.max(0.1, Math.hypot(c[0] - src[0], c[2] - src[2])) > 0.2)) zDamage(z, owner, dmg * 1.4 * (1 - 0.6 * d / R), 1, g.k); }
-    vExplode(src, R, vdmg, owner);
+    for (const z of [...Z.list]) { const c = [z.p[0], z.p[1] + 1, z.p[2]], d = dist3(src, c); if (d < R && (!cone || ((c[0] - src[0]) * f[0] + (c[2] - src[2]) * f[1]) / Math.max(0.1, Math.hypot(c[0] - src[0], c[2] - src[2])) > 0.2)) zDamage(z, attacker, dmg * 1.4 * (1 - 0.6 * d / R), 1, g.k); }
+    vExplode(src, R, vdmg, attacker);
+    gadExplode(src, R * 0.9, attacker);
+  }
+  // Angeschossene oder durch Explosion getroffene Claymore/Mine sprengen (360°-Explosion, Schütze bekommt Kill-Wertung)
+  function gadDetonate(g, by) {
+    if (!g || gads.indexOf(g) < 0) return;
+    const cfg = GAD[g.k]; if (!cfg) return;
+    gadBoom(g, cfg.R, cfg.dmg, cfg.vdmg, false, by, true);
+  }
+  function gadExplode(src, R, by) {
+    for (const g of [...gads]) {
+      if ((g.k !== 'claymore' && g.k !== 'mine') || gads.indexOf(g) < 0) continue;
+      const d = dist3(src, [g.p[0], g.p[1] + 0.2, g.p[2]]);
+      if (d <= R && (d < 1.2 || S.losClear(src, [g.p[0], g.p[1] + 0.25, g.p[2]]))) gadDetonate(g, by);
+    }
   }
   const enemyOf = (a, ownerId, team) => { const o = players.get(ownerId); return a.id !== ownerId && !(o ? mate(a, o) : teamMode() && a.team === team); };
   function gadTick(t, dt) {
@@ -787,21 +817,6 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       if (g.k === 'mine' && t > g.armAt) {
         const v = vehs.find(v => !v.dead && v.seat[0] && Math.hypot(v.p[0] - g.p[0], v.p[2] - g.p[2]) < GAD.mine.r && Math.abs(v.p[1] - g.p[1]) < 1.5 && v.seat.some(id => { const q = players.get(id); return q && enemyOf(q, g.owner, g.team); }));
         if (v) { gadBoom(g, GAD.mine.R, GAD.mine.dmg, GAD.mine.vdmg, false); continue; }
-      }
-      if (g.k === 'medbag' && t >= g.next) {
-        g.next = t + 500;
-        for (const q of players.values()) {
-          if (!q.alive || q.hp >= (q.maxHp || 100) || enemyOf(q, g.owner, g.team) || dist3(q.p, g.p) > GAD.medbag.r) continue;
-          q.hp = Math.min(q.maxHp || 100, q.hp + GAD.medbag.hps / 2);
-          if (q.conn) q.conn.send({ t: 'hp', hp: q.hp, heal: 2 });
-        }
-      }
-      if (g.k === 'ammobag') for (const q of players.values()) {
-        if (!q.alive || g.served.has(q.id) || enemyOf(q, g.owner, g.team) || dist3(q.p, g.p) > GAD.ammobag.r) continue;
-        g.served.add(q.id);
-        q.nades = { he: 1, flash: 1, smoke: zMode() ? Math.max(q.nades.smoke, 0) : 1 };
-        if (q.lo.t === 'rpg') q.toolN = Math.min(S.TOOLS.rpg.count, (q.toolN || 0) + 2);
-        if (q.conn) q.conn.send({ t: 'ammo', nd: q.nades, tn: q.toolN, owner: g.owner });
       }
     }
   }
@@ -817,6 +832,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       applyDamage(q, pl, A.dmg * (1 - 0.75 * d / R) * (q === pl ? 0.5 : 1), 'bow', 1, src);
     }
     for (const z of [...Z.list]) { const d = dist3(src, [z.p[0], z.p[1] + 1, z.p[2]]); if (d < R) zDamage(z, pl, A.dmg * (1 - 0.6 * d / R), 1, 'bow'); }
+    gadExplode(src, R, pl);
   }
   // Brandpfeil: Brandfläche auf dem Boden unter dem Einschlag
   function arrowFire(pl, p) {
@@ -849,6 +865,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     }
     for (const z of [...Z.list]) { const d = dist3(src, [z.p[0], z.p[1] + 1, z.p[2]]); if (d < R * 1.1) zDamage(z, pl, GAD.rocket.dmg * 1.6 * (1 - 0.6 * d / (R * 1.1)), 1, 'rpg'); }
     vExplode(src, R, GAD.rocket.vdmg, pl);
+    gadExplode(src, R, pl);
   }
 
   // ------------------------------------------------------------------ Bots
