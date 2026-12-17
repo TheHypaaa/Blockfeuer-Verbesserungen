@@ -2,8 +2,8 @@
 
 Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pages** liegt das Spiel unter einer festen Adresse im Netz: Einer klickt auf **Spiel erstellen**, schickt den Link herum, alle anderen klicken nur noch auf **Beitreten** – keine Installation, kein Server, kein Account.
 
-- **Spielmodi:** Gun Game (zwei Kills = nächste Waffe, Messer-Kill auf der letzten Stufe gewinnt), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
-- **Karten:** Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
+- **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, Messer-Kill auf der letzten Stufe gewinnt), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
+- **Karten:** **Werk** (Industriegelände im CS-Stil mit drei Wegen und zwei Bombenplätzen), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius, Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
 - **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen** und **Langschwert**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
 - **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
@@ -11,7 +11,11 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Grafik:** Low-Poly-Stil mit flächigen Materialien, Echtzeit-Schatten, spiegelnde Fenster, Himmel mit Wolken, drei Qualitätsstufen (Standard: Mittel)
 - **Utility:** HE-, Blend- und Rauchgranate, Medipacks
 - **News im Hauptmenü:** Neben dem Menü stehen die Neuerungen der letzten zwei Updates (Daten in `NEWS` in game.js – bei jedem Update oben einen Eintrag einfügen, der älteste fällt weg)
-- **Werkzeug-Slot (Taste T):** Claymore, Panzermine (beide können angeschossen und gesprengt werden) oder Raketenwerfer – im Loadout wählbar
+- **Werkzeug-Slot (Taste T):** Claymore, Panzermine (beide können angeschossen und gesprengt werden), Raketenwerfer, Molotow, Alarm-Sensor, Schutzschild oder Enterhaken – im Loadout wählbar
+- **Wallbang:** Kugeln gehen durch dünne Wände, Holzkisten und Autos – mit weniger Schaden, je nach Waffe und Material
+- **Killcam & Zuschauen:** Nach dem Tod zeigt die Killcam die letzten Sekunden aus Sicht des Gegners; in Rundenmodi schaust du danach Mitspielern über die Schulter
+- **Minikarte** oben links (Mitspieler, Bombenplätze, Punkte; Gegner nur, wenn sie laut schießen oder markiert sind) und **Kartenabstimmung** am Spielende (Taste 1–3)
+- **Einstellungen:** Fadenkreuz (Farbe, Länge, Dicke, Abstand, Punkt, Umriss, dynamisch), eigene Empfindlichkeit für Zielen und Zielfernrohr, **Tasten frei belegen**, Killcam und Minikarte an/aus
 - **Fahrzeuge auf Küstenland:** ziviles Quad (Fahrer + Beifahrer) und Militär-Quad mit drehbarem MG auf der Ladefläche, das ein zweiter Spieler bedient
 - **Belohnung:** Wer eine Runde gewinnt, öffnet ein Glückspaket mit einem zufälligen Waffen-Skin
 - **Lobby:** Nach dem Erstellen landet ihr in einer Lobby mit Spiel-Code, Spielerliste, Modus, Karte, Anzahl und Stärke der Bots – erst der Host startet das Spiel. Nach jeder Runde geht es dorthin zurück.
@@ -60,7 +64,7 @@ Du brauchst nur einen kostenlosen GitHub-Account.
 
 Gut zu wissen:
 - Die Verbindung läuft direkt zwischen den Browsern (WebRTC). Nur zum Kennenlernen der Browser wird kurz der kostenlose öffentliche Vermittlungsdienst von [PeerJS](https://peerjs.com) benutzt; die Bibliothek wird beim Erstellen/Beitreten von jsDelivr geladen.
-- **Der Host muss den Tab offen und im Vordergrund lassen.** Schließt er ihn, ist die Runde für alle vorbei. Im Hintergrund drosselt der Browser den Tab, dann ruckelt es für alle.
+- **Der Host muss den Tab offen lassen.** Schließt er ihn, ist die Runde für alle vorbei. Kurz in einen anderen Tab wechseln geht inzwischen: Der Spieltakt läuft in einem Worker, den der Browser nicht drosselt (die eigene Figur des Hosts steht dann still). Ganz zuverlässig bleibt es mit dem Spiel-Tab im Vordergrund.
 - Der Host sollte den stärksten Rechner und die beste Internetverbindung haben. Für 2–8 Spieler reicht ein normaler Laptop.
 - **Verbindung weg?** Mitspieler verbinden sich automatisch neu (oben erscheint „verbinde neu …“) und behalten in der laufenden Runde Kills, Stufe und Team. Verliert der Host kurz die Verbindung zum Vermittlungsdienst, meldet er das Spiel mit demselben Code neu an – wer schon drin ist, spielt einfach weiter.
 - Ins Code-Feld darf man auch den ganzen Einladungslink einfügen. Ist der Vermittlungsdienst beim Erstellen nicht erreichbar, öffnet sich die Lobby trotzdem; **Erneut versuchen** stellt sie online.
@@ -85,14 +89,19 @@ Gut zu wissen:
 | F | Killserien-Belohnung einsetzen (die zuletzt verdiente zuerst) |
 | 7 | Emote „6 7“: beide Hände wippen im Wechsel, die Kamera schaut von außen zu (Maus dreht um die Figur). Bewegen, Schießen oder 7 beendet es |
 | 4 / 5 / 6 | HE- / Blend- / Rauchgranate (G wechselt durch) |
-| T | Werkzeug (Claymore, Panzermine oder Raketenwerfer) |
+| T | Werkzeug (Claymore, Panzermine, Raketenwerfer, Molotow, Sensor, Schild, Enterhaken) |
 | E | In ein Quad einsteigen bzw. aussteigen. Von hinten steigst du direkt ans MG (bzw. auf den Beifahrersitz), sonst auf den Fahrersitz |
 | X (im Quad) | Platz wechseln, z. B. vom Fahrersitz ans MG – auch wenn der Fahrersitz danach leer ist |
 | Tab | Scoreboard |
 | Enter | Chat |
-| B | Zombies: Shop öffnen · Schießstand: Waffe wählen |
+| B | Suchen & Zerstören: Kaufmenü (Kaufzeit) · Zombies: Shop öffnen · Schießstand: Waffe wählen |
+| E halten | Suchen & Zerstören: Bombe auf Platz A/B legen (Angreifer mit Bombe) bzw. entschärfen (Verteidiger an der Bombe) |
+| Leertaste / Klick (tot) | Killcam überspringen · beim Zuschauen: nächster Spieler |
+| 1 / 2 / 3 (Spielende) | Für die nächste Karte abstimmen |
 | E | Schießstand: Challenge oder Parkour & Häuserkampf starten (sonst: Fahrzeug) |
-| Esc | Menü: Loadout, Maus, Sichtfeld, Lautstärke, Grafik, Vollbild, zurück zur Lobby, Einladungslink |
+| Esc | Menü: Loadout, Maus, Sichtfeld, Lautstärke, Grafik, Vollbild, Zielen-/Zielfernrohr-Empfindlichkeit, Fadenkreuz, Tastenbelegung, Killcam, Minikarte, zurück zur Lobby, Einladungslink |
+
+Alle Tasten außer Tab, Enter und Esc lassen sich unter **Esc → Tastenbelegung** ändern. Belegst du eine Taste, die schon vergeben ist, tauschen die beiden Aktionen.
 
 **Strg+W:** Wer geduckt vorwärts läuft oder aus dem Sprint rutscht, drückt Strg+W – das schließt normalerweise den Browser-Tab. Im Spiel fragt der Browser deshalb vorher nach („Seite verlassen?“ → *Abbrechen*). Sicherer ist **Esc → Vollbild**: Im Vollbild sperrt das Spiel die Tastenkombination (Chrome/Edge). Alternativ duckt auch **C**.
 
@@ -143,13 +152,17 @@ Im Hauptmenü wählst du unter **Steuerung** zwischen „Maus & Tastatur“ und 
 
 ## Werkzeug-Slot
 
-Neben Primär- und Sekundärwaffe wählst du im Loadout ein **Werkzeug** (nicht im Gun Game und Bogenmodus). Taste **T** nimmt es in die Hand, Linksklick legt es vor dir ab bzw. feuert. Abgelegte **Claymores und Panzerminen** können angeschossen oder durch Explosionen zerstört werden – sie explodieren dabei sofort (Kettenreaktionen möglich; der Schütze bekommt die Kill-Wertung).
+Neben Primär- und Sekundärwaffe wählst du im Loadout ein **Werkzeug** (nicht im Gun Game, Bogenmodus und Duell; in Suchen & Zerstören wird es gekauft). Taste **T** nimmt es in die Hand, Linksklick legt es vor dir ab bzw. feuert. Abgelegte **Claymores und Panzerminen** können angeschossen oder durch Explosionen zerstört werden – sie explodieren dabei sofort (Kettenreaktionen möglich; der Schütze bekommt die Kill-Wertung).
 
 | Werkzeug | Anzahl | Wirkung |
 |---|---|---|
 | Claymore | 2 | Richtmine mit sichtbarem Stolperlaser (eigenes Team grün, Gegner rot): explodiert nach vorne, wenn ein Gegner davor vorbeiläuft – oder rundum, wenn sie angeschossen wird. Scharf nach 1,5 s |
 | Panzermine | 2 | Liegt flach am Boden, reagiert auf **Fahrzeuge mit Gegnern** (zerstört ein Quad fast sicher) und explodiert ebenfalls sofort bei Beschuss |
 | Raketenwerfer | 3 Raketen | Rakete mit leichtem Bogen, großer Explosion (auch gegen Fahrzeuge: ein ziviles Quad fällt mit einem Treffer, das Militär-Quad mit zwei). Nachladen dauert 2,4 s |
+| Molotow | 2 | Brandflasche: zerplatzt beim ersten Aufprall und setzt den Boden 7 s in Brand (Radius gut 3 m, 22 Schaden pro Sekunde). Eine Rauchgranate löscht das Feuer |
+| Alarm-Sensor | 2 | Kleiner Pfosten: erkennt Gegner im Umkreis von 9 m (mit Sichtlinie) und zeigt sie dir und deinem Team gut 2 s lang durch Wände und auf der Minikarte – mit Piepton |
+| Schutzschild | 1 | Aufstellbare Deckung (1,6 m breit), Kugeln gehen nicht durch. Hält 400 Schaden aus, Explosionen setzen ihm stark zu. Steht 90 s |
+| Enterhaken | 3 | Seil bis 30 m an eine Wand oder Kante schießen und dich hinziehen lassen – oben gibt es einen kleinen Schwung über die Kante. Springen oder Ducken löst das Seil |
 
 Von jeder Sorte liegen höchstens zwei Stück pro Spieler; das älteste verschwindet beim dritten. Abgelegte Claymores und Minen bleiben bis zu 4 Minuten liegen.
 
@@ -239,6 +252,23 @@ In der Lobby **Zombies** wählen – die Karte „Tankstelle“ wird automatisch
 - **Munition ist begrenzt:** Neben dem Magazin gibt es eine Reserve (rechts unten „30 / 150“). Ist sie leer, hilft nur der Shop.
 - Die Aufsätze aus deinem Loadout gelten auch für gekaufte Waffen.
 
+## Suchen & Zerstören
+
+Der CS-Modus: **Angreifer** (starten im Osten) legen die Bombe auf **Platz A oder B** (im Westen), **Verteidiger** verhindern das oder entschärfen sie. Nur auf **Werk**, **Altstadt** und **Wüstendorf**.
+
+- **Ein Leben pro Runde.** Wer stirbt, sieht die Killcam und schaut danach einem lebenden Mitspieler über die Schulter (Klick = nächster).
+- **Kaufzeit (12 s):** Alle stehen still, mit **B** öffnet das Kaufmenü (auch noch in den ersten 15 s der Runde). Jede Runde gibt es die Pistole gratis. Wer überlebt, behält seine Ausrüstung.
+- **Geld:** Start 800 $, Kill +300 $, Rundensieg +3250 $, Niederlage 1400 $ (+500 $ für jede weitere Niederlage in Folge, bis 3400 $), Bombe legen/entschärfen +300 $. Höchstens 9000 $.
+- **Die Bombe** trägt ein zufälliger Angreifer (Hinweis oben und auf der Minikarte). Auf einem Platz **E 3,2 s gedrückt halten** – dabei kann man nicht laufen oder schießen. Stirbt der Träger, liegt die Bombe am Boden (für Angreifer markiert) und kann aufgehoben werden.
+- **Gelegte Bombe:** explodiert nach 40 s (Piepen wird immer schneller, riesiger Radius). Verteidiger entschärfen mit **E halten** an der Bombe: 7 s, mit **Entschärfer-Set** 3,5 s.
+- **Rundensieg:** alle Gegner ausgeschaltet · Zeit (1:45) abgelaufen ohne Bombe → Verteidiger · Bombe explodiert → Angreifer · Bombe entschärft → Verteidiger.
+- **Seitenwechsel** nach 6 Runden (Geld und Waffen werden zurückgesetzt), wer zuerst **7 Runden** gewinnt, gewinnt das Spiel.
+- Bots kaufen selbst ein, tragen und legen die Bombe und entschärfen sie.
+
+## Duell
+
+Schnelle Runden mit nur einem Leben: Jede Runde bekommen **alle dieselbe Zufallswaffe** (Pistole bis Longbow, auch Bogen), dazu das Messer. Wer als Letzter steht, gewinnt die Runde (bei Zeitablauf nach 80 s der mit den meisten Leben). Wer zuerst **5 Runden** gewinnt, gewinnt das Spiel. Zu zweit ein echtes 1-gegen-1, mit mehr Spielern „Last Man Standing“.
+
 ## Regeln im Detail
 
 - **Gun Game:** Zwei Kills mit der Stufenwaffe oder HE-Granate = +1 Stufe. Ein Messer-Kill bringt sofort +1 Stufe und klaut dem Opfer eine Stufe. Selbstmord kostet den Fortschritt bzw. eine Stufe. Ein Messer-Kill auf der letzten Stufe gewinnt.
@@ -253,7 +283,10 @@ In der Lobby **Zombies** wählen – die Karte „Tankstelle“ wird automatisch
     | Brandpfeil | orange | setzt den Boden für 5 s in Brand (Radius knapp 3 m, 16 Schaden pro Sekunde), Volltreffer zünden direkt am Gegner |
 - **Punkt erobern:** Zwei Teams (Blau startet im Osten, Rot im Westen, Bots werden aufgeteilt, kein Eigenbeschuss). Steht nur ein Team im leuchtenden Ring in der Kartenmitte, erobert es den Punkt in etwa 7 Sekunden (mit mehr Spielern schneller). Ist der Gegner auch im Ring, ist der Punkt umkämpft. Das Team, das den Punkt hält, bekommt 1 Punkt pro Sekunde; 180 Punkte gewinnen. Jeder Spieler des Siegerteams erhält ein Glückspaket.
 - Niedrige Kanten (Bordsteine, Stufen, Geländeanstiege bis 45 cm) werden auch im Sprung überstiegen – man bleibt bei der Landung nicht mehr an der Kante hängen.
-- Jeder Kill heilt 30 HP. Nach dem Spawn gibt es 1,8 s Spawnschutz (endet beim ersten eigenen Schuss).
+- Jeder Kill heilt 30 HP (nicht in Suchen & Zerstören und Duell). Nach dem Spawn gibt es 1,8 s Spawnschutz (endet beim ersten eigenen Schuss).
+- **Wallbang:** Kugeln durchschlagen dünnes Material – Holz und Glas leicht, Metall und Putz mittel, Ziegel, Beton und Stein kaum. Pistolen und MPs schaffen wenig, Sturmgewehre mehr, LMG und Longbow am meisten; die Schrotflinte fast nichts. Hinter jeder Wand bleibt weniger Schaden übrig (höchstens zwei Wände). Container, Hallenwände und das Gelände halten alles auf.
+- **Lag-Ausgleich:** Der Host prüft jeden Treffer gegen die Position, die der Schütze im Moment des Schusses gesehen hat (halber Ping + Bildverzögerung zurückgespult) – fairer bei hohem Ping und strenger gegen erfundene Treffer.
+- **Host im Hintergrund:** Der Spieltakt des Hosts läuft in einem eigenen Worker. Wechselt der Host kurz in einen anderen Tab, läuft das Spiel für alle anderen normal weiter.
 - Karte, Modus und Bots stellt der Host in der Lobby ein.
 
 ## 4. Alternative: eigener Server mit Node.js (optional)
@@ -272,8 +305,8 @@ Die Seite merkt selbst, ob sie von diesem Server kommt, und zeigt dann statt „
 | `PORT` | Port des Servers | 3000 |
 | `BOTS` | Anzahl Bots beim Start (0–8) | 2 |
 | `BOT_SKILL` | 0 = leicht, 1 = mittel, 2 = schwer | 1 |
-| `MAP` | `stadt`, `wueste` oder `land` (Küstenland) | stadt |
-| `MODE` | Start-Modus in der Lobby: `gungame`, `dm`, `ctp` (Punkt erobern) oder `zombies` | gungame |
+| `MAP` | `stadt`, `wueste`, `werk` oder `land` (Küstenland) | stadt |
+| `MODE` | Start-Modus in der Lobby: `gungame`, `dm`, `sd` (Suchen & Zerstören), `duel`, `ctp` (Punkt erobern) oder `zombies` | gungame |
 
 ## Aufbau
 

@@ -20,12 +20,31 @@
   .mono { font-variant-numeric: tabular-nums; }
 
   /* Fadenkreuz + Absehen */
-  #cross { left: 50%; top: 50%; --gap: 6px; transition: opacity .08s; }
-  #cross i { position: absolute; background: #6dff6d; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
-  #cross .l { width: 9px; height: 2px; right: var(--gap); top: -1px; }
-  #cross .r { width: 9px; height: 2px; left: var(--gap); top: -1px; }
-  #cross .u { width: 2px; height: 9px; bottom: var(--gap); left: -1px; }
-  #cross .d { width: 2px; height: 9px; top: var(--gap); left: -1px; }
+  #cross { left: 50%; top: 50%; transition: opacity .08s; }
+  .xh { --gap: 6px; --cl: 9px; --cw: 2px; --cc: #6dff6d; }
+  .xh i { position: absolute; background: var(--cc); box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
+  .xh.noout i { box-shadow: none; }
+  .xh .l { width: var(--cl); height: var(--cw); right: var(--gap); top: calc(var(--cw) / -2); }
+  .xh .r { width: var(--cl); height: var(--cw); left: var(--gap); top: calc(var(--cw) / -2); }
+  .xh .u { width: var(--cw); height: var(--cl); bottom: var(--gap); left: calc(var(--cw) / -2); }
+  .xh .d { width: var(--cw); height: var(--cl); top: var(--gap); left: calc(var(--cw) / -2); }
+  .xh .c { display: none; width: var(--cw); height: var(--cw); left: calc(var(--cw) / -2); top: calc(var(--cw) / -2); }
+  .xh.dot .c { display: block; }
+  /* Minikarte, Bomben-Fortschritt, Killcam */
+  #radar { left: 12px; top: 30px; width: 190px; height: 190px; display: none; }
+  body.touch #radar { left: 286px; }
+  #bactbar { left: 50%; top: 64%; transform: translateX(-50%); width: 300px; display: none; --p: 0; background: rgba(0, 0, 0, .55); padding: 6px 10px 8px; text-align: center; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #ffd36b; }
+  #bactbar i { display: block; height: 6px; margin-top: 5px; background: linear-gradient(90deg, #ffd36b calc(var(--p) * 100%), rgba(255, 255, 255, .15) calc(var(--p) * 100%)); }
+  #kcbar { left: 50%; bottom: 70px; transform: translateX(-50%); display: none; background: rgba(120, 10, 10, .55); border-left: 3px solid #ff5a4a; padding: 7px 16px; font-size: 14px; letter-spacing: .08em; white-space: nowrap; }
+  #vote { display: none; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 10px 0 4px; pointer-events: auto; }
+  #vote .vt { color: var(--dim); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+  #vote button { font-size: 14px; padding: 8px 14px; }
+  #vote button.sel { background: var(--acc); color: #1b1203; }
+  #crossprev { position: relative; width: 54px; height: 44px; background: #556 linear-gradient(160deg, #6a7a88, #3d464e); border: 1px solid var(--line); }
+  #crossprev .hud { position: absolute; }
+  #kblist { display: grid; grid-template-columns: 1fr 170px; gap: 6px 14px; align-items: center; font-size: 14px; color: var(--dim); }
+  #kblist button { padding: 6px 10px; font-size: 13px; }
+  #kblist button.wait { background: var(--acc); color: #1b1203; }
   #rdot { left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 6px 2px rgba(255, 40, 30, .7); opacity: 0; }
   #holo { left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; border: 2px solid rgba(255, 70, 50, .9); box-shadow: 0 0 6px rgba(255, 40, 30, .6), inset 0 0 6px rgba(255, 40, 30, .5); opacity: 0; }
   #holo:after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ff3b2f; }
@@ -151,7 +170,7 @@
   #sb .dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; }
   #sb .lv { color: var(--acc2); }
 
-  #win { inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(0, 0, 0, .6); text-align: center; }
+  #win { z-index: 3; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(0, 0, 0, .6); text-align: center; }
   #win h1 { font-size: 64px; margin: 0; letter-spacing: .04em; color: var(--acc2); }
   #win p { font-size: 18px; color: var(--txt); margin: 8px 0; }
   #win ol { list-style: none; padding: 0; margin: 14px 0; font-size: 17px; }
@@ -298,6 +317,8 @@
   #shop { background: rgba(8, 9, 11, .72); }
   .shopcard { width: min(980px, 96vw); }
   #shbody { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 14px 0 16px; }
+  #shbody.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  #shop:has(#shbody.four) .shopcard { width: min(1180px, 97vw); }
   @media (max-width: 760px) { #shbody { grid-template-columns: minmax(0, 1fr); } }
   .shcol h3 { margin: 0 0 8px; }
   .shitem { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; text-transform: none; letter-spacing: .01em; margin-bottom: 7px; padding: 9px 12px; }
@@ -374,7 +395,10 @@
   <div class="hud" id="flash"></div>
   <div class="hud" id="dmgdir"></div>
   <div class="hud" id="cyc"></div>
-  <div class="hud" id="cross"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i></div>
+  <div class="hud xh" id="cross"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="c"></i></div>
+  <canvas class="hud" id="radar" width="190" height="190"></canvas>
+  <div class="hud" id="bactbar"><span id="bacttxt"></span><i></i></div>
+  <div class="hud" id="kcbar"></div>
   <div class="hud" id="rdot"></div>
   <div class="hud" id="holo"></div>
   <div class="hud" id="hit"></div>
@@ -391,7 +415,7 @@
   <div class="hud" id="center"><div id="msg"></div><div id="sub"></div></div>
   <div class="hud" id="reload">NACHLADEN …</div>
   <div class="hud" id="chatlog"></div>
-  <div class="hud" id="bl"><div id="hpnum" class="mono">100<small>HP</small></div><div id="hpbar"><i></i></div><div id="zinfo"><span class="zc"><b id="zcoins">0</b> Coins</span><span id="zarmor"></span></div></div>
+  <div class="hud" id="bl"><div id="hpnum" class="mono">100<small>HP</small></div><div id="hpbar"><i></i></div><div id="zinfo"><span class="zc"><b id="zcoins">0</b> <span id="zcur">Coins</span></span><span id="zarmor"></span></div></div>
   <div class="hud" id="br">
     <div id="ammo" class="mono">15<small>/ ∞</small></div>
     <div id="wname"></div>
@@ -411,7 +435,7 @@
 <div class="screen on" id="menu">
   <div class="card">
     <h1 class="logo">BLOCK<span>FEUER</span></h1>
-    <div class="tagline" id="tagline">Gun Game · Deathmatch · Punkt erobern · Zombies</div>
+    <div class="tagline" id="tagline">Suchen &amp; Zerstören · Duell · Gun Game · Deathmatch · Punkt erobern · Zombies</div>
     <div class="row">
       <input id="name" type="text" maxlength="16" placeholder="Dein Name" autocomplete="off">
       <button class="go" id="play">Spielen</button>
@@ -459,7 +483,7 @@
           <span><kbd>R</kbd></span><span>Nachladen</span>
           <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>Q</kbd></span><span>Primär · Sekundär · Messer · letzte</span>
           <span><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd></span><span>HE-, Blend-, Rauchgranate</span>
-          <span><kbd>T</kbd></span><span>Werkzeug: Claymore, Panzermine oder Raketenwerfer</span>
+          <span><kbd>T</kbd></span><span>Werkzeug: Claymore, Mine, Raketenwerfer, Molotow, Sensor, Schild oder Enterhaken</span>
           <span><kbd>E</kbd></span><span>Ins Quad einsteigen / aussteigen (von hinten direkt ans MG)</span>
           <span><kbd>X</kbd></span><span>Im Quad: Platz wechseln (Fahrer ↔ MG bzw. Beifahrer)</span>
           <span><kbd>V</kbd></span><span>Schneller Messerangriff (ohne Waffenwechsel)</span>
@@ -474,6 +498,8 @@
         <h3>So läuft's</h3>
         <ul class="rules">
           <li>Vor jedem Spawn wählst du dein <b>Loadout</b>: Waffen, Visiere und Aufsätze.</li>
+          <li><b>Suchen &amp; Zerstören:</b> wie in CS – Bombe auf A oder B legen (E halten) oder entschärfen, ein Leben pro Runde, Waffen kaufen mit B, 7 Runden gewinnen.</li>
+          <li><b>Duell:</b> alle mit derselben Zufallswaffe, ein Leben pro Runde, wer zuerst 5 Runden gewinnt, gewinnt.</li>
           <li><b>Gun Game:</b> zwei Kills bringen die nächste Waffe, ein Messer-Kill auf der letzten Stufe gewinnt.</li>
           <li><b>Deathmatch:</b> freie Waffenwahl, wer zuerst 40 Kills hat, gewinnt.</li>
           <li><b>Bogenschützen:</b> nur Bogen und Schwert auf Altstadt oder Wüstendorf – 25 Kills gewinnen.</li>
@@ -542,7 +568,7 @@
 
 <div class="screen" id="shop">
   <div class="card shopcard">
-    <div class="lbhead"><h2>SHOP</h2><span class="dim">Coins: <b id="shcoins" class="gold">0</b> · B oder Esc = zurück ins Spiel (das Spiel läuft weiter!)</span></div>
+    <div class="lbhead"><h2>SHOP</h2><span class="dim" id="shhead"></span></div>
     <div id="shbody"></div>
     <div class="row"><button class="go" id="shclose">Zurück ins Spiel</button></div>
   </div>
@@ -560,6 +586,19 @@
       <span>Grafik</span><select id="qual"><option value="hoch">Hoch (Schatten)</option><option value="mittel">Mittel</option><option value="niedrig">Niedrig (schnell)</option></select><span></span>
       <span>Steuerung</span><select id="ctlsel"><option value="mouse">Maus &amp; Tastatur</option><option value="touch">Touch (iPad / Tablet)</option></select><span></span>
       <span>Zielen (Rechtsklick)</span><select id="adsmode"><option value="halten">Halten</option><option value="umschalten">Umschalten</option></select><span></span>
+      <span>Empfindlichkeit Zielen</span><input id="adss" type="range" min="0.2" max="2" step="0.05"><span id="adssv" class="mono"></span>
+      <span>Empfindlichkeit Zielfernrohr</span><input id="scos" type="range" min="0.2" max="2" step="0.05"><span id="scosv" class="mono"></span>
+      <span>Killcam</span><select id="kcsel"><option value="an">An</option><option value="aus">Aus</option></select><span></span>
+      <span>Minikarte</span><select id="radsel"><option value="an">An</option><option value="aus">Aus</option></select><span></span>
+      <span>Tastenbelegung</span><button id="keysbtn">Tasten ändern …</button><span></span>
+    </div>
+    <h3>Fadenkreuz</h3>
+    <div class="set">
+      <span>Farbe</span><select id="xcol"><option value="#6dff6d">Grün</option><option value="#ffe14a">Gelb</option><option value="#4ae7ff">Cyan</option><option value="#ffffff">Weiß</option><option value="#ff4a4a">Rot</option><option value="#ff6ad5">Pink</option></select><span id="crossprev"><span class="hud xh" id="xprev" style="left:50%;top:50%"><i class="l"></i><i class="r"></i><i class="u"></i><i class="d"></i><i class="c"></i></span></span>
+      <span>Länge</span><input id="xlen" type="range" min="2" max="20" step="1"><span id="xlenv" class="mono"></span>
+      <span>Dicke</span><input id="xthick" type="range" min="1" max="5" step="1"><span id="xthickv" class="mono"></span>
+      <span>Abstand</span><input id="xgap" type="range" min="-3" max="12" step="1"><span id="xgapv" class="mono"></span>
+      <span>Stil</span><span class="row"><label><input id="xdot" type="checkbox"> Punkt</label><label><input id="xout" type="checkbox"> Umriss</label><label><input id="xdyn" type="checkbox"> Dynamisch</label></span><span></span>
     </div>
     <div class="row" id="pausegame"><button id="tolobby">Zurück zur Lobby</button><button id="quit">Hauptmenü</button><span id="pausehint" class="dim"></span></div>
     <div class="set" style="display:none">
@@ -573,6 +612,14 @@
   </div>
 </div>
 
+<div class="screen" id="keys">
+  <div class="card">
+    <h2>TASTENBELEGUNG</h2>
+    <p class="dim">Auf eine Taste klicken, dann die neue Taste drücken. Ist sie schon belegt, tauschen die beiden Aktionen. Esc bricht ab. Tab (Punkte), Enter (Chat) und Esc (Menü) bleiben fest, Strg duckt zusätzlich immer.</p>
+    <div id="kblist"></div>
+    <div class="row" style="margin-top:16px"><button class="go" id="keysok">Fertig</button><button id="keysreset">Standard wiederherstellen</button></div>
+  </div>
+</div>
 <div id="rotate">Bitte das iPad quer halten ↻</div>
 <div id="touch">
   <div id="t_stick"><div id="t_knob"></div></div>

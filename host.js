@@ -60,7 +60,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
   const bots = () => [...players.values()].filter(p => p.bot);
   const weaponOf = (p, slot) => S.slotWeapon(mode, p.lvl, p.lo, slot, p.jugg);
   function resetItems() {
-    items = MAP.items.map((p, i) => ({ id: i, p, on: true, backAt: 0 }));
+    items = S.MODES[mode] && S.MODES[mode].rounds ? [] : MAP.items.map((p, i) => ({ id: i, p, on: true, backAt: 0 })); // Rundenmodi: keine Medipacks
     // Spezialpfeile: nur im Bogenmodus, Sorte wird bei jedem Erscheinen neu ausgelost
     apicks = S.MODES[mode] && S.MODES[mode].arch ? (MAP.apick || []).map((p, i) => ({ id: i, p, k: S.ARROW_KEYS[i % S.ARROW_KEYS.length], on: true, backAt: 0 })) : [];
     fires = [];
@@ -79,7 +79,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
       id: nextId++, name, conn, bot: !!bot, p: [0, 0, 0], yaw: 0, pitch: 0, fl: 0, slot: 0,
       hp: 100, alive: false, ready: !!bot, lvl: 0, prog: 0, team: 0, kills: 0, deaths: 0, respawnAt: 0, lastShot: {}, lastNade: 0,
       hist: [], protUntil: 0, ping: 0, nades: { he: 1, flash: 1, smoke: 1 }, ai: null,
-      lo: bot ? S.randomLoadout() : S.sanitizeLoadout(null), loNext: null
+      lo: bot ? S.randomLoadout() : S.sanitizeLoadout(null), loNext: null, money: S.SD.money0, rw: 0
     };
     p.team = pickTeam();
     p.hue = teamMode() ? S.TEAMS[p.team].hue : (p.id * 137) % 360;
@@ -97,7 +97,8 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     // Team-Modus: Blau startet im Osten, Rot im Westen, nie direkt am Punkt
     const P = MAP.points[0];
     let pool;
-    if (teamMode() && MAP.points.length > 1) { // mehrere Punkte: eigene Basis oder eigene, nicht umkämpfte Punkte
+    if (roundMode()) pool = sdMode() ? sideSpawns(p.team === RD.att) : MAP.spawns.filter(s => s.tag !== 'b0' && s.tag !== 'b1').concat(MAP.spawns.filter(s => s.tag === 'b0' || s.tag === 'b1'));
+    else if (teamMode() && MAP.points.length > 1) { // mehrere Punkte: eigene Basis oder eigene, nicht umkämpfte Punkte
       pool = MAP.spawns.filter(s => s.tag === 'b' + p.team || (typeof s.tag === 'number' && cp.pts[s.tag] && cp.pts[s.tag].owner === p.team && !cp.pts[s.tag].n[1 - p.team]));
       if (!pool.length) pool = MAP.spawns.filter(s => s.tag === 'b' + p.team);
     } else if (teamMode()) pool = MAP.spawns.filter(s => ((s[0] + s[2] * 0.01 >= 0) ? 0 : 1) === p.team && (!P || Math.hypot(s[0] - P[0], s[2] - P[2]) > P[3] + 3));
@@ -105,7 +106,8 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     if (!pool.length) pool = MAP.spawns;
     const scored = pool.map(s => {
       let d = 999;
-      for (const q of players.values()) if (q !== p && q.alive && !mate(q, p)) d = Math.min(d, Math.hypot(q.p[0] - s[0], q.p[2] - s[2]));
+      // Rundenmodi: zu allen schon gespawnten Abstand halten (Team nicht stapeln, Duell weit auseinander)
+      for (const q of players.values()) if (q !== p && q.alive && (roundMode() || !mate(q, p))) d = Math.min(d, Math.hypot(q.p[0] - s[0], q.p[2] - s[2]));
       return { s, d };
     }).sort((a, b) => b.d - a.d);
     const s = scored[Math.floor(Math.random() * Math.min(3, scored.length))].s;
@@ -117,13 +119,19 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     if (!zMode() || !p.zNades) p.nades = S.MODES[mode].arch ? { he: 0, flash: 0, smoke: 0 } : { he: 1, flash: 1, smoke: zMode() ? 0 : 1 };
     if (zMode()) p.zNades = true;
     const tk = S.toolOf(mode, p.lo); p.toolN = tk ? S.TOOLS[tk].count : 0; if (p.veh) leaveVeh(p); p.veh = null;
+    if (roundMode()) { // Ausrüstung aus der Runde (gekauft bzw. Rundenwaffe), kein Spawnschutz – in der Kaufzeit gibt es ohnehin keinen Schaden
+      const g = p.gear || (p.gear = rdGear());
+      p.lo.zp = g.zp; p.lo.zs = g.zs || 'pistol'; p.lo.zt = g.zt; p.nades = Object.assign({}, g.nd); p.toolN = g.tn; p.armor = g.armor; p.kit = g.kit;
+      p.protUntil = 0; p.bact = 0;
+    }
     if (p.bot) resetAI(p);
-    broadcast({ t: 'spawn', id: p.id, p: p.p.map(r2), yaw: r2(p.yaw), lvl: p.lvl, lo: p.lo, nd: p.nades });
+    broadcast({ t: 'spawn', id: p.id, p: p.p.map(r2), yaw: r2(p.yaw), lvl: p.lvl, lo: p.lo, nd: p.nades, tn: p.toolN, ar: p.armor || 0 });
   }
 
   function applyDamage(victim, attacker, dmg, wkey, zone, from, kb) {
     if (!victim.alive || state !== 'play' || dmg <= 0) return;
     if (mate(attacker, victim)) return;
+    if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
     const t = now();
     if (t < victim.protUntil) return;
     dmg = Math.round(dmg);
@@ -142,6 +150,13 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     const bounty = mul && attacker && attacker !== victim && vStreak >= 5 * mul;
     if (attacker && attacker !== victim && !STREAK_W[wkey] && !mate(attacker, victim)) addStreak(attacker);
     if (zMode()) { victim.respawnAt = Infinity; victim.ready = true; victim.armor = 0; }
+    if (roundMode()) { // ein Leben pro Runde: Ausrüstung weg, Bombe fällt zu Boden
+      victim.respawnAt = Infinity; victim.ready = true; victim.gear = null; victim.armor = 0; victim.bact = 0;
+      const B = RD.bomb;
+      if (B && B.carrier === victim.id) { B.carrier = 0; B.p = [r2(victim.p[0]), r2(S.groundAt(victim.p[0], victim.p[1] + 0.5, victim.p[2])), r2(victim.p[2])]; broadcast({ t: 'bomb', ev: 'drop', p: B.p }); }
+      if (B && B.def === victim.id) { B.def = 0; B.defT = 0; }
+      if (sdMode() && attacker && attacker !== victim && !mate(attacker, victim)) addMoney(attacker, SD.kill);
+    }
     let win = false;
     if (attacker && attacker !== victim) {
       attacker.kills++;
@@ -152,11 +167,11 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
           if (victim.lvl > 0) victim.lvl--;            // Messer-Kill klaut dem Opfer eine Stufe
           victim.prog = 0;
         } else if (!fin && ++attacker.prog >= KPL) { attacker.lvl++; attacker.prog = 0; }
-      } else if (S.MODES[mode].ffa && attacker.kills >= S.MODES[mode].limit) win = true;
-      if (attacker.alive) {
+      } else if (S.MODES[mode].ffa && S.MODES[mode].limit && attacker.kills >= S.MODES[mode].limit) win = true;
+      if (attacker.alive && !roundMode()) {
         attacker.hp = Math.min(attacker.maxHp || 100, attacker.hp + 30 + (bounty ? KS.bounty : 0));
         if (attacker.conn) attacker.conn.send({ t: 'hp', hp: attacker.hp });
-        if (attacker.bot) { const k = weaponOf(attacker, 0); attacker.ai.mag = S.stats(k, attacker.lo.att[k]).mag; attacker.ai.reloadUntil = 0; }
+        if (attacker.bot) { const k = botKey(attacker); attacker.ai.mag = S.stats(k, attacker.lo.att[k]).mag; attacker.ai.reloadUntil = 0; }
       }
     } else if (attacker === victim) {                  // Selbstmord kostet eine Stufe bzw. einen Kill
       if (mode === 'gungame') { if (victim.prog > 0) victim.prog = 0; else if (victim.lvl > 0) victim.lvl--; } else victim.kills = Math.max(0, victim.kills - 1);
@@ -171,13 +186,15 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
   function endRound(winner) {
     state = 'end'; roundEndsAt = now() + ROUND_END_MS;
     nades = [];
+    const vo = voteOpts(); vote = vo ? { opts: vo, v: new Map() } : null;
+    if (RD) RD.phase = 'off';
     if (typeof winner === 'number') { // Team-Sieg: jeder Mensch im Siegerteam bekommt ein Glückspaket
-      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: cp.score.map(Math.floor) });
+      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: sdMode() ? RD.score.slice() : cp.score.map(Math.floor), vote: vo });
       log('Runde gewonnen von Team ' + S.TEAMS[winner].n);
       for (const p of players.values()) if (p.team === winner) openPack(p);
       return;
     }
-    broadcast({ t: 'win', id: winner.id, name: winner.name, ms: ROUND_END_MS, mode });
+    broadcast({ t: 'win', id: winner.id, name: winner.name, ms: ROUND_END_MS, mode, vote: vo, rw: mode === 'duel' ? [...players.values()].map(q => [q.id, q.rw || 0]) : undefined });
     log('Runde gewonnen von ' + winner.name);
     openPack(winner);
   }
@@ -195,6 +212,13 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     roundNo++; gone.clear();
     state = 'play'; barrows = []; nades = []; smokes = []; drones = []; airs = []; hms = []; gads = []; resetVehicles();
     resetItems(); resetCP(); if (zMode()) zReset();
+    vote = null; fires = []; S.dynClear();
+    if (roundMode()) { // Rundenmodi: alle spawnen gemeinsam zu Rundenbeginn
+      for (const p of players.values()) { p.lvl = 0; p.prog = 0; p.kills = 0; p.deaths = 0; p.alive = false; p.ready = true; p.streak = 0; p.ks = []; p.jugg = false; p.maxHp = 100; p.missile = null; p.respawnAt = Infinity; }
+      broadcast({ t: 'reset' });
+      rdReset(); rdNewRound();
+      return;
+    }
     const back = [];
     for (const p of players.values()) {
       if (p.bot || p.alive || p.ready) back.push(p);
@@ -214,12 +238,26 @@ function fixLeader() {
 }
 function goLobby() {
   roundNo++; gone.clear();
+  if (vote && vote.v.size) { // Kartenabstimmung: meiste Stimmen gewinnen (Gleichstand: Zufall)
+    const c = vote.opts.map(() => 0); for (const i of vote.v.values()) c[i]++;
+    const mx = Math.max(...c), best = vote.opts.filter((_, i) => c[i] === mx), nm = best[Math.floor(Math.random() * best.length)];
+    if (nm && nm !== mapId && S.MAPS[nm]) { mapId = nm; S.setMap(mapId); buildGrid(); resetItems(); broadcast(cfgMsg()); broadcast({ t: 'chat', id: 0, m: 'Abstimmung: nächste Karte ist ' + S.MAPS[mapId].n }); }
+  }
+  vote = null; if (RD) RD.phase = 'off'; S.dynClear(); fires = [];
   state = 'lobby'; nades = []; smokes = []; drones = []; airs = []; hms = []; gads = []; resetVehicles(); resetCP(); zReset(); Z.phase = 'off';
   for (const p of players.values()) { p.alive = false; p.ready = p.bot; }
   broadcast({ t: 'tolobby' });
   broadcast(lobbyMsg());
 }
-function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ? cpLimit() : S.MODES[mode].limit || DM_LIMIT, kpl: KPL }; }
+function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ? cpLimit() : mode === 'sd' ? SD.win : mode === 'duel' ? DUEL.win : S.MODES[mode].limit || DM_LIMIT, kpl: KPL }; }
+// Kartenabstimmung am Spielende: aktuelle Karte + bis zu zwei andere, die zum Modus passen
+let vote = null;
+function voteOpts() {
+  if (S.MODES[mode].map || S.MODES[mode].practice) return null;
+  const MM = (S.MODES[mode].maps || Object.keys(S.MAPS).filter(k => !S.MAPS[k].hidden)).filter(k => k !== mapId);
+  for (let i = MM.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = MM[i]; MM[i] = MM[j]; MM[j] = x; }
+  return [mapId].concat(MM.slice(0, 2));
+}
 
   // ------------------------------------------------------------ Nachrichten
   function onMessage(conn, m) {
@@ -258,6 +296,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     switch (m.t) {
       case 's': {
         if (!pl.alive || !vec(m.p) || !num(m.y) || !num(m.x)) return;
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 63; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
         pl.p[0] = Math.max(-MAP.HX, Math.min(MAP.HX, m.p[0]));
         pl.p[1] = Math.max(-6, Math.min(60, m.p[1]));
         pl.p[2] = Math.max(-MAP.HZ, Math.min(MAP.HZ, m.p[2]));
@@ -271,11 +310,12 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         }
         if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-0.6, Math.min(0.8, m.ta[1])); }
         pl.hist.push({ t, x: pl.p[0], y: pl.p[1], z: pl.p[2] });
-        while (pl.hist.length && t - pl.hist[0].t > 900) pl.hist.shift();
+        while (pl.hist.length && t - pl.hist[0].t > 1000) pl.hist.shift();
         break;
       }
       case 'shot': {
         if (!pl.alive || state !== 'play') return;
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
         const slot = m.w === 1 ? 1 : m.w === 2 ? 2 : m.w === 6 ? 6 : m.w === 9 ? 9 : 0;
         if (slot === 9) { const v = vehOf(pl); if (!v || S.VEH[v.k].seats[pl.veh.s] !== 'gun') return; }
         const key = weaponOf(pl, slot);
@@ -321,7 +361,9 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         const acc = new Map();
         for (const h of m.hits.slice(0, w.pellets)) {
           if (!h || !vec(h.p)) continue;
-          if (h.gid) { // Treffer auf Claymore oder Mine: sofort zerstören & explodieren lassen
+          if (h.gid) { // Treffer auf Claymore oder Mine: sofort zerstören & explodieren lassen; Schutzschild: nimmt Schaden
+            const sh = gads.find(q => q.id === h.gid && q.k === 'shield');
+            if (sh) { if (dist3(h.p, [sh.p[0], sh.p[1] + 0.65, sh.p[2]]) < 1.6) shieldHit(sh, w.dmg * S.falloff(w, dist3(o, h.p), st.range), pl); continue; }
             const g = gads.find(q => q.id === h.gid && (q.k === 'claymore' || q.k === 'mine')); if (!g) continue;
             if (dist3(h.p, g.p) > 1.2) continue;
             const d = dist3(o, h.p); if (w.melee && d > w.range + 1.2) continue;
@@ -350,19 +392,23 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
           const tg = players.get(h.id);
           if (!tg || !tg.alive || tg === pl) continue;
           const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1;
-          // Plausibilität: Trefferpunkt nahe einer jüngsten Position des Ziels, in Reichweite, Sichtlinie frei
-          let near = false;
-          const chk = e => Math.hypot(h.p[0] - e.x, h.p[2] - e.z) < 1.6 && h.p[1] > e.y - 0.4 && h.p[1] < e.y + 2.3;
-          if (chk({ x: tg.p[0], y: tg.p[1], z: tg.p[2] })) near = true;
-          else for (const e of tg.hist) if (chk(e)) { near = true; break; }
-          if (!near) continue;
+          // Lag-Ausgleich: das Ziel wird auf den Zeitpunkt zurückgespult, den der Schütze gesehen hat
+          // (halbe Laufzeit + 100 ms Interpolation im Client); dort muss der Trefferpunkt in der Hitbox liegen.
+          if (!hitPlausible(tg, h.p, t - Math.min(400, (pl.ping || 60) / 2 + 100), pl.ping || 60)) continue;
           const d = dist3(o, h.p);
           if (w.melee && d > w.range + 1.2) continue;
+          let wall = 1;
           if (!S.losClear(o, [h.p[0], h.p[1], h.p[2]]) && d > 0.6) {
             const k = Math.max(0, (d - 0.45) / d);
-            if (!S.losClear(o, [o[0] + (h.p[0] - o[0]) * k, o[1] + (h.p[1] - o[1]) * k, o[2] + (h.p[2] - o[2]) * k])) continue;
+            if (!S.losClear(o, [o[0] + (h.p[0] - o[0]) * k, o[1] + (h.p[1] - o[1]) * k, o[2] + (h.p[2] - o[2]) * k])) {
+              // Durchschuss: Host rechnet die Wände selbst nach und zieht den Schaden ab
+              if (w.melee || !w.pen) continue;
+              const dd = [(h.p[0] - o[0]) / d, (h.p[1] - o[1]) / d, (h.p[2] - o[2]) / d], pt = S.penTrace(o[0], o[1], o[2], dd[0], dd[1], dd[2], d, w.pen);
+              if (pt.t < d - 0.5 || !pt.walls.length) continue;
+              wall = pt.mul;
+            }
           }
-          const dmg = w.dmg * S.zoneMult(w, zone) * S.falloff(w, d, st.range);
+          const dmg = w.dmg * S.zoneMult(w, zone) * S.falloff(w, d, st.range) * wall;
           const a = acc.get(tg) || { dmg: 0, zone: 2 };
           a.dmg += dmg; a.zone = Math.min(a.zone, zone);
           acc.set(tg, a);
@@ -403,10 +449,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         }
         const tg = players.get(h.id);
         if (!tg || !tg.alive || tg === pl) return;
-        const chk = e => Math.hypot(h.p[0] - e.x, h.p[2] - e.z) < 1.6 && h.p[1] > e.y - 0.4 && h.p[1] < e.y + 2.3;
-        let near = chk({ x: tg.p[0], y: tg.p[1], z: tg.p[2] });
-        if (!near) for (const e of tg.hist) if (chk(e)) { near = true; break; }
-        if (!near) return;
+        if (!hitPlausible(tg, h.p, t - Math.min(400, (pl.ping || 60) / 2 + 100), pl.ping || 60)) return;
         applyDamage(tg, pl, dmg, 'bow', zone, A.o);
         break;
       }
@@ -463,14 +506,44 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       }
       case 'gad': { // Werkzeug ablegen (Mine, Claymore)
         if (!pl.alive || state !== 'play' || !vec(m.p) || !num(m.yaw)) return;
-        const k = S.toolOf(mode, pl.lo); if ((k !== 'claymore' && k !== 'mine') || (pl.toolN || 0) <= 0 || pl.veh) return;
+        const k = S.toolOf(mode, pl.lo); if (['claymore', 'mine', 'sensor', 'shield'].indexOf(k) < 0 || (pl.toolN || 0) <= 0 || pl.veh) return;
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
         if (dist3(m.p, pl.p) > 4 || t - (pl.lastGad || 0) < 600) return;
+        const g = { id: gadId++, k, owner: pl.id, team: pl.team, p: m.p.map(r2), yaw: m.yaw, armAt: t + (k === 'claymore' ? 1500 : k === 'sensor' ? 1000 : 2000), until: t + (k === 'shield' ? GAD.shield.life : GAD.life) * 1000 };
+        if (k === 'shield') { // Schild darf niemanden einklemmen
+          const bx = S.shieldBox(g), r = PLAYER.R + 0.05;
+          if ([...players.values()].some(q => q.alive && q.p[0] + r > bx.x0 && q.p[0] - r < bx.x1 && q.p[2] + r > bx.z0 && q.p[2] - r < bx.z1 && q.p[1] < bx.y1 && q.p[1] + PLAYER.H > bx.y0)) { if (pl.conn) pl.conn.send({ t: 'ammo', tn: pl.toolN, nd: pl.nades, full: 1 }); return; }
+          g.hp = GAD.shield.hp; S.dynSet(g.id, bx);
+        }
         pl.toolN--; pl.lastGad = t; pl.protUntil = 0;
-        const g = { id: gadId++, k, owner: pl.id, team: pl.team, p: m.p.map(r2), yaw: m.yaw, armAt: t + (k === 'claymore' ? 1500 : 2000), until: t + GAD.life * 1000 };
         const mine = gads.filter(q => q.owner === pl.id && q.k === k);
-        if (mine.length >= 2) gadDel(mine[0]);
+        if (mine.length >= (k === 'shield' ? 1 : 2)) gadDel(mine[0]);
         gads.push(g);
         broadcast({ t: 'gad', id: g.id, k, p: g.p, yaw: r2(g.yaw), owner: pl.id, team: pl.team });
+        break;
+      }
+      case 'hook': { // Enterhaken: Bewegung rechnet der Client, der Host zählt den Vorrat und zeigt das Seil bei den anderen
+        if (!pl.alive || state !== 'play' || !vec(m.p) || S.toolOf(mode, pl.lo) !== 'hook' || (pl.toolN || 0) <= 0) return;
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
+        if (dist3(m.p, pl.p) > GAD.hook.range + 3) return;
+        pl.toolN--;
+        broadcast({ t: 'hook', id: pl.id, p: m.p.map(r2) }, pl);
+        break;
+      }
+      case 'hookx': { broadcast({ t: 'hook', id: pl.id, off: 1 }, pl); break; }
+      // ---- Suchen & Zerstören
+      case 'sbuy': { if (sdMode() && state === 'play') sdBuy(pl, String(m.id || '')); break; }
+      case 'bact': { // E gedrückt halten: Bombe legen bzw. entschärfen (der Host prüft Ort und Stillstand)
+        if (!roundMode() || !pl.alive) return;
+        pl.bact = m.on ? (pl.bact || t) : 0; pl.bactP = pl.p.slice();
+        break;
+      }
+      case 'vote': {
+        if (state !== 'end' || !vote || pl.bot) return;
+        const i = m.i | 0; if (i < 0 || i >= vote.opts.length) return;
+        vote.v.set(pl.id, i);
+        const c = vote.opts.map(() => 0); for (const j of vote.v.values()) c[j]++;
+        broadcast({ t: 'votes', c });
         break;
       }
       case 'aland': { // Spezialpfeil schlägt in Wand/Boden ein: gleiche Bahnprüfung wie bei Treffern
@@ -499,11 +572,15 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       }
       case 'nade': {
         if (!pl.alive || state !== 'play' || !NADES[m.k] || !vec(m.o) || !vec(m.v)) return;
-        if (pl.nades[m.k] <= 0 || t - pl.lastNade < 400) return;
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
+        const molo = m.k === 'molo';
+        if (molo ? (S.toolOf(mode, pl.lo) !== 'molotov' || (pl.toolN || 0) <= 0) : pl.nades[m.k] <= 0) return;
+        if (t - pl.lastNade < 400) return;
         const eye = [pl.p[0], pl.p[1] + PLAYER.EYE, pl.p[2]];
         if (dist3(m.o, eye) > 3) return;
         if (Math.hypot(m.v[0], m.v[1], m.v[2]) > 32) return;
-        pl.nades[m.k]--; pl.lastNade = t; pl.protUntil = 0;
+        if (molo) pl.toolN--; else pl.nades[m.k]--;
+        pl.lastNade = t; pl.protUntil = 0;
         throwNade(pl, m.k, m.o.slice(), m.v.slice());
         break;
       }
@@ -545,6 +622,8 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         if (pl.id !== leaderId) return;
         const nm = S.MAPS[m.map] ? m.map : mapId, nmo = S.MODES[m.mode] ? m.mode : mode;
         mapId = nm; mode = nmo;
+        if (S.MODES[mode].map) mapId = S.MODES[mode].map; // Modus mit fester Karte bzw. nur auf bestimmten Karten
+        else { const MM = S.MODES[mode].maps; if (MM && !MM.includes(mapId)) mapId = MM[0]; if (S.MAPS[mapId].hidden && !S.MODES[mode].practice) mapId = 'stadt'; }
         S.setMap(mapId); buildGrid(); setTeams();
         for (const p of players.values()) if (p.alive) p.ready = true;
         broadcast(cfgMsg());
@@ -575,6 +654,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
   function restore(p, o) {
     p.lvl = o.lvl; p.prog = o.prog; p.kills = o.kills; p.deaths = o.deaths;
     if (teamMode()) { p.team = o.team; p.hue = S.TEAMS[p.team].hue; }
+    if (roundMode()) { p.money = o.money || SD.money0; p.rw = o.rw || 0; }
     if (zMode()) {
       p.coins = o.coins; p.armor = o.armor; p.zNades = o.zNades; p.zOut = o.zOut;
       if (o.dead) p.respawnAt = Infinity; // wer in der Welle gestorben ist, kommt erst in der Pause wieder
@@ -589,9 +669,11 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       for (const [k, o] of gone) if (t - o.at > KEEP_MS) gone.delete(k);
       gone.set(p.rid, { at: t, round: roundNo, lvl: p.lvl, prog: p.prog, kills: p.kills, deaths: p.deaths, team: p.team,
         coins: p.coins, armor: p.armor, zNades: p.zNades, zOut: p.zOut, dead: zMode() && !p.alive && p.respawnAt === Infinity,
+        money: p.money, rw: p.rw,
         zp: p.lo && p.lo.zp, zs: p.lo && p.lo.zs });
     }
     if (p.veh) leaveVeh(p);
+    if (RD && RD.bomb && RD.bomb.carrier === p.id) { RD.bomb.carrier = 0; RD.bomb.p = [r2(p.p[0]), r2(S.groundAt(p.p[0], p.p[1] + 0.5, p.p[2])), r2(p.p[2])]; broadcast({ t: 'bomb', ev: 'drop', p: RD.bomb.p }); }
     players.delete(p.id);
     broadcast({ t: 'leave', id: p.id });
     log('- ' + p.name + ' hat das Spiel verlassen');
@@ -606,6 +688,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
   }
   function explode(n) {
     broadcast({ t: 'boom', id: n.id, k: n.k, p: n.p.map(r2) });
+    if (n.k === 'molo') { const T = GAD.molotov; addFire(players.get(n.owner) || null, n.p, T.R, T.dur, T.dps, 'molotov'); return; }
     if (n.k === 'smoke') smokes.push({ p: [n.p[0], n.p[1] + 1.2, n.p[2]], until: now() + NADES.smoke.duration * 1000 });
     if (n.k === 'he') {
       const owner = players.get(n.owner) || null;
@@ -776,7 +859,14 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
   // ------------------------------------------------------------- Werkzeuge
   let gads = [], gadId = 1;
   const GAD = S.GAD;
-  function gadDel(g) { const i = gads.indexOf(g); if (i >= 0) gads.splice(i, 1); broadcast({ t: 'gadx', id: g.id }); }
+  function gadDel(g, brk) { const i = gads.indexOf(g); if (i >= 0) gads.splice(i, 1); if (g.k === 'shield') S.dynDel(g.id); broadcast(brk ? { t: 'gadx', id: g.id, brk: 1 } : { t: 'gadx', id: g.id }); }
+  // Schutzschild nimmt Schaden (Kugeln, Explosionen); bei 0 zerbricht er
+  function shieldHit(g, dmg, by) {
+    if (!g || gads.indexOf(g) < 0 || dmg <= 0) return;
+    g.hp -= dmg;
+    if (by && by.conn) by.conn.send({ t: 'hitc', id: 0, gid: g.id, dmg: Math.round(dmg), z: 1, kill: g.hp <= 0 });
+    if (g.hp <= 0) gadDel(g, true);
+  }
   function gadBoom(g, R, dmg, vdmg, cone, by, shot) {
     const attacker = by || players.get(g.owner) || null, src = [g.p[0], g.p[1] + 0.35, g.p[2]], f = [-Math.sin(g.yaw), -Math.cos(g.yaw)];
     broadcast({ t: 'boom', id: 0, k: 'big', p: src.map(r2), r: R * 0.6 });
@@ -799,6 +889,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     gadBoom(g, cfg.R, cfg.dmg, cfg.vdmg, false, by, true);
   }
   function gadExplode(src, R, by) {
+    for (const g of [...gads]) if (g.k === 'shield' && gads.indexOf(g) >= 0) { const d = dist3(src, [g.p[0], g.p[1] + 0.6, g.p[2]]); if (d < R) shieldHit(g, 220 * (1 - d / R), null); }
     for (const g of [...gads]) {
       if ((g.k !== 'claymore' && g.k !== 'mine') || gads.indexOf(g) < 0) continue;
       const d = dist3(src, [g.p[0], g.p[1] + 0.2, g.p[2]]);
@@ -813,6 +904,13 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
         const f = [-Math.sin(g.yaw), -Math.cos(g.yaw)], src = [g.p[0], g.p[1] + 0.3, g.p[2]];
         const hit = q => { const dx = q.p[0] - g.p[0], dz = q.p[2] - g.p[2], d = Math.hypot(dx, dz); return d < GAD.claymore.r && Math.abs(q.p[1] - g.p[1]) < 2 && (dx * f[0] + dz * f[1]) / Math.max(0.1, d) > GAD.claymore.cos && S.losClear(src, [q.p[0], q.p[1] + 0.6, q.p[2]]); };
         if ([...players.values()].some(q => q.alive && enemyOf(q, g.owner, g.team) && hit(q)) || Z.list.some(z => hit(z))) { gadBoom(g, GAD.claymore.R, GAD.claymore.dmg, GAD.claymore.vdmg, true); continue; }
+      }
+      if (g.k === 'sensor' && t > g.armAt && t >= (g.next || 0)) { // Alarm-Sensor: Gegner im Umkreis kurz für das Team markieren
+        g.next = t + GAD.sensor.every;
+        const src = [g.p[0], g.p[1] + 0.3, g.p[2]], ids = [];
+        for (const q of players.values()) if (q.alive && enemyOf(q, g.owner, g.team) && dist3(src, q.p) < GAD.sensor.r && S.losClear(src, [q.p[0], q.p[1] + 1.1, q.p[2]])) ids.push(q.id);
+        if (ids.length) broadcast({ t: 'spot', id: g.id, owner: g.owner, team: g.team, l: ids });
+        continue;
       }
       if (g.k === 'mine' && t > g.armAt) {
         const v = vehs.find(v => !v.dead && v.seat[0] && Math.hypot(v.p[0] - g.p[0], v.p[2] - g.p[2]) < GAD.mine.r && Math.abs(v.p[1] - g.p[1]) < 1.5 && v.seat.some(id => { const q = players.get(id); return q && enemyOf(q, g.owner, g.team); }));
@@ -835,22 +933,23 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     gadExplode(src, R, pl);
   }
   // Brandpfeil: Brandfläche auf dem Boden unter dem Einschlag
-  function arrowFire(pl, p) {
-    const A = S.ARROWS.fire, y = S.groundAt(p[0], p[1] + 0.5, p[2]), f = { p: [r2(p[0]), r2(y), r2(p[2])], owner: pl, until: now() + A.dur * 1000, next: 0 };
+  function arrowFire(pl, p) { const A = S.ARROWS.fire; addFire(pl, p, A.R, A.dur, A.dps, 'bow'); }
+  // Brandfläche (Brandpfeil, Molotow): Schaden 4× pro Sekunde, Rauch löscht sie
+  function addFire(pl, p, R, dur, dps, wk) {
+    const y = S.groundAt(p[0], p[1] + 0.5, p[2]), f = { p: [r2(p[0]), r2(y), r2(p[2])], owner: pl, until: now() + dur * 1000, next: 0, R, dps, wk };
     if (Math.abs(y - p[1]) > 3) f.p[1] = r2(p[1]);
     fires.push(f); if (fires.length > 12) fires.shift();
-    broadcast({ t: 'afire', p: f.p, d: A.dur });
+    broadcast({ t: 'afire', p: f.p, d: dur, r: R });
   }
   function fireTick(t) {
-    const A = S.ARROWS.fire;
     for (let i = fires.length - 1; i >= 0; i--) {
       const f = fires[i];
-      if (t >= f.until) { fires.splice(i, 1); continue; }
+      if (t >= f.until || smokes.some(sm => Math.hypot(sm.p[0] - f.p[0], sm.p[2] - f.p[2]) < NADES.smoke.radius + f.R * 0.6)) { fires.splice(i, 1); broadcast({ t: 'afire', p: f.p, off: 1 }); continue; }
       if (t < f.next) continue;
       f.next = t + 250;
       for (const q of [...players.values()]) {
-        if (!q.alive || Math.hypot(q.p[0] - f.p[0], q.p[2] - f.p[2]) > A.R || q.p[1] < f.p[1] - 0.6 || q.p[1] > f.p[1] + 1.6) continue;
-        applyDamage(q, f.owner, A.dps * 0.25 * (q === f.owner ? 0.5 : 1), 'bow', 1, f.p);
+        if (!q.alive || Math.hypot(q.p[0] - f.p[0], q.p[2] - f.p[2]) > f.R || q.p[1] < f.p[1] - 0.6 || q.p[1] > f.p[1] + 1.6) continue;
+        applyDamage(q, f.owner, f.dps * 0.25 * (q === f.owner ? 0.5 : 1), f.wk, 1, f.p);
       }
     }
   }
@@ -951,7 +1050,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     return out;
   }
   function resetAI(b) {
-    const k = weaponOf(b, 0);
+    const k = botKey(b);
     b.ai = { path: null, pi: 0, target: 0, reactAt: 0, nextFire: 0, mag: S.stats(k, b.lo.att[k]).mag, reloadUntil: 0, burst: 0, strafe: 1, strafeUntil: 0, repathAt: 0, scanAt: 0, visible: false, alert: 0, alertUntil: 0 };
   }
   function addBot() {
@@ -1049,8 +1148,8 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     }
   }
   function botFire(b, tg, t) {
-    if (weaponOf(b, 0) === 'bow') { botArrow(b, tg, t); return; }
-    const key = weaponOf(b, 0), w = WEAPONS[key], ai = b.ai, sk = SKILLS[botSkill], st = S.stats(key, b.lo.att[key]);
+    if (botKey(b) === 'bow') { botArrow(b, tg, t); return; }
+    const key = botKey(b), w = WEAPONS[key], ai = b.ai, sk = SKILLS[botSkill], st = S.stats(key, b.lo.att[key]);
     const eye = [b.p[0], b.p[1] + PLAYER.EYE, b.p[2]];
     const headshot = Math.random() < 0.06;
     const aim = [tg.p[0], tg.p[1] + ((tg.fl & 1) ? (headshot ? 1.15 : 0.75) : (headshot ? 1.62 : 1.15)), tg.p[2]];
@@ -1092,8 +1191,10 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     }
   }
   function botTick(b, t, dt) {
-    const ai = b.ai, key = weaponOf(b, 0), w = WEAPONS[key], sk = SKILLS[botSkill];
+    const ai = b.ai, key = botKey(b), w = WEAPONS[key], sk = SKILLS[botSkill];
     b.fl = t < ai.reloadUntil ? 8 : 0;
+    if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return; // Kaufzeit: alle stehen still
+    if (!S.MODES[mode].arch) b.slot = weaponOf(b, 0) ? 0 : weaponOf(b, 1) ? 1 : 2;
     if (key === 'bow' && ai.visible && b.slot === 0 && t > ai.nextFire - WEAPONS.bow.drawT * 1000) b.fl |= 2; // Bogen sichtbar spannen
     if (t >= ai.scanAt) {
       ai.scanAt = t + 140 + Math.random() * 60;
@@ -1120,7 +1221,8 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       const d = Math.hypot(dx, dz);
       const off = turnTo(b, Math.atan2(-dx, -dz), Math.atan2(dy, d), 8, dt);
       const sword = S.MODES[mode].arch && d < 5.5; // Bogenschützen: aus der Nähe zum Schwert greifen
-      b.slot = sword ? 1 : 0;
+      if (S.MODES[mode].arch) b.slot = sword ? 1 : 0;
+      b.bact = 0; // im Gefecht wird nicht gelegt/entschärft
       if (w.melee || sword) {
         const mk = sword ? 'sword' : 'knife', mw = WEAPONS[mk], reach = sword ? 2.6 : 1.9;
         if (d > reach - 0.4) { if (!botMove(b, tg.p[0], tg.p[2], speed, dt)) chase(b, tg, t, speed, dt, true); }
@@ -1143,9 +1245,18 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       ai.path = null;
       return;
     }
+    if (b.bact) { ai.path = null; return; } // legt gerade die Bombe bzw. entschärft
     if (!ai.path || ai.pi >= ai.path.length || t >= ai.repathAt) {
       let goal = null;
-      if (teamMode() && MAP.points.length && !w.melee && Math.random() < 0.7) {
+      if (sdMode() && MAP.sd && RD.bomb !== undefined) { // Suchen & Zerstören: Bombe, Plätze, Entschärfen
+        const B = RD.bomb, sites = MAP.sd.sites, att = b.team === RD.att;
+        if (att) {
+          if (B && !B.planted && !B.carrier && B.p) goal = [B.p[0], B.p[2]];
+          else if (B && B.planted) goal = [B.p[0] + rnd(-5, 5), B.p[2] + rnd(-5, 5)];
+          else { const q = sites[RD.site], k = B && B.carrier === b.id ? 0.5 : 3; goal = [q[0] + rnd(-k, k), q[1] + rnd(-k, k)]; }
+        } else if (B && B.planted) goal = [B.p[0], B.p[2]];
+        else { const q = sites[(b.id + RD.round) % sites.length]; goal = [q[0] + rnd(-3, 3), q[1] + rnd(-3, 3)]; }
+      } else if (teamMode() && MAP.points.length && !w.melee && Math.random() < 0.7) {
         // Ziel: nächster Punkt, der nicht dem eigenen Team gehört (sonst ein zufälliger eigener zum Verteidigen)
         let P = null, bd = 1e9;
         MAP.points.forEach((q, i) => { if (cp.pts[i] && cp.pts[i].owner === b.team) return; const d = Math.hypot(q[0] - b.p[0], q[2] - b.p[2]) * (0.6 + Math.random() * 0.8); if (d < bd) { bd = d; P = q; } });
@@ -1199,6 +1310,190 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     });
     for (const tm of [0, 1]) if (cp.score[tm] >= cpLimit()) { cp.score[tm] = cpLimit(); endRound(tm); return; }
   }
+  // ------------------------------------------------------------- Rundenmodi
+  // Suchen & Zerstören (sd) und Duell (duel): ein Leben pro Runde. Phasen: 'buy' (S&D, Kaufzeit, alle eingefroren)
+  // bzw. 'prep' (Duell) -> 'live' -> 'planted' (nur S&D) -> 'post' -> nächste Runde bzw. Spielende.
+  // Angreifer (Team RD.att) starten immer im Osten, die Bombenplätze MAP.sd.sites liegen im Westen.
+  const SD = S.SD, DUEL = S.DUEL;
+  const roundMode = () => !!S.MODES[mode].rounds, sdMode = () => mode === 'sd';
+  let RD = null;
+  function rdGear() { return { zp: sdMode() ? null : (RD ? RD.weapon : 'pistol'), zs: 'pistol', zt: null, tn: 0, nd: { he: 0, flash: 0, smoke: 0 }, armor: 0, kit: false }; }
+  function rdReset() {
+    RD = { round: 0, score: [0, 0], att: 0, phase: 'off', end: 0, loss: [0, 0], bomb: null, weapon: 'pistol', site: 0 };
+    for (const p of players.values()) { p.money = SD.money0; p.gear = null; p.rw = 0; }
+  }
+  rdReset();
+  function sideSpawns(east) {
+    const tagged = MAP.spawns.filter(s => s.tag === (east ? 'b0' : 'b1'));
+    if (tagged.length) return tagged;
+    const side = MAP.spawns.filter(s => east ? s[0] >= 0 : s[0] < 0).sort((a, b) => east ? b[0] - a[0] : a[0] - b[0]);
+    return side.slice(0, Math.max(4, Math.ceil(side.length * 0.6)));
+  }
+  function siteAt(p) {
+    if (!MAP.sd) return -1;
+    return MAP.sd.sites.findIndex(q => Math.hypot(p[0] - q[0], p[2] - q[1]) < q[2] && Math.abs(p[1] - q[4]) < 3);
+  }
+  function addMoney(p, n) {
+    if (!p || !n) return;
+    p.money = Math.max(0, Math.min(SD.max, (p.money || 0) + n));
+    if (p.conn) p.conn.send({ t: 'money', c: p.money, add: n });
+  }
+  function rdNewRound() {
+    const t = now();
+    // Überlebende behalten ihre Ausrüstung (Suchen & Zerstören), Tote fangen mit der Pistole an
+    for (const p of players.values()) if (p.alive && p.gear) { p.gear.nd = Object.assign({}, p.nades); p.gear.tn = p.toolN || 0; p.gear.armor = p.armor || 0; }
+    for (const p of players.values()) if (!p.alive) p.gear = null;
+    RD.round++;
+    let half = false;
+    if (sdMode() && RD.round === SD.half + 1) { // Halbzeit: Seiten tauschen, Geld und Waffen zurücksetzen
+      RD.att = 1 - RD.att; half = true; RD.loss = [0, 0];
+      for (const p of players.values()) { p.money = SD.money0; p.gear = null; }
+    }
+    if (!sdMode()) { const pool = DUEL.pool.filter(k => k !== RD.weapon); RD.weapon = pool[Math.floor(Math.random() * pool.length)]; for (const p of players.values()) p.gear = null; }
+    RD.phase = sdMode() ? 'buy' : 'prep'; RD.end = t + (sdMode() ? SD.buy : DUEL.prep) * 1000;
+    RD.bomb = null; RD.site = Math.random() < 0.5 ? 0 : 1;
+    nades = []; smokes = []; fires = []; barrows = []; airs = []; hms = []; drones = [];
+    for (const g of [...gads]) gadDel(g);
+    for (const p of players.values()) { p.alive = false; p.bact = 0; p.armor = 0; p.kit = false; }
+    for (const p of players.values()) if (p.bot && sdMode()) botBuy(p);
+    for (const p of players.values()) spawnPlayer(p);
+    if (sdMode()) {
+      const att = [...players.values()].filter(p => p.alive && p.team === RD.att), hum = att.filter(p => !p.bot);
+      const pool = hum.length && Math.random() < 0.6 ? hum : att, c = pool[Math.floor(Math.random() * pool.length)];
+      if (c) RD.bomb = { carrier: c.id, p: null, planted: 0, site: -1, def: 0, defT: 0, by: 0 };
+      for (const p of players.values()) if (p.conn) p.conn.send({ t: 'money', c: p.money || 0 });
+    }
+    broadcast({ t: 'rstart', n: RD.round, att: RD.att, half, w: sdMode() ? '' : RD.weapon, score: RD.score, ms: RD.end - t, carrier: RD.bomb ? RD.bomb.carrier : 0, rw: sdMode() ? undefined : [...players.values()].map(q => [q.id, q.rw || 0]) });
+    log('Runde ' + RD.round + (sdMode() ? ' (Angreifer: Team ' + S.TEAMS[RD.att].n + ')' : ' (Waffe: ' + WEAPONS[RD.weapon].name + ')'));
+  }
+  function rdWin(w, why) {
+    RD.phase = 'post'; RD.end = now() + (sdMode() ? SD.post : DUEL.post) * 1000;
+    for (const p of players.values()) p.bact = 0;
+    if (sdMode()) {
+      RD.score[w]++;
+      for (const p of players.values()) addMoney(p, p.team === w ? SD.winM : SD.lossM[Math.min(RD.loss[p.team], SD.lossM.length - 1)]);
+      RD.loss[w] = 0; RD.loss[1 - w]++;
+      broadcast({ t: 'rend', w, why, score: RD.score, n: RD.round });
+      log('Runde ' + RD.round + ': Team ' + S.TEAMS[w].n + ' (' + why + ') – ' + RD.score.join(':'));
+    } else {
+      if (w) w.rw = (w.rw || 0) + 1;
+      broadcast({ t: 'rend', w: w ? w.id : 0, why, n: RD.round, rw: [...players.values()].map(q => [q.id, q.rw || 0]) });
+    }
+  }
+  function bombBoom(B) {
+    const src = [B.p[0], B.p[1] + 0.4, B.p[2]];
+    broadcast({ t: 'boom', id: 0, k: 'bomb', p: src.map(r2), r: SD.boomR });
+    for (const q of [...players.values()]) {
+      if (!q.alive) continue;
+      const d = dist3(src, [q.p[0], q.p[1] + 0.9, q.p[2]]); if (d > SD.boomR) continue;
+      const k = 1 - d / SD.boomR, cover = S.losClear(src, [q.p[0], q.p[1] + 1.2, q.p[2]]) ? 1 : 0.75;
+      applyDamage(q, null, SD.boomDmg * k * k * cover, 'bomb', 1, src);
+    }
+    gadExplode(src, SD.boomR * 0.6, null); vExplode(src, SD.boomR, 600, null);
+  }
+  function rdTick(t) {
+    if (!RD || RD.phase === 'off') return;
+    if (RD.phase === 'buy' || RD.phase === 'prep') { if (t >= RD.end) { RD.phase = 'live'; RD.end = t + (sdMode() ? SD.live : DUEL.live) * 1000; broadcast({ t: 'rlive' }); } return; }
+    if (RD.phase === 'post') {
+      if (t < RD.end) return;
+      if (sdMode()) { const w = RD.score[0] >= SD.win ? 0 : RD.score[1] >= SD.win ? 1 : -1; if (w >= 0) { endRound(w); return; } }
+      else { const w = [...players.values()].find(p => (p.rw || 0) >= DUEL.win); if (w) { endRound(w); return; } }
+      rdNewRound();
+      return;
+    }
+    const alive = [...players.values()].filter(p => p.alive);
+    if (!sdMode()) { // Duell
+      if (alive.length <= 1 && players.size > 1) { rdWin(alive[0] || null, 'elim'); return; }
+      if (t >= RD.end) { const b = alive.slice().sort((a, b) => b.hp - a.hp); rdWin(b.length && (b.length === 1 || b[0].hp > b[1].hp) ? b[0] : null, 'time'); }
+      return;
+    }
+    const A = alive.filter(p => p.team === RD.att), Dd = alive.filter(p => p.team !== RD.att), B = RD.bomb;
+    // Bots: auf dem Platz legen, an der Bombe entschärfen (nur wenn kein Gegner in Sicht)
+    for (const b of alive) if (b.bot && b.ai && !b.ai.visible && B) {
+      if (!B.planted && B.carrier === b.id && siteAt(b.p) >= 0) { if (!b.bact) { b.bact = t; b.bactP = b.p.slice(); } }
+      else if (B.planted && b.team !== RD.att && Math.hypot(b.p[0] - B.p[0], b.p[2] - B.p[2]) < 1.4) { if (!b.bact) { b.bact = t; b.bactP = b.p.slice(); } }
+    }
+    if (B && !B.planted) {
+      if (!B.carrier && B.p) for (const p of A) { // liegende Bombe aufheben
+        if (Math.hypot(p.p[0] - B.p[0], p.p[2] - B.p[2]) < 1.3 && Math.abs(p.p[1] - B.p[1]) < 1.8) { B.carrier = p.id; B.p = null; broadcast({ t: 'bomb', ev: 'pick', id: p.id }); break; }
+      }
+      const c = players.get(B.carrier);
+      if (c && c.alive && c.bact) {
+        const si = siteAt(c.p);
+        if (si < 0 || !c.bactP || Math.hypot(c.p[0] - c.bactP[0], c.p[2] - c.bactP[2]) > 0.5) { c.bact = 0; B.prog = 0; }
+        else {
+          B.prog = (t - c.bact) / (SD.plant * 1000);
+          if (B.prog >= 1) {
+            B.planted = t; B.site = si; B.by = c.id; B.carrier = 0; B.prog = 0; c.bact = 0;
+            B.p = [r2(c.p[0]), r2(S.groundAt(c.p[0], c.p[1] + 0.5, c.p[2])), r2(c.p[2])];
+            RD.phase = 'planted'; RD.end = t + SD.bomb * 1000;
+            addMoney(c, SD.plantM);
+            broadcast({ t: 'bomb', ev: 'plant', id: c.id, p: B.p, site: si, ms: SD.bomb * 1000 });
+          }
+        }
+      } else B.prog = 0;
+    }
+    if (B && B.planted) {
+      let d = players.get(B.def);
+      if (!d || !d.alive || !d.bact || Math.hypot(d.p[0] - B.p[0], d.p[2] - B.p[2]) > 1.9 || Math.abs(d.p[1] - B.p[1]) > 2) { B.def = 0; B.defT = 0; d = null; }
+      if (!d) for (const q of Dd) if (q.bact && Math.hypot(q.p[0] - B.p[0], q.p[2] - B.p[2]) < 1.9 && Math.abs(q.p[1] - B.p[1]) < 2) { B.def = q.id; B.defT = q.bact; d = q; broadcast({ t: 'bomb', ev: 'defstart', id: q.id, kit: !!q.kit }); break; }
+      if (d && (t - B.defT) / ((d.kit ? SD.kit : SD.defuse) * 1000) >= 1) {
+        broadcast({ t: 'bomb', ev: 'defused', id: d.id }); addMoney(d, SD.defuseM);
+        RD.bomb = null; rdWin(1 - RD.att, 'defuse'); return;
+      }
+      if (t >= RD.end) { bombBoom(B); RD.bomb = null; rdWin(RD.att, 'boom'); return; }
+      if (!Dd.length) { rdWin(RD.att, 'elim'); return; }
+      return;
+    }
+    if (!A.length && players.size) { rdWin(1 - RD.att, 'elim'); return; }
+    if (!Dd.length && players.size) { rdWin(RD.att, 'elim'); return; }
+    if (t >= RD.end) rdWin(1 - RD.att, 'time');
+  }
+  // Kaufen (Suchen & Zerstören): in der Kaufzeit und in den ersten Sekunden der Runde
+  function sdBuy(p, id) {
+    const it = S.SDSHOP.find(i => i.id === id), no = why => p.conn && p.conn.send({ t: 'sbuy', ok: false, id, why });
+    if (!it || !p.alive) return;
+    if (!(RD.phase === 'buy' || (RD.phase === 'live' && now() < RD.end - (SD.live - SD.buyLive) * 1000))) return no('Kaufzeit vorbei');
+    if ((p.money || 0) < it.c) return no('Nicht genug Geld');
+    const g = p.gear || (p.gear = rdGear()), [kind, arg] = id.split(':');
+    if (kind === 'w') {
+      if (S.SECONDARY.indexOf(arg) >= 0) { if (g.zs === arg) return no('Hast du schon'); g.zs = arg; p.lo.zs = arg; }
+      else { if (g.zp === arg) return no('Hast du schon'); g.zp = arg; p.lo.zp = arg; }
+    } else if (kind === 'n') { if ((p.nades[arg] || 0) >= it.max) return no('Du trägst schon das Maximum'); p.nades[arg] = (p.nades[arg] || 0) + 1; }
+    else if (kind === 'armor') { if ((p.armor || 0) >= 100) return no('Weste ist noch intakt'); p.armor = 100; }
+    else if (kind === 'kit') { if (p.team === RD.att) return no('Nur für Verteidiger'); if (p.kit) return no('Hast du schon'); p.kit = true; }
+    else if (kind === 't') { if (g.zt === arg && (p.toolN || 0) >= S.TOOLS[arg].count) return no('Hast du schon'); g.zt = arg; p.lo.zt = arg; p.toolN = S.TOOLS[arg].count; }
+    p.money -= it.c;
+    g.nd = Object.assign({}, p.nades); g.tn = p.toolN || 0; g.armor = p.armor || 0; g.kit = !!p.kit;
+    if (p.conn) p.conn.send({ t: 'sbuy', ok: true, id, money: p.money, lo: p.lo, nades: p.nades, armor: p.armor || 0, kit: !!p.kit, tn: p.toolN || 0 });
+    broadcast({ t: 'plo', id: p.id, lo: p.lo }, p);
+  }
+  // Bots kaufen zu Rundenbeginn selbst ein (bevorzugt Gewehr, dann Weste)
+  function botBuy(b) {
+    const g = b.gear || (b.gear = rdGear()), m = () => b.money || 0, pay = c => { b.money -= c; };
+    if (!g.zp) {
+      const opts = m() >= 3000 ? ['ak', 'm4', 'ak'] : m() >= 2700 ? ['ak'] : m() >= 1700 ? ['scout', 'smg', 'shotgun'] : m() >= 1200 ? ['smg', 'shotgun'] : [];
+      if (opts.length) { const k = opts[Math.floor(Math.random() * opts.length)], it = S.SDSHOP.find(i => i.id === 'w:' + k); g.zp = k; pay(it.c); }
+    }
+    if (m() >= 650 && !g.armor) { g.armor = 100; pay(650); }
+    if (m() >= 300 && !g.nd.he && Math.random() < 0.5) { g.nd.he = 1; pay(300); }
+    if (m() >= 400 && b.team !== RD.att && !g.kit && Math.random() < 0.5) { g.kit = true; pay(400); }
+  }
+  // Lag-Ausgleich: Position eines Spielers zum Zeitpunkt at (ms), aus der Positions-Historie
+  function rewind(tg, at) {
+    const h = tg.hist;
+    if (!h.length || at >= h[h.length - 1].t) return tg.p;
+    for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= at) { const a = h[i - 1], b = h[i], k = b.t > a.t ? (at - a.t) / (b.t - a.t) : 1; return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k]; }
+    return [h[0].x, h[0].y, h[0].z];
+  }
+  function hitPlausible(tg, hp, at, ping) {
+    const tol = 0.75 + Math.min(0.6, ping / 800), rp = rewind(tg, at);
+    const ok = e => Math.hypot(hp[0] - e[0], hp[2] - e[2]) < tol && hp[1] > e[1] - 0.35 && hp[1] < e[1] + PLAYER.H + 0.4;
+    if (ok(rp) || ok(tg.p)) return true;
+    // kurze Lücken in der Historie (Paketverlust): Nachbarzeitpunkte ±120 ms
+    return ok(rewind(tg, at - 120)) || ok(rewind(tg, at + 120));
+  }
+  const botKey = b => weaponOf(b, 0) || weaponOf(b, 1) || 'knife';
   // ------------------------------------------------------------- Zombies
   // Wellen: Pause (Kaufen) -> Welle (Zombies kommen durch die Zaunlücken) -> Pause ... bis alle Spieler tot sind
   let Z = { phase: 'off', wave: 0, next: 0, toSpawn: 0, spawnAt: 0, list: [], nid: 1, turrets: [], tid: 1, kills: 0 };
@@ -1416,21 +1711,22 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     if (state === 'end') { if (t >= roundEndsAt) goLobby(); }
     else {
       for (const p of [...players.values()]) {
-        if (!p.alive) { if (t >= p.respawnAt && (p.bot || p.ready) && !(zMode() && p.zOut)) spawnPlayer(p); continue; }
+        if (!p.alive) { if (!roundMode() && t >= p.respawnAt && (p.bot || p.ready) && !(zMode() && p.zOut)) spawnPlayer(p); continue; }
         if (p.bot) {
           botTick(p, t, dt);
           p.hist.push({ t, x: p.p[0], y: p.p[1], z: p.p[2] });
-          while (p.hist.length && t - p.hist[0].t > 900) p.hist.shift();
+          while (p.hist.length && t - p.hist[0].t > 1000) p.hist.shift();
         }
       }
       for (let i = nades.length - 1; i >= 0; i--) {
         const n = nades[i];
         S.stepNade(n, dt);
-        if (t >= n.boomAt) { nades.splice(i, 1); explode(n); }
+        if (t >= n.boomAt || (NADES[n.k].impact && n.bounced)) { nades.splice(i, 1); explode(n); }
       }
       for (let i = smokes.length - 1; i >= 0; i--) if (t >= smokes[i].until) smokes.splice(i, 1);
-      if (teamMode() && MAP.points.length && state === 'play') cpTick(dt);
+      if (teamMode() && !roundMode() && MAP.points.length && state === 'play') cpTick(dt);
       if (zMode() && state === 'play') zTick(t, dt);
+      if (roundMode() && state === 'play') rdTick(t);
       if (state === 'play') { ksTick(t, dt); vehTick(t, dt); gadTick(t, dt); if (barrows.length) barrowTick(t, dt); }
       if (fires.length && state === 'play') fireTick(t);
       for (const a of apicks) { // Spezialpfeile aufheben (Bots auch)
@@ -1467,15 +1763,36 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
       snap.z = Z.list.map(z => [z.id, r2(z.p[0]), r2(z.p[1]), r2(z.p[2]), Math.round(z.yaw * 100) / 100, z.type, Math.round(z.hp / z.max * 100), t < z.stun ? 1 : 0]);
       snap.tu = Z.turrets.map(u => [u.id, r2(u.p[0]), r2(u.p[1]), r2(u.p[2]), Math.round(u.yaw * 100) / 100, u.k === 'heavy' ? 1 : 0, Math.ceil((u.until - t) / 1000), u.owner]);
     }
-    if (teamMode()) snap.cp = { s: [Math.floor(cp.score[0]), Math.floor(cp.score[1])], p: cp.pts.map(c => [c.owner, c.cap, Math.round(c.prog * 100), c.n[0], c.n[1]]) };
+    if (roundMode() && RD && RD.phase !== 'off') { // Rundenstand: [Phase, Sekunden, Angreifer, Punkte Blau, Rot, Runde, Bombenträger, Bombe (0 keine, 1 getragen, 2 liegt, 3 gelegt), x, y, z, Legen %, Entschärfen %, Platz, wer]
+      const B = RD.bomb, ph = { buy: 1, prep: 1, live: 2, planted: 3, post: 4 }[RD.phase] || 0, c = B && B.carrier ? players.get(B.carrier) : null;
+      const pp = B ? (B.planted ? B.p : c ? c.p : B.p) : null, dfn = B && B.def ? players.get(B.def) : null;
+      snap.rd = [ph, Math.max(0, Math.ceil((RD.end - t) / 1000)), RD.att, RD.score[0], RD.score[1], RD.round, B ? B.carrier : 0, !B ? 0 : B.planted ? 3 : B.carrier ? 1 : 2,
+        pp ? r2(pp[0]) : 0, pp ? r2(pp[1]) : 0, pp ? r2(pp[2]) : 0, B && !B.planted ? Math.round(Math.min(1, B.prog || 0) * 100) : 0,
+        dfn ? Math.round(Math.min(1, (t - B.defT) / ((dfn.kit ? SD.kit : SD.defuse) * 1000)) * 100) : 0, B ? B.site : -1, B && B.planted ? B.def : B ? B.carrier : 0];
+    }
+    if (teamMode() && !roundMode()) snap.cp = { s: [Math.floor(cp.score[0]), Math.floor(cp.score[1])], p: cp.pts.map(c => [c.owner, c.cap, Math.round(c.prog * 100), c.n[0], c.n[1]]) };
     broadcast(snap);
     if (t - lastPing > 2000) { lastPing = t; broadcast({ t: 'pings', l: [...players.values()].map(p => [p.id, p.ping]) }); }
   }
 
 
   let timer = null;
-  function start() { if (!timer) timer = setInterval(() => { try { tick(); } catch (e) { log('Fehler im Tick: ' + (e && e.stack || e)); } }, 1000 / TICK); }
-  function stop() { if (timer) clearInterval(timer); timer = null; }
+  // Takt: im Browser über einen Worker – dessen Timer drosselt der Browser nicht, wenn der Host-Tab im Hintergrund liegt
+  // (setInterval im Haupt-Thread läuft dort nur noch einmal pro Sekunde). Im Node-Server normales setInterval.
+  function start() {
+    if (timer) return;
+    const run = () => { try { tick(); } catch (e) { log('Fehler im Tick: ' + (e && e.stack || e)); } };
+    if (!opts.noWorker && typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try {
+        const src = 'let iv=0;onmessage=e=>{clearInterval(iv);if(e.data>0)iv=setInterval(()=>postMessage(0),e.data);};';
+        const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        w.onmessage = run; w.postMessage(1000 / TICK); timer = { w };
+        return;
+      } catch (e) { /* kein Worker erlaubt: normaler Timer */ }
+    }
+    timer = setInterval(run, 1000 / TICK);
+  }
+  function stop() { if (!timer) return; if (timer.w) { timer.w.postMessage(0); timer.w.terminate(); } else clearInterval(timer); timer = null; }
   const nb = Math.max(0, Math.min(MAX_BOTS, opts.bots === undefined ? 2 : +opts.bots | 0));
   for (let i = 0; i < nb; i++) addBot();
   return {
@@ -1484,7 +1801,7 @@ function cfgMsg() { return { t: 'cfg', map: mapId, mode, limit: mode === 'ctp' ?
     start, stop, tick, addBot, removeBot,
     // Test-Hilfe: Serie setzen (z. B. Kills simulieren) – nur im eigenen Browser bzw. Server-Konsole erreichbar
     debugStreak(id, n) { const p = players.get(id); if (!p) return; for (let i = 0; i < n; i++) addStreak(p); },
-    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, get vehs() { return vehs; }, get gads() { return gads; },
+    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, debugRD() { return RD; }, debugVote() { return vote; }, get vehs() { return vehs; }, get gads() { return gads; },
     get mapId() { return mapId; }, get mode() { return mode; },
     humans, bots: () => bots().length
   };

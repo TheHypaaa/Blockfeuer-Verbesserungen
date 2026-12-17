@@ -11,24 +11,25 @@
   // spread: Grundstreuung (rad), move: Zusatzstreuung bei vollem Lauf, kick: Rückstoß pro Schuss (rad),
   // bloom: Streuungszuwachs pro Schuss, rk: Art des Nachladens (mag, shell, cyl)
   const WEAPONS = {
-    pistol:   { name: 'P9 Pistole',   short: 'P9',       cls: 'pistol',  rk: 'mag',   dmg: 28,  head: 2.5, rpm: 420, auto: false, mag: 15, reload: 1.5, ads: 0.14, spread: 0.008,  move: 0.015, kick: 0.012, bloom: 0.004, pellets: 1, fs: 14, fe: 45,  fmin: 0.6,  speed: 1.0 },
-    revolver: { name: 'R8 Revolver',  short: 'R8',       cls: 'pistol',  rk: 'cyl',   dmg: 58,  head: 2.4, rpm: 150, auto: false, mag: 6,  reload: 2.4, ads: 0.16, spread: 0.005,  move: 0.02,  kick: 0.045, bloom: 0.01,  pellets: 1, fs: 20, fe: 60,  fmin: 0.7,  speed: 1.0 },
-    smg:      { name: 'Viper SMG',    short: 'Viper',    cls: 'smg',     rk: 'mag',   dmg: 20,  head: 2.4, rpm: 820, auto: true,  mag: 30, reload: 1.9, ads: 0.16, spread: 0.016,  move: 0.012, kick: 0.009, bloom: 0.002, pellets: 1, fs: 10, fe: 40,  fmin: 0.55, speed: 1.0 },
-    shotgun:  { name: 'Breacher',     short: 'Breacher', cls: 'shotgun', rk: 'shell', dmg: 16,  head: 1.5, rpm: 86,  auto: false, mag: 7,  reload: 2.4, ads: 0.18, spread: 0.048,  move: 0.008, kick: 0.065, bloom: 0,     pellets: 9, fs: 7,  fe: 26,  fmin: 0.2,  speed: 0.97, shell: 0.36, pattern: true, kb: 5.5 },
-    m4:       { name: 'M4 Karabiner', short: 'M4',       cls: 'rifle',   rk: 'mag',   dmg: 30,  head: 3.4, rpm: 690, auto: true,  mag: 30, reload: 2.3, ads: 0.2,  spread: 0.005,  move: 0.045, kick: 0.011, bloom: 0.003, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.95 },
-    ak:       { name: 'AR-47',        short: 'AR-47',    cls: 'rifle',   rk: 'mag',   dmg: 35,  head: 4.0, rpm: 600, auto: true,  mag: 30, reload: 2.5, ads: 0.21, spread: 0.006,  move: 0.05,  kick: 0.015, bloom: 0.004, pellets: 1, fs: 25, fe: 70,  fmin: 0.8,  speed: 0.95 },
-    lmg:      { name: 'Brute LMG',    short: 'Brute',    cls: 'lmg',     rk: 'mag',   dmg: 31,  head: 3.0, rpm: 760, auto: true,  mag: 80, reload: 4.2, ads: 0.3,  spread: 0.014,  move: 0.06,  kick: 0.010, bloom: 0.002, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.85 },
-    scout:    { name: 'Scout',        short: 'Scout',    cls: 'sniper',  rk: 'mag',   dmg: 78,  head: 3.0, rpm: 50,  auto: false, mag: 10, reload: 2.6, ads: 0.25, spread: 0.0008, move: 0.05,  kick: 0.03,  bloom: 0,     pellets: 1, fs: 80, fe: 120, fmin: 0.9,  speed: 0.97, scope: 26, noscope: 0.035, bolt: true },
-    longbow:  { name: 'Longbow .50',  short: 'Longbow',  cls: 'sniper',  rk: 'mag',   dmg: 120, head: 3.0, rpm: 40,  auto: false, mag: 5,  reload: 3.2, ads: 0.32, spread: 0.0005, move: 0.09,  kick: 0.05,  bloom: 0,     pellets: 1, fs: 99, fe: 150, fmin: 0.95, speed: 0.86, scope: 16, noscope: 0.06, bolt: true },
+    pistol:   { name: 'P9 Pistole',   short: 'P9',       cls: 'pistol',  rk: 'mag',   dmg: 28,  head: 2.5, rpm: 420, auto: false, mag: 15, reload: 1.5, ads: 0.14, spread: 0.008,  move: 0.015, kick: 0.012, bloom: 0.004, pellets: 1, fs: 14, fe: 45,  fmin: 0.6,  speed: 1.0, pen: 0.25 },
+    revolver: { name: 'R8 Revolver',  short: 'R8',       cls: 'pistol',  rk: 'cyl',   dmg: 58,  head: 2.4, rpm: 150, auto: false, mag: 6,  reload: 2.4, ads: 0.16, spread: 0.005,  move: 0.02,  kick: 0.045, bloom: 0.01,  pellets: 1, fs: 20, fe: 60,  fmin: 0.7,  speed: 1.0, pen: 0.4 },
+    smg:      { name: 'Viper SMG',    short: 'Viper',    cls: 'smg',     rk: 'mag',   dmg: 20,  head: 2.4, rpm: 820, auto: true,  mag: 30, reload: 1.9, ads: 0.16, spread: 0.016,  move: 0.012, kick: 0.009, bloom: 0.002, pellets: 1, fs: 10, fe: 40,  fmin: 0.55, speed: 1.0, pen: 0.25 },
+    shotgun:  { name: 'Breacher',     short: 'Breacher', cls: 'shotgun', rk: 'shell', dmg: 16,  head: 1.5, rpm: 86,  auto: false, mag: 7,  reload: 2.4, ads: 0.18, spread: 0.048,  move: 0.008, kick: 0.065, bloom: 0,     pellets: 9, fs: 7,  fe: 26,  fmin: 0.2,  speed: 0.97, shell: 0.36, pattern: true, kb: 5.5, pen: 0.12 },
+    m4:       { name: 'M4 Karabiner', short: 'M4',       cls: 'rifle',   rk: 'mag',   dmg: 30,  head: 3.4, rpm: 690, auto: true,  mag: 30, reload: 2.3, ads: 0.2,  spread: 0.005,  move: 0.045, kick: 0.011, bloom: 0.003, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.95, pen: 0.45 },
+    ak:       { name: 'AR-47',        short: 'AR-47',    cls: 'rifle',   rk: 'mag',   dmg: 35,  head: 4.0, rpm: 600, auto: true,  mag: 30, reload: 2.5, ads: 0.21, spread: 0.006,  move: 0.05,  kick: 0.015, bloom: 0.004, pellets: 1, fs: 25, fe: 70,  fmin: 0.8,  speed: 0.95, pen: 0.55 },
+    lmg:      { name: 'Brute LMG',    short: 'Brute',    cls: 'lmg',     rk: 'mag',   dmg: 31,  head: 3.0, rpm: 760, auto: true,  mag: 80, reload: 4.2, ads: 0.3,  spread: 0.014,  move: 0.06,  kick: 0.010, bloom: 0.002, pellets: 1, fs: 25, fe: 70,  fmin: 0.75, speed: 0.85, pen: 0.6 },
+    scout:    { name: 'Scout',        short: 'Scout',    cls: 'sniper',  rk: 'mag',   dmg: 78,  head: 3.0, rpm: 50,  auto: false, mag: 10, reload: 2.6, ads: 0.25, spread: 0.0008, move: 0.05,  kick: 0.03,  bloom: 0,     pellets: 1, fs: 80, fe: 120, fmin: 0.9,  speed: 0.97, scope: 26, noscope: 0.035, bolt: true, pen: 0.5 },
+    longbow:  { name: 'Longbow .50',  short: 'Longbow',  cls: 'sniper',  rk: 'mag',   dmg: 120, head: 3.0, rpm: 40,  auto: false, mag: 5,  reload: 3.2, ads: 0.32, spread: 0.0005, move: 0.09,  kick: 0.05,  bloom: 0,     pellets: 1, fs: 99, fe: 150, fmin: 0.95, speed: 0.86, scope: 16, noscope: 0.06, bolt: true, pen: 0.9 },
     // Bogen: Maus halten = spannen (Schaden und Pfeilgeschwindigkeit wachsen mit der Spannung), loslassen = Schuss.
     // Pfeile fliegen als Geschoss mit Fallkurve (arrow = m/s bei voller Spannung), nach jedem Schuss wird neu eingelegt.
     bow:      { name: 'Jagdbogen',    short: 'Bogen',    cls: 'bow',     rk: 'arrow', dmg: 80,  head: 2.0, rpm: 75,  auto: false, mag: 1,  reload: 0.5, ads: 0.2,  spread: 0.0015, move: 0.02,  kick: 0,     bloom: 0,     pellets: 1, fs: 99, fe: 150, fmin: 1,    speed: 1.0, arrow: 68, drawT: 0.55 },
     sword:    { name: 'Langschwert',  short: 'Schwert',  cls: 'sword',   rk: 'none',  dmg: 75,  head: 1.0, rpm: 72,  auto: true,  mag: 0,  reload: 0,   ads: 0.2,  spread: 0,      move: 0,     kick: 0,     bloom: 0,     pellets: 1, fs: 9,  fe: 10,  fmin: 1,    speed: 1.08, melee: true, range: 3.0 },
     // Raketenwerfer (Werkzeug-Slot): Rakete als Geschoss, großer Schaden an Fahrzeugen. Quad-MG: nur für den Schützen auf dem Militär-Quad
     rpg:      { name: 'Raketenwerfer', short: 'RPG',    cls: 'launcher', rk: 'rocket', dmg: 120, head: 1.0, rpm: 40,  auto: false, mag: 1,  reload: 2.4, ads: 0.3,  spread: 0.003, move: 0.05, kick: 0,     bloom: 0,     pellets: 1, fs: 99, fe: 150, fmin: 1,    speed: 0.88, tool: true },
-    vmg:      { name: 'Quad-MG',      short: 'Quad-MG',  cls: 'lmg',     rk: 'none',  dmg: 22,  head: 1.5, rpm: 640, auto: true,  mag: 999, reload: 0,  ads: 0.2,  spread: 0.011, move: 0,    kick: 0,     bloom: 0,     pellets: 1, fs: 30, fe: 90,  fmin: 0.6,  speed: 1, mounted: true },
+    vmg:      { name: 'Quad-MG',      short: 'Quad-MG',  cls: 'lmg',     rk: 'none',  dmg: 22,  head: 1.5, rpm: 640, auto: true,  mag: 999, reload: 0,  ads: 0.2,  spread: 0.011, move: 0,    kick: 0,     bloom: 0,     pellets: 1, fs: 30, fe: 90,  fmin: 0.6,  speed: 1, mounted: true, pen: 0.35 },
     knife:    { name: 'Kampfmesser',  short: 'Messer',   cls: 'knife',   rk: 'none',  dmg: 55,  head: 1.0, rpm: 110, auto: true,  mag: 0,  reload: 0,   ads: 0.2,  spread: 0,      move: 0,     kick: 0,     bloom: 0,     pellets: 1, fs: 9,  fe: 10,  fmin: 1,    speed: 1.14, melee: true, range: 2.3 }
   };
+  // pen: Durchschlag in Metern Material (Wallbang); Holz/Glas zählen weniger, Beton/Stein mehr (siehe PEN_MAT)
   // Gun-Game-Leiter: jeder Kill = nächste Stufe, letzte Stufe = Messer-Kill zum Sieg
   // Killserien: Belohnungen nach 5/10/15/20 Kills ohne eigenen Tod (Zombies: 25/50/75/100 Zombies), Gun Game ohne Serien
   const STREAKS = [
@@ -44,12 +45,27 @@
   const TOOLS = {
     claymore: { n: 'Claymore', short: 'Claymore', d: 'Richtmine mit Stolperlaser – explodiert bei Gegnern oder Beschuss', count: 2 },
     mine:     { n: 'Panzermine', short: 'Mine', d: 'Auf den Boden legen – explodiert bei gegnerischen Fahrzeugen oder Beschuss', count: 2 },
-    rpg:      { n: 'Raketenwerfer', short: 'RPG', d: 'Eine Rakete geladen, zwei in Reserve – stark gegen Fahrzeuge und Gruppen', count: 3 }
+    rpg:      { n: 'Raketenwerfer', short: 'RPG', d: 'Eine Rakete geladen, zwei in Reserve – stark gegen Fahrzeuge und Gruppen', count: 3 },
+    molotov:  { n: 'Molotow', short: 'Molotow', d: 'Brandflasche – zerplatzt beim Aufprall und setzt den Boden 7 s in Brand', count: 2 },
+    sensor:   { n: 'Alarm-Sensor', short: 'Sensor', d: 'Erkennt Gegner im Umkreis von 9 m und zeigt sie deinem Team kurz durch Wände', count: 2 },
+    shield:   { n: 'Schutzschild', short: 'Schild', d: 'Aufstellbare Deckung – hält 400 Schaden aus, Kugeln gehen nicht durch', count: 1 },
+    hook:     { n: 'Enterhaken', short: 'Haken', d: 'Seil bis 30 m an Wand oder Dach schießen und dich hinziehen lassen', count: 3 }
   };
-  const TOOL_KEYS = ['claymore', 'mine', 'rpg'];
-  const toolOf = (mode, lo) => mode === 'gungame' || mode === 'bogen' || !lo ? null : lo.t;
+  const TOOL_KEYS = ['claymore', 'mine', 'rpg', 'molotov', 'sensor', 'shield', 'hook'];
+  // Werkzeug eines Spielers: Gun Game, Bogenmodus und Duell ohne; Suchen & Zerstören nur gekaufte (lo.zt)
+  const toolOf = (mode, lo) => mode === 'gungame' || mode === 'bogen' || mode === 'duel' || !lo ? null : mode === 'sd' ? lo.zt || null : lo.t;
   const GAD = { claymore: { r: 3.4, cos: 0.55, dmg: 140, R: 6.5, vdmg: 70 }, mine: { r: 1.7, dmg: 90, R: 4.5, vdmg: 330 },
-    rocket: { speed: 46, g: 2.2, R: 4.2, dmg: 125, vdmg: 270 }, life: 240 };
+    rocket: { speed: 46, g: 2.2, R: 4.2, dmg: 125, vdmg: 270 }, life: 240,
+    molotov: { speed: 17, R: 3.3, dur: 7, dps: 22 },
+    sensor: { r: 9, spot: 2.6, every: 500 },
+    shield: { hp: 400, w: 1.6, h: 1.3, d: 0.14, life: 90 },
+    hook: { range: 30, speed: 19, max: 1.7 } };
+  // Schutzschild als Kasten (achsparallel, quer zur Blickrichtung): g = { p, yaw }
+  function shieldBox(g) {
+    const T = GAD.shield, fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), alongX = Math.abs(fz) >= Math.abs(fx);
+    const hw = T.w / 2, hd = T.d / 2, x = g.p[0], z = g.p[2], y = g.p[1];
+    return alongX ? { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, y0: y, y1: y + T.h } : { x0: x - hd, x1: x + hd, z0: z - hw, z1: z + hw, y0: y, y1: y + T.h };
+  }
   // ------------------------------------------------------------- Fahrzeuge
   // Quads: Vorderseite -z, y = 0 am Boden. seats: Sitzart je Platz ('drive' Fahrer, 'ride' Beifahrer, 'gun' MG-Schütze)
   const VEH = {
@@ -133,7 +149,9 @@
     lo = lo && typeof lo === 'object' ? lo : {};
     const out = { p: PRIMARY.indexOf(lo.p) >= 0 ? lo.p : 'm4', s: SECONDARY.indexOf(lo.s) >= 0 ? lo.s : 'pistol', t: TOOL_KEYS.indexOf(lo.t) >= 0 ? lo.t : 'claymore', att: {}, skin: {} };
     // Zombie-Modus: gekaufte Waffen (Primär anfangs keine, Sekundär Pistole)
-    out.zp = PRIMARY.indexOf(lo.zp) >= 0 ? lo.zp : null; out.zs = SECONDARY.indexOf(lo.zs) >= 0 ? lo.zs : 'pistol';
+    // Suchen & Zerstören nutzt dieselben Felder für gekaufte Waffen, dazu zt = gekauftes Werkzeug; im Duell steht die Rundenwaffe in zp
+    out.zp = PRIMARY.indexOf(lo.zp) >= 0 || lo.zp === 'pistol' || lo.zp === 'revolver' ? lo.zp : null; out.zs = SECONDARY.indexOf(lo.zs) >= 0 ? lo.zs : 'pistol';
+    out.zt = TOOL_KEYS.indexOf(lo.zt) >= 0 ? lo.zt : null;
     if (lo.skin && typeof lo.skin === 'object') for (const k of Object.keys(WEAPONS)) { const F = FINISHES[lo.skin[k]]; if (F && (!F.only || F.only.includes(k))) out.skin[k] = lo.skin[k]; }
     for (const k of Object.keys(WEAPONS)) {
       const c = compat(k); if (!c) continue;
@@ -203,11 +221,42 @@
   const MODES = {
     gungame: { n: 'Gun Game', d: 'Zwei Kills = nächste Waffe. Messer-Kill auf der letzten Stufe gewinnt.', kpl: 2 },
     dm:      { n: 'Deathmatch', d: 'Freie Waffenwahl. Wer zuerst 40 Kills hat, gewinnt.', limit: 40, ffa: true },
+    sd:      { n: 'Suchen & Zerstören', d: 'Wie in CS: Angreifer legen die Bombe auf Platz A oder B, Verteidiger verhindern oder entschärfen sie. Jeder hat nur ein Leben pro Runde, Waffen kauft ihr zu Rundenbeginn mit Geld (Taste B). Nach 6 Runden werden die Seiten getauscht, wer zuerst 7 Runden gewinnt, gewinnt das Spiel. Nur auf Altstadt, Wüstendorf und Werk.', teams: true, rounds: true, maps: ['werk', 'stadt', 'wueste'] },
+    duel:    { n: 'Duell', d: 'Schnelle Runden mit nur einem Leben: Alle bekommen dieselbe Zufallswaffe, wer als Letzter steht, gewinnt die Runde. Wer zuerst 5 Runden gewinnt, gewinnt das Spiel. Zu zweit ein echtes 1-gegen-1.', ffa: true, rounds: true, maps: ['wueste', 'werk', 'stadt'] },
     bogen:   { n: 'Bogenschützen', d: 'Jeder gegen jeden, nur mit Jagdbogen und Langschwert – keine Granaten, keine Werkzeuge, keine Killserien. Bogen spannen = anlegen, Rechtsklick zoomt. Wer zuerst 25 Kills hat, gewinnt. Nur auf Altstadt und Wüstendorf.', limit: 25, ffa: true, arch: true, maps: ['stadt', 'wueste'] },
     zombies: { n: 'Zombies', d: 'Gemeinsam gegen Wellen von Zombies auf der Tankstelle. Kills bringen Coins – damit kauft ihr Waffen, Munition, Granaten, Medipacks und Geschütztürme (Taste B).', coop: true, map: 'tanke' },
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
-    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
+    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
+  // Suchen & Zerstören: Zeiten in Sekunden, Geld in $. Angreifer starten immer im Osten (x > 0), die Bombenplätze liegen im Westen.
+  const SD = { buy: 12, live: 105, bomb: 40, plant: 3.2, defuse: 7, kit: 3.5, post: 5, win: 7, half: 6, money0: 800, max: 9000,
+    kill: 300, winM: 3250, lossM: [1400, 1900, 2400, 2900, 3400], plantM: 300, defuseM: 300, boomR: 18, boomDmg: 450, buyLive: 15 };
+  // Duell: alle mit derselben Zufallswaffe, ein Leben, wer zuletzt steht, gewinnt die Runde
+  const DUEL = { prep: 3, live: 80, post: 4, win: 5, pool: ['pistol', 'revolver', 'smg', 'shotgun', 'm4', 'ak', 'lmg', 'scout', 'longbow', 'bow'] };
+  // Kaufmenü in Suchen & Zerstören (Taste B, nur in der Kaufzeit)
+  const SDSHOP = [
+    { id: 'w:revolver', cat: 'Pistolen', n: 'R8 Revolver', d: 'Hoher Schaden, 6 Schuss', c: 600 },
+    { id: 'w:pistol', cat: 'Pistolen', n: 'P9 Pistole', d: 'Standard – jede Runde gratis', c: 0 },
+    { id: 'w:sword', cat: 'Pistolen', n: 'Langschwert', d: 'Nahkampf statt Pistole', c: 400 },
+    { id: 'w:smg', cat: 'Gewehre', n: 'Viper SMG', d: 'Schnell und günstig', c: 1200 },
+    { id: 'w:shotgun', cat: 'Gewehre', n: 'Breacher', d: 'Schrotflinte für enge Ecken', c: 1100 },
+    { id: 'w:bow', cat: 'Gewehre', n: 'Jagdbogen', d: 'Lautlos, Pfeil mit Flugbahn', c: 1000 },
+    { id: 'w:scout', cat: 'Gewehre', n: 'Scout', d: 'Leichtes Scharfschützengewehr', c: 1700 },
+    { id: 'w:ak', cat: 'Gewehre', n: 'AR-47', d: 'Kopfschuss = tot', c: 2700 },
+    { id: 'w:m4', cat: 'Gewehre', n: 'M4 Karabiner', d: 'Präziser Allrounder', c: 3000 },
+    { id: 'w:longbow', cat: 'Gewehre', n: 'Longbow .50', d: 'Ein Treffer reicht fast immer', c: 4750 },
+    { id: 'w:lmg', cat: 'Gewehre', n: 'Brute LMG', d: '80 Schuss, schießt durch Wände', c: 5200 },
+    { id: 'armor', cat: 'Ausrüstung', n: 'Schutzweste', d: 'Halbiert erlittenen Schaden (100 Punkte)', c: 650 },
+    { id: 'kit', cat: 'Ausrüstung', n: 'Entschärfer-Set', d: 'Nur Verteidiger: entschärft in 3,5 statt 7 s', c: 400 },
+    { id: 'n:he', cat: 'Ausrüstung', n: 'HE-Granate', d: 'Flächenschaden (max. 1)', c: 300, max: 1 },
+    { id: 'n:flash', cat: 'Ausrüstung', n: 'Blendgranate', d: 'Blendet Gegner (max. 2)', c: 200, max: 2 },
+    { id: 'n:smoke', cat: 'Ausrüstung', n: 'Rauchgranate', d: 'Sichtschutz für 15 s (max. 1)', c: 300, max: 1 },
+    { id: 't:molotov', cat: 'Werkzeug', n: 'Molotow', d: 'Brandfläche, sperrt Wege', c: 400 },
+    { id: 't:claymore', cat: 'Werkzeug', n: 'Claymore', d: 'Stolperfalle für Flanken', c: 500 },
+    { id: 't:sensor', cat: 'Werkzeug', n: 'Alarm-Sensor', d: 'Zeigt Gegner in der Nähe', c: 300 },
+    { id: 't:shield', cat: 'Werkzeug', n: 'Schutzschild', d: 'Deckung zum Aufstellen', c: 800 },
+    { id: 't:hook', cat: 'Werkzeug', n: 'Enterhaken', d: 'Auf Dächer und Kisten', c: 600 }
+  ];
   // welche Waffe hält ein Spieler in einem Slot? 0 = Primär, 1 = Sekundär, 2 = Messer
   // ---------------------------------------------------------------- Zombies
   const ZTYPES = [
@@ -252,10 +301,11 @@
   function slotWeapon(mode, lvl, lo, slot, jugg) {
     if (mode === 'bogen') return slot === 0 ? 'bow' : slot === 1 ? 'sword' : null; // Bogenschützen: nur Bogen und Schwert
     if (slot === 2) return 'knife';
-    if (slot === 6) return mode !== 'gungame' && lo && lo.t === 'rpg' ? 'rpg' : null; // Werkzeug-Slot (nur der Raketenwerfer ist eine Waffe)
+    if (slot === 6) return mode !== 'gungame' && toolOf(mode, lo) === 'rpg' ? 'rpg' : null; // Werkzeug-Slot (nur der Raketenwerfer ist eine Waffe)
     if (slot === 9) return 'vmg';
     if (jugg && slot === 0) return 'lmg'; // Juggernaut trägt immer das MG
-    if (mode === 'zombies') return slot === 0 ? (lo && lo.zp) || null : slot === 1 ? (lo && lo.zs) || 'pistol' : null;
+    if (mode === 'zombies' || mode === 'sd') return slot === 0 ? (lo && lo.zp) || null : slot === 1 ? (lo && lo.zs) || 'pistol' : null;
+    if (mode === 'duel') return slot === 0 ? (lo && lo.zp) || 'pistol' : null; // Duell: nur die Rundenwaffe (+ Messer)
     if (mode === 'gungame') return slot === 0 ? LADDER[Math.max(0, Math.min(LADDER.length - 1, lvl | 0))] : null;
     if (!lo) return slot === 0 ? 'm4' : 'pistol';
     return slot === 0 ? lo.p : slot === 1 ? lo.s : null;
@@ -264,7 +314,8 @@
   const NADES = {
     he:    { name: 'HE-Granate',   fuse: 1.7, radius: 7.5, dmg: 115 },
     flash: { name: 'Blendgranate', fuse: 1.5 },
-    smoke: { name: 'Rauchgranate', fuse: 1.9, duration: 15, radius: 3.0 }
+    smoke: { name: 'Rauchgranate', fuse: 1.9, duration: 15, radius: 3.0 },
+    molo:  { name: 'Molotow', fuse: 2.6, impact: true } // Werkzeug: zerplatzt beim ersten Aufprall
   };
   const ZONE_MULT = [0, 1, 0.75]; // [Kopf -> Waffenwert, Körper, Beine]
   const PLAYER = { R: 0.3, H: 1.8, HC: 1.3, EYE: 1.62, EYEC: 1.12, STEP: 0.45, RUN: 6.2, JUMP: 6.8, G: 18 };
@@ -524,6 +575,7 @@
     for (const s of sp) { spawns.push([s[0], 1.5, s[1]]); spawns.push([-s[0], 1.5, -s[1]]); }
     return {
       HX, HZ, spawns, items: [[0, 1, -12.6], [0, 1, 12.6], [25.5, 3.6, -10], [-25.5, 3.6, 10]], apick: [[-17.25, 1, -8.25], [17.25, 1, 8.25], [12.25, 1, -5.75], [-12.25, 1, 5.75]], point: [0, 0, 0, 4.2],
+      sd: { sites: [[-18, -8, 3.6, 'A'], [-13, 8, 3.6, 'B']] },
       env: { sun: [0.45, 0.8, 0.35], sunCol: [3.3, 2.95, 2.4], ambT: [0.32, 0.37, 0.48], ambB: [0.26, 0.21, 0.15], fog: [0.88, 0.82, 0.7], fogD: 0.009, skyZ: [0.26, 0.48, 0.8], skyH: [0.9, 0.84, 0.72], sunC: [1, 0.9, 0.7], clouds: 0.35 }
     };
   }
@@ -1043,7 +1095,7 @@
     for (const s of spawnsHalf) { spawns.push([s[0], 2.4, s[1]]); spawns.push([-s[0], 2.4, -s[1]]); }
     const items = [[17.5, 4.4, -20], [-17.5, 4.4, 20], [35.5, 1, -11], [-35.5, 1, 11], [0, 1, -7.5], [0, 1, 7.5]];
     return {
-      HX, HZ, spawns, items, point: [0, 0.15, 0, 5.2], apick: [[-28.25, 1, -26.25], [28.25, 1, 26.25], [-21.75, 1, -6.25], [21.75, 1, 6.25], [-9.75, 1, -23.25], [9.75, 1, 23.25]],
+      HX, HZ, spawns, items, point: [0, 0.15, 0, 5.2], sd: { sites: [[-16, -20, 4.5, 'A'], [-27, 14, 4.5, 'B']] }, apick: [[-28.25, 1, -26.25], [28.25, 1, 26.25], [-21.75, 1, -6.25], [21.75, 1, 6.25], [-9.75, 1, -23.25], [9.75, 1, 23.25]],
       env: { sun: [-0.55, 0.6, 0.48], sunCol: [3.3, 2.65, 1.9], ambT: [0.27, 0.33, 0.46], ambB: [0.17, 0.15, 0.13], fog: [0.74, 0.75, 0.79], fogD: 0.0075, skyZ: [0.3, 0.5, 0.82], skyH: [0.86, 0.82, 0.78], sunC: [1, 0.82, 0.58], clouds: 0.5 }
     };
   }
@@ -2042,9 +2094,142 @@
     };
   }
 
+  // ------------------------------------------------------ Karte 6: Werk
+  // Industriegelände im CS-Stil (nicht symmetrisch): Angreifer starten im Osten (Laderampe), Verteidiger im Westen.
+  // Drei Wege nach Westen: „Lange A“ im Norden, „Mitte“ zwischen den Hallen, „Gleis B“ im Süden.
+  // Bombenplatz A liegt im Nordwesten (Kistenlager), B im Südwesten (Containerhof). Zwischen beiden: Werkstatt mit Durchgang.
+  function buildWerk(K) {
+    const { B, D } = K, HX = 40, HZ = 30, M = MAT;
+    const C = {
+      asph: [0.3, 0.3, 0.32], pad: [0.46, 0.46, 0.45], wall: [0.62, 0.62, 0.6], wall2: [0.5, 0.51, 0.52], brick: [0.56, 0.33, 0.25], brick2: [0.47, 0.3, 0.24],
+      shed: [0.47, 0.52, 0.56], roof: [0.36, 0.38, 0.4], trim: [0.82, 0.8, 0.74], glass: [0.16, 0.22, 0.28], dark: [0.12, 0.12, 0.13], metal: [0.4, 0.42, 0.45],
+      wood: [0.6, 0.43, 0.24], woodD: [0.42, 0.29, 0.16], yel: [0.92, 0.72, 0.12], mark: [0.95, 0.92, 0.8], rail: [0.35, 0.3, 0.27], sleeper: [0.33, 0.24, 0.16],
+      cR: [0.66, 0.22, 0.16], cB: [0.18, 0.36, 0.58], cG: [0.27, 0.47, 0.3], cY: [0.84, 0.6, 0.14], cW: [0.82, 0.82, 0.8], lamp: [1, 0.86, 0.55]
+    };
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
+    // Betonflächen (nur Optik)
+    D(-38, -29, -12, -9, 0, 0.02, C.pad, M.concrete); D(-38, 9, -12, 29, 0, 0.02, C.pad, M.concrete); D(18, -12, 39, 12, 0, 0.02, C.pad, M.concrete);
+    // ---- Außenmauer mit Pfeilern und Stacheldraht-Andeutung
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 6, C.wall, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 6, C.wall, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 6, C.wall, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 6, C.wall, M.concrete);
+    for (let x = -36; x <= 36; x += 8) { D(x - 0.35, -HZ, x + 0.35, -HZ + 0.25, 0, 6.2, C.wall2, M.concrete); D(x - 0.35, HZ - 0.25, x + 0.35, HZ, 0, 6.2, C.wall2, M.concrete); }
+    for (let z = -24; z <= 24; z += 8) { D(-HX, z - 0.35, -HX + 0.25, z + 0.35, 0, 6.2, C.wall2, M.concrete); D(HX - 0.25, z - 0.35, HX, z + 0.35, 0, 6.2, C.wall2, M.concrete); }
+    D(-HX - 1, -HZ - 1, HX + 1, -HZ, 6, 6.08, C.dark, M.metal); D(-HX - 1, HZ, HX + 1, HZ + 1, 6, 6.08, C.dark, M.metal);
+    // ---- Hallen (fest), mit Fensterbändern, Dachkante und Lüftern
+    const hall = (x0, z0, x1, z1, h, col, mat, sides) => {
+      B(x0, z0, x1, z1, 0, h, col, mat);
+      D(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, h, h + 0.35, C.trim, M.concrete);
+      D(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, 0, 0.5, C.wall2, M.concrete);
+      for (const sd of sides) { // Fensterband auf den genannten Seiten (n, s, w, o)
+        if (sd === 'n' || sd === 's') { const z = sd === 'n' ? z0 - 0.04 : z1; for (let x = x0 + 1.5; x < x1 - 2; x += 3.2) D(x, z, x + 2.2, z + 0.04, h - 2.2, h - 0.9, C.glass, M.glass); }
+        else { const x = sd === 'w' ? x0 - 0.04 : x1; for (let z = z0 + 1.5; z < z1 - 2; z += 3.2) D(x, z, x + 0.04, z + 2.2, h - 2.2, h - 0.9, C.glass, M.glass); }
+      }
+    };
+    hall(-12, -22, 14, -8, 7.5, C.brick, M.brick, ['n', 's', 'w', 'o']);       // Halle Nord
+    hall(-12, 8, 14, 18, 7, C.shed, M.metal, ['n', 's', 'w', 'o']);            // Halle Süd
+    D(-4, -19, 0, -15, 7.85, 9, C.metal, M.metal); D(4, -19, 8, -15, 7.85, 8.6, C.metal, M.metal); D(-2.6, -17.6, -1.4, -16.4, 9, 11.5, C.wall2, M.concrete); // Lüfter, Schornstein
+    D(-6, 11, -2, 15, 7.35, 8.2, C.metal, M.metal);
+    // Rolltore (Deko) an den Hallen
+    D(2, -8.04, 7, -8, 0, 4.2, C.wall2, M.metal); D(-6, 7.96, -1, 8, 0, 4.2, C.wall2, M.metal);
+    for (let y = 0.4; y < 4.2; y += 0.45) { D(2, -8.07, 7, -8.04, y, y + 0.05, C.dark, M.metal); D(-6, 8, -1, 8.03, y, y + 0.05, C.dark, M.metal); }
+    // ---- Werkstatt zwischen A und B (zwei Blöcke, Durchgang in der Mitte), flaches Dach
+    hall(-24, -7, -15, -2, 4.2, C.wall, M.plaster, ['n', 'o']); hall(-24, 2, -15, 7, 4.2, C.wall, M.plaster, ['s', 'o']);
+    D(-24.3, -2.3, -14.7, 2.3, 3.6, 3.85, C.roof, M.metal); // Vordach über dem Durchgang
+    for (const z of [-2.15, 2]) D(-15.2, z, -15.05, z + 0.15, 0, 3.6, C.dark, M.metal);
+    // ---- Container (fest): Länge len entlang x (ax 'x') oder z, mit Rippen und Türen
+    const cont = (x, z, len, ax, col, y0) => {
+      y0 = y0 || 0; const hw = 1.2, hl = len / 2, h = 2.6;
+      const r = ax === 'x' ? [x - hl, z - hw, x + hl, z + hw] : [x - hw, z - hl, x + hw, z + hl];
+      B(r[0], r[1], r[2], r[3], y0, y0 + h, col, M.metal);
+      const dk = col.map(v => v * 0.75);
+      for (let u = -hl + 0.5; u < hl - 0.3; u += 0.6) {
+        if (ax === 'x') { D(x + u - 0.06, z - hw - 0.03, x + u + 0.06, z + hw + 0.03, y0 + 0.1, y0 + h - 0.1, dk, M.metal); }
+        else D(x - hw - 0.03, z + u - 0.06, x + hw + 0.03, z + u + 0.06, y0 + 0.1, y0 + h - 0.1, dk, M.metal);
+      }
+      if (ax === 'x') { D(r[0], r[1], r[2], r[3], y0 + h - 0.02, y0 + h + 0.03, dk, M.metal); D(r[2], z - 0.05, r[2] + 0.03, z + 0.05, y0 + 0.2, y0 + h - 0.2, C.dark, M.metal); }
+      else { D(r[0], r[1], r[2], r[3], y0 + h - 0.02, y0 + h + 0.03, dk, M.metal); D(x - 0.05, r[3], x + 0.05, r[3] + 0.03, y0 + 0.2, y0 + h - 0.2, C.dark, M.metal); }
+    };
+    // ---- Holzkisten (fest), mit Rahmen
+    const crate = (x, z, sz, h, y0) => {
+      y0 = y0 || 0; h = h || sz; const e = 0.08, o = 0.012, d = C.woodD;
+      B(x - sz / 2, z - sz / 2, x + sz / 2, z + sz / 2, y0, y0 + h, C.wood, M.wood);
+      const x0 = x - sz / 2, x1 = x + sz / 2, z0 = z - sz / 2, z1 = z + sz / 2;
+      for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) D(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y0 + h - 0.004, d, M.wood);
+      for (const yy of [y0 + 0.004, y0 + h / 2 - e / 2, y0 + h - e]) D(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, M.wood);
+    };
+    // Paletten (niedrig, man kann drauf)
+    const pallet = (x, z, ax) => { const a = ax === 'x' ? [0.6, 0.5] : [0.5, 0.6]; B(x - a[0], z - a[1], x + a[0], z + a[1], 0, 0.15, C.woodD, M.wood); };
+    // Lkw-Anhänger (fest) mit Rädern
+    const truck = (x, z, ax, col) => {
+      const hl = 4, hw = 1.25, r = ax === 'x' ? [x - hl, z - hw, x + hl, z + hw] : [x - hw, z - hl, x + hw, z + hl];
+      B(r[0], r[1], r[2], r[3], 1.0, 3.9, col, M.metal); B(r[0] + 0.3, r[1] + 0.3, r[2] - 0.3, r[3] - 0.3, 0, 1.0, C.dark, M.metal);
+      for (const u of [-2.8, -1.6, 2.4]) for (const sg of [-1, 1]) { const cx = ax === 'x' ? x + u : x + sg * (hw - 0.15), cz = ax === 'x' ? z + sg * (hw - 0.15) : z + u; D(cx - 0.45, cz - 0.16, cx + 0.45, cz + 0.16, 0, 0.9, [0.08, 0.08, 0.08], M.plain); }
+    };
+    // ---- Lange A (Norden): Container als Deckung, Gleis-Andeutung
+    cont(-2, -26, 6, 'x', C.cR); cont(12, -27.2, 6, 'x', C.cB); cont(12, -27.2, 6, 'x', C.cG, 2.6); cont(26, -24, 6, 'z', C.cY);
+    crate(5, -24.2, 1.2); crate(20, -28.6, 1.1); pallet(-8, -28, 'x');
+    // ---- Mitte: Container quer, Kisten, Leitwände
+    cont(7, 0, 6, 'z', C.cW); crate(-3, 3.5, 1.2); crate(-3, 3.5, 1.0, 1.0, 1.2); crate(-5, -4, 1.1);
+    B(16, -5.5, 16.6, -1.5, 0, 1.05, C.wall2, M.concrete); B(16, 1.5, 16.6, 5.5, 0, 1.05, C.wall2, M.concrete);
+    // ---- Gleis B (Süden): Schienen, Waggon, Prellbock
+    for (const z of [23.2, 24.8]) D(-38, z - 0.06, 38, z + 0.06, 0, 0.14, C.rail, M.metal);
+    for (let x = -37.5; x < 38; x += 1.2) D(x - 0.15, 22.6, x + 0.15, 25.4, 0, 0.07, C.sleeper, M.wood);
+    // Güterwagen (fest) mitten auf dem Gleis: Deckung, unten durchschauen geht nicht
+    B(-2, 22.6, 12, 25.4, 0.9, 4.0, C.brick2, M.metal); B(-1.5, 23, 11.5, 25, 0, 0.9, C.dark, M.metal);
+    for (let x = -1.5; x < 12; x += 1.4) { D(x, 22.56, x + 0.1, 22.6, 1, 3.9, C.dark, M.metal); D(x, 25.4, x + 0.1, 25.44, 1, 3.9, C.dark, M.metal); }
+    D(-2.2, 22.4, 12.2, 25.6, 4.0, 4.15, C.roof, M.metal);
+    B(-37.5, 22.5, -36.5, 25.5, 0, 1.2, C.yel, M.metal); // Prellbock
+    crate(20, 20.5, 1.2); crate(21.3, 20.5, 1.2, 0.9); B(28, 19, 28.6, 22, 0, 1.05, C.wall2, M.concrete);
+    // ---- Laderampe Ost (Angreifer): Rampe, Lkw, Paletten
+    B(36, -12, 40, 12, 0, 1.2, C.wall2, M.concrete); // Laderampe an der Ostmauer (begehbar über Treppe)
+    for (let i = 0; i < 4; i++) B(34 + i * 0.5, -1.5, 34.5 + i * 0.5, 1.5, 0, 0.3 * (i + 1), C.wall, M.concrete);
+    truck(26, -11, 'x', C.cB); truck(25, 12, 'x', C.cW);
+    pallet(31, -6, 'z'); pallet(31, 6, 'z'); crate(22, -3.2, 1.2); crate(22, 4, 1.1);
+    // ---- Platz A (Nordwesten): Kistenlager, Podest
+    crate(-26, -19, 2.4); crate(-26, -19, 1.2, 1.2, 2.4); crate(-21, -14.5, 1.2); crate(-19.8, -14.5, 1.2, 0.9);
+    crate(-31, -24.5, 1.2); crate(-31, -23.3, 1.2); crate(-17, -24, 1.2, 1.2); crate(-17, -24, 1.0, 1.0, 1.2);
+    B(-37, -28.5, -33, -23, 0, 1.1, C.wall2, M.concrete); // Podest in der Ecke
+    cont(-33, -13, 6, 'x', C.cG);
+    // ---- Platz B (Südwesten): Containerhof
+    cont(-30, 15, 6, 'z', C.cR); cont(-30, 15, 6, 'z', C.cB, 2.6); cont(-21, 26.5, 6, 'x', C.cY);
+    crate(-25, 13.2, 1.2); crate(-23.8, 13.2, 1.2, 0.9); crate(-18, 19, 1.2); crate(-34.5, 25, 1.2, 1.2); crate(-35.7, 25, 1.2, 1.0);
+    B(-36.5, 9, -35.9, 12.5, 0, 1.05, C.wall2, M.concrete);
+    // ---- Verteidiger-Spawn (Westen): Sandsäcke
+    B(-29, -4.5, -28.4, -1.5, 0, 1.0, [0.62, 0.55, 0.4], M.sand); B(-29, 1.5, -28.4, 4.5, 0, 1.0, [0.62, 0.55, 0.4], M.sand);
+    // ---- Bodenmarkierungen der Bombenplätze (gelber Rahmen + Buchstabe)
+    const site = (x, z, R, L) => {
+      for (const [a, b, c, d] of [[x - R, z - R, x + R, z - R + 0.18], [x - R, z + R - 0.18, x + R, z + R], [x - R, z - R, x - R + 0.18, z + R], [x + R - 0.18, z - R, x + R, z + R]]) D(a, b, c, d, 0, 0.03, C.yel, M.mark);
+      const seg = (x0, z0, x1, z1) => D(x + x0, z + z0, x + x1, z + z1, 0, 0.035, C.mark, M.mark);
+      if (L === 'A') { seg(-0.9, -1.2, -0.65, 1.2); seg(0.65, -1.2, 0.9, 1.2); seg(-0.9, -1.2, 0.9, -0.95); seg(-0.9, -0.1, 0.9, 0.15); }
+      else { seg(-0.9, -1.2, -0.65, 1.2); seg(-0.9, -1.2, 0.6, -0.95); seg(-0.9, -0.12, 0.6, 0.12); seg(-0.9, 0.95, 0.6, 1.2); seg(0.55, -1.0, 0.85, -0.15); seg(0.55, 0.15, 0.85, 1.0); }
+    };
+    site(-24, -21.5, 4.6, 'A'); site(-24, 21, 4.6, 'B');
+    // ---- Lampenmasten und Leitern-Andeutung
+    for (const [x, z] of [[-14, -27], [16, -27], [-14, 27], [16, 27], [33, -13], [33, 13], [-37, 0]]) {
+      D(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0, 7, C.metal, M.metal); D(x - 0.5, z - 0.12, x + 0.5, z + 0.12, 7, 7.15, C.metal, M.metal); D(x - 0.4, z - 0.1, x + 0.4, z + 0.1, 6.85, 7, C.lamp, M.lamp);
+    }
+    // ---- Hintergrund: Schornsteine, Kran, Lagerhäuser außerhalb (nur Deko)
+    D(-60, -70, -20, -40, 0, 14, C.brick2, M.brick); D(10, -80, 60, -45, 0, 11, C.shed, M.metal); D(-70, 40, -25, 75, 0, 12, C.shed, M.metal); D(20, 45, 70, 80, 0, 16, C.brick, M.brick);
+    for (const [x, z, h] of [[-45, -55, 34], [-35, -58, 30], [45, 60, 38]]) { D(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 0, h, C.brick2, M.brick); D(x - 1.9, z - 1.9, x + 1.9, z + 1.9, h - 1.2, h - 0.6, C.dark, M.metal); }
+    D(56, -6, 58, -4, 0, 30, C.yel, M.metal); D(30, -5.6, 72, -4.4, 29, 31, C.yel, M.metal); D(40, -5.2, 40.4, -4.8, 18, 29, C.dark, M.metal);
+    D(-200, -170, 200, 170, -1.4, -0.06, C.asph, M.asphalt);
+    const spawns = [
+      [34, 0, -5, 'b0'], [34, 0, 0, 'b0'], [34, 0, 5, 'b0'], [37.5, 1.3, -3, 'b0'], [37.5, 1.3, 3, 'b0'], [31, 0, -2.5, 'b0'], [31, 0, 2.5, 'b0'], [37.5, 1.3, 8, 'b0'],
+      [-34, 0, -3, 'b1'], [-34, 0, 3, 'b1'], [-37, 0, 0, 'b1'], [-31, 0, -4.5, 'b1'], [-31, 0, 4.5, 'b1'], [-37, 0, 5.5, 'b1'], [-37, 0, -5.5, 'b1'], [-32, 0, 0, 'b1'],
+      // weitere Spawns für Deathmatch/Duell (ohne Teamzuordnung)
+      [20, 0, -26, 'f'], [-4, 0, -28.5, 'f'], [-24, 0, -11, 'f'], [-3, 0, -6, 'f'], [10, 0, 5.5, 'f'], [-24, 0, 10.5, 'f'], [-8, 0, 21, 'f'], [18, 0, 27, 'f'], [27, 0, 0, 'f'], [-13.5, 0, 0, 'f']
+    ];
+    return {
+      HX, HZ, spawns, items: [[0, 1, -24.5], [2, 1, 20.5], [-20, 1, 0], [24, 1, 0]], point: [-1, 0, 0, 4.5],
+      sd: { sites: [[-24, -21.5, 4.6, 'A'], [-24, 21, 4.6, 'B']] },
+      env: { sun: [0.6, 0.62, -0.42], sunCol: [3.1, 2.8, 2.35], ambT: [0.3, 0.35, 0.45], ambB: [0.2, 0.19, 0.17], fog: [0.75, 0.75, 0.74], fogD: 0.0085, skyZ: [0.32, 0.47, 0.72], skyH: [0.84, 0.82, 0.78], sunC: [1, 0.88, 0.66], clouds: 0.6 }
+    };
+  }
+
   const MAPS = {
     stadt:  { n: 'Altstadt', d: 'Große Stadtkarte mit Häusern, Straßen und Platz', build: buildStadt },
     wueste: { n: 'Wüstendorf', d: 'Kleine, schnelle Karte', build: buildWueste },
+    werk:   { n: 'Werk', d: 'Industriegelände im CS-Stil: drei Wege, zwei Bombenplätze', build: buildWerk },
     land:   { n: 'Küstenland', d: 'Große Karte mit Hügeln, Dorf, zwei Stützpunkten, Bahnhof und Hafen – fünf Eroberungspunkte', build: buildLand },
     range:  { n: 'Schießstand', d: 'Übungsplatz mit Zielscheiben', build: buildRange, hidden: true },
     tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true }
@@ -2096,7 +2281,7 @@
   }
   function setMap(id) {
     if (!MAPS[id]) id = 'stadt';
-    boxes = []; deco = []; props = []; hid = 0;
+    boxes = []; deco = []; props = []; hid = 0; dyn = [];
     const res = MAPS[id].build(makeCtx());
     hid = 0;
     MAP.id = id; MAP.name = MAPS[id].n; MAP.boxes = boxes; MAP.deco = deco; MAP.props = props;
@@ -2120,6 +2305,8 @@
     MAP.points.forEach(P => { if (res.terrain && P[1] === undefined) P[1] = groundAt(P[0], 60, P[2]); });
     MAP.items = res.items.map(s => [s[0], groundAt(s[0], s[1], s[2]), s[2]]);
     MAP.apick = (res.apick || []).map(s => [s[0], groundAt(s[0], s[1], s[2]), s[2]]); // Spezialpfeile (Bogenmodus)
+    // Suchen & Zerstören: Bombenplätze [x, z, Radius, Kürzel] (Höhe vom Boden)
+    MAP.sd = res.sd ? { sites: res.sd.sites.map(q => [q[0], q[1], q[2], q[3], groundAt(q[0], 30, q[1])]) } : null;
     MAP.vehicles = (res.vehicles || []).map((v, i) => ({ id: i + 1, k: v.k, team: v.team, yaw: v.yaw, p: [v.p[0], groundAt(v.p[0], 40, v.p[1]), v.p[1]] }));
     return MAP;
   }
@@ -2129,6 +2316,11 @@
   // Raster über alle Kästen (8-m-Zellen) – Strahlen laufen per DDA nur durch die getroffenen Zellen,
   // Kollision prüft nur die Nachbarzellen. Wichtig für große Karten mit vielen Kästen.
   let grid = null;
+  // Dynamische Kästen (aufgestellte Schutzschilde): gid -> Kasten. Host und Client tragen sie über Nachrichten ein (gleiche ID = gleicher Kasten).
+  let dyn = [];
+  function dynSet(gid, b) { dynDel(gid); dyn.push(Object.assign({ gid, nopen: true, m: MAT.metal, c: [0.3, 0.32, 0.34] }, b)); }
+  function dynDel(gid) { dyn = dyn.filter(b => b.gid !== gid); }
+  function dynClear() { dyn = []; }
   function buildBoxGrid() {
     if (!boxes.length) { grid = null; return; }
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -2159,7 +2351,7 @@
   }
   // Strahl gegen alle Map-Boxen (und das Gelände). Liefert {t, ax, sg} (Achse/Vorzeichen der Normalen) oder null.
   function rayBoxes(ox, oy, oz, dx, dy, dz, maxT) {
-    let best = maxT, bax = -1, bsg = 0;
+    let best = maxT, bax = -1, bsg = 0, bb = null;
     const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
     const test = b => {
       let t1 = (b.x0 - ox) * ix, t2 = (b.x1 - ox) * ix, tmin, tmax, ax = 0, sg;
@@ -2175,8 +2367,9 @@
       if (t1 > tmin) { tmin = t1; ax = 2; sg = sz; }
       if (t2 < tmax) tmax = t2;
       if (tmin > tmax || tmin < 0 || tmin >= best) return;
-      best = tmin; bax = ax; bsg = sg;
+      best = tmin; bax = ax; bsg = sg; bb = b;
     };
+    for (let i = 0; i < dyn.length; i++) test(dyn[i]); // aufgestellte Schutzschilde
     const G = grid;
     if (!G) for (let i = 0; i < boxes.length; i++) test(boxes[i]);
     else {
@@ -2199,8 +2392,8 @@
         }
       }
     }
-    if (terr) { const tt = rayTerrain(ox, oy, oz, dx, dy, dz, best); if (tt >= 0 && tt < best) { best = tt; bax = 1; bsg = 1; } }
-    return bax < 0 ? null : { t: best, ax: bax, sg: bsg };
+    if (terr) { const tt = rayTerrain(ox, oy, oz, dx, dy, dz, best); if (tt >= 0 && tt < best) { best = tt; bax = 1; bsg = 1; bb = null; } }
+    return bax < 0 ? null : { t: best, ax: bax, sg: bsg, b: bb };
   }
   function rayAABB(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
     let tmin = -Infinity, tmax = Infinity, t1, t2;
@@ -2251,6 +2444,37 @@
     if (d < 0.01) return true;
     return !rayBoxes(a[0], a[1], a[2], dx / d || 1e-9, dy / d || 1e-9, dz / d || 1e-9, d - 0.05);
   }
+  // ---- Durchschuss (Wallbang): Kugeln gehen durch dünne Wände, Kisten und Autos, verlieren dabei Schaden.
+  // Wirksame Dicke = Weg durch das Material / Faktor (Holz und Glas sind leicht, Beton und Stein schwer).
+  // Liefert { t: wo die Kugel stoppt (oder maxT), walls: [[Eintritt, Austritt], ...], mul: Schadensfaktor, hit: Strahltreffer am Stopp oder null }.
+  const PEN_MAT = { 7: 2.8, 9: 3, 8: 0.8, 2: 1, 14: 1, 0: 1, 3: 0.65, 4: 0.55, 10: 0.45, 11: 1.2, 13: 1.5, 6: 0.8 };
+  function boxExit(b, ox, oy, oz, dx, dy, dz) {
+    const ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+    return Math.min(Math.max((b.x0 - ox) * ix, (b.x1 - ox) * ix), Math.max((b.y0 - oy) * iy, (b.y1 - oy) * iy), Math.max((b.z0 - oz) * iz, (b.z1 - oz) * iz));
+  }
+  function penTrace(ox, oy, oz, dx, dy, dz, maxT, pen) {
+    const walls = []; let start = 0, mul = 1;
+    for (;;) {
+      const h = rayBoxes(ox + dx * start, oy + dy * start, oz + dz * start, dx, dy, dz, maxT - start);
+      if (!h) return { t: maxT, walls, mul, hit: null };
+      const t0 = start + h.t;
+      if (!pen || !h.b || h.b.inv || h.b.nopen || walls.length >= 2) return { t: t0, walls, mul, hit: h };
+      let t1 = t0, eff = 0, cur = h.b, ok = true;
+      for (let k = 0; k < 5 && cur; k++) { // zusammenhängende Kästen gelten als eine Wand
+        const ex = Math.max(t1, boxExit(cur, ox, oy, oz, dx, dy, dz));
+        eff += (ex - t1) / (PEN_MAT[cur.m] || 1); t1 = ex;
+        if (eff > pen) { ok = false; break; }
+        const h2 = rayBoxes(ox + dx * (t1 + 0.003), oy + dy * (t1 + 0.003), oz + dz * (t1 + 0.003), dx, dy, dz, 0.06);
+        if (!h2) cur = null;
+        else if (!h2.b || h2.b.inv || h2.b.nopen) { ok = false; break; }
+        else { cur = h2.b; t1 += 0.003 + h2.t; }
+      }
+      if (!ok || cur || t1 >= maxT) return { t: t0, walls, mul, hit: h };
+      if (terr && oy + dy * t1 < terrainH(ox + dx * t1, oz + dz * t1)) return { t: t0, walls, mul, hit: h };
+      mul *= 0.15 + 0.8 * (1 - eff / pen);
+      walls.push([t0, t1]); start = t1 + 0.005;
+    }
+  }
   function segSphere(a, b, c, r) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
     const l2 = dx * dx + dy * dy + dz * dz;
@@ -2262,12 +2486,14 @@
   function collide(x, y, z, h, r) {
     r = r || PLAYER.R;
     let res = null;
-    nearBoxes(x - r, z - r, x + r, z + r, b => {
+    const f = b => {
       if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && y + h > b.y0 && y < b.y1) {
         if (!res) res = { top: b.y1, bot: b.y0, box: b };
         else { if (b.y1 > res.top) res.top = b.y1; if (b.y0 < res.bot) res.bot = b.y0; }
       }
-    });
+    };
+    nearBoxes(x - r, z - r, x + r, z + r, f);
+    for (let i = 0; i < dyn.length; i++) f(dyn[i]);
     if (terr) {
       const th = terrainTop(x, z, r);
       if (y < th - 0.001) { if (!res) res = { top: th, bot: -1e9, terr: true }; else if (th > res.top) res.top = th; }
@@ -2275,6 +2501,7 @@
     return res;
   }
   function pointSolid(x, y, z, r) {
+    for (let i = 0; i < dyn.length; i++) { const b = dyn[i]; if (x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1 && z + r > b.z0 && z - r < b.z1) return true; }
     if (nearBoxes(x - r, z - r, x + r, z + r, b => x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1 && z + r > b.z0 && z - r < b.z1)) return true;
     return !!terr && y - r < terrainH(x, z);
   }
@@ -2315,6 +2542,7 @@
     ZTYPES, TURRETS, ZSHOP,
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,
-    rayBoxes, rayPlayer, losClear, segSphere, collide, pointSolid, stepNade, falloff, zoneMult
+    rayBoxes, rayPlayer, losClear, segSphere, collide, pointSolid, stepNade, falloff, zoneMult,
+    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace
   };
 });
