@@ -3,7 +3,7 @@
 Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pages** liegt das Spiel unter einer festen Adresse im Netz: Einer klickt auf **Spiel erstellen**, schickt den Link herum, alle anderen klicken nur noch auf **Beitreten** – keine Installation, kein Server, kein Account.
 
 - **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, Messer-Kill auf der letzten Stufe gewinnt), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
-- **Karten:** **Werk** (Industriegelände im CS-Stil mit drei Wegen und zwei Bombenplätzen), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
+- **Karten:** **Werk** (Industriegelände im CS-Stil: A-Lang, begehbare Lagerhalle mit Hochregalen, Mitte mit Pförtnerhaus, Gleis B mit begehbarem Güterwagen, Werkstätten mit Fenstern), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius, Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
 - **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen** und **Langschwert**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
 - **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
@@ -13,7 +13,8 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **News im Hauptmenü:** Neben dem Menü stehen die Neuerungen der letzten zwei Updates (Daten in `NEWS` in game.js – bei jedem Update oben einen Eintrag einfügen, der älteste fällt weg)
 - **Werkzeug-Slot (Taste T):** Claymore, Panzermine (beide können angeschossen und gesprengt werden), Raketenwerfer, Molotow, Alarm-Sensor, Schutzschild oder Enterhaken – im Loadout wählbar
 - **Wallbang:** Kugeln gehen durch dünne Wände, Holzkisten und Autos – mit weniger Schaden, je nach Waffe und Material
-- **Killcam & Zuschauen:** Nach dem Tod zeigt die Killcam die letzten Sekunden aus Sicht des Gegners; in Rundenmodi schaust du danach Mitspielern über die Schulter
+- **Killcam & Zuschauen:** Nach dem Tod zeigt die Killcam die letzten Sekunden aus Sicht des Gegners – mit seiner Waffe in der Hand, Rückstoß, Mündungsfeuer und Zielfernrohr; in Rundenmodi schaust du danach Mitspielern über die Schulter
+- **Bewegung:** Sprinten, Rutschen, an Kanten hochziehen, über niedrige Hindernisse flanken, **durch Fenster hechten** und Wandsprung – alles mit der Sprungtaste
 - **Minikarte** oben links (Mitspieler, Bombenplätze, Punkte; Gegner nur, wenn sie laut schießen oder markiert sind) und **Kartenabstimmung** am Spielende (Taste 1–3)
 - **Einstellungen:** Fadenkreuz (Farbe, Länge, Dicke, Abstand, Punkt, Umriss, dynamisch), eigene Empfindlichkeit für Zielen und Zielfernrohr, **Tasten frei belegen**, Killcam und Minikarte an/aus
 - **Fahrzeuge auf Küstenland:** ziviles Quad (Fahrer + Beifahrer) und Militär-Quad mit drehbarem MG auf der Ladefläche, das ein zweiter Spieler bedient
@@ -54,6 +55,8 @@ Du brauchst nur einen kostenlosen GitHub-Account.
 3. **Freunde treten bei:** Link öffnen (oder im Startmenü den Code eintippen), Namen eingeben, **Beitreten** – sie erscheinen sofort in der Lobby.
 4. **Spiel starten:** Der Host drückt **Spiel starten**. Nach Rundenende geht es automatisch zurück in die Lobby; der Host kann auch jederzeit über **Esc → Zurück zur Lobby** abbrechen. Verlässt der Host das Spiel, ist es für alle vorbei; beim eigenen Node-Server übernimmt der nächste Spieler die Lobby.
 
+**Gleiche Version:** Alle müssen dieselbe Spielversion haben. GitHub Pages hält Dateien bis zu 10 Minuten im Cache – hat jemand nach einem Update noch die alte Version, lehnt der Host den Beitritt ab und oben erscheint ein Hinweis mit **Jetzt neu laden**. Das Startmenü prüft außerdem alle zwei Minuten, ob es eine neuere Version gibt.
+
 **Allein gegen Bots** öffnet dieselbe Lobby nur für dich. Willst du doch Freunde dazuholen, drückst du dort auf **Online stellen**.
 
 **Schießstand** startet sofort einen Übungsplatz nur für dich (kein Internet nötig):
@@ -78,7 +81,7 @@ Gut zu wissen:
 | W A S D | Laufen |
 | Maus | Zielen, Linksklick schießen |
 | Rechtsklick | Über das Visier zielen (Halten oder Umschalten, einstellbar) |
-| Leertaste | Springen |
+| Leertaste | Springen · vor einer Kante (bis gut 2 m): **hochziehen** · vor einem niedrigen Hindernis: **drüber flanken** · vor einem Fenster: **hindurchhechten** · in der Luft nahe einer Wand: **Wandsprung** (bis zu zweimal pro Sprung) |
 | Shift | Sprinten (nur vorwärts; beim Sprinten kein Schießen und Zielen) |
 | Strg oder C | Ducken (genauer) |
 | Sprinten + C (oder Strg) | **Rutschen (Slide):** gut 5 m flach über den Boden gleiten, leicht lenkbar. Schießen und Zielen gehen dabei (halbe Bewegungsstreuung), Leertaste = Slide-Sprung mit Schwung. C loslassen beendet das Rutschen |
@@ -162,7 +165,7 @@ Neben Primär- und Sekundärwaffe wählst du im Loadout ein **Werkzeug** (nicht 
 | Molotow | 2 | Brandflasche: zerplatzt beim ersten Aufprall und setzt den Boden 7 s in Brand (Radius gut 3 m, 22 Schaden pro Sekunde). Eine Rauchgranate löscht das Feuer |
 | Alarm-Sensor | 2 | Kleiner Pfosten: erkennt Gegner im Umkreis von 9 m (mit Sichtlinie) und zeigt sie dir und deinem Team gut 2 s lang durch Wände und auf der Minikarte – mit Piepton |
 | Schutzschild | 1 | Aufstellbare Deckung (1,6 m breit), Kugeln gehen nicht durch. Hält 400 Schaden aus, Explosionen setzen ihm stark zu. Steht 90 s |
-| Enterhaken | 3 | Seil bis 30 m an eine Wand oder Kante schießen und dich hinziehen lassen – oben gibt es einen kleinen Schwung über die Kante. Springen oder Ducken löst das Seil |
+| Enterhaken | 3 | Seil bis 30 m an eine Wand, Kante oder ein Dach schießen: Die Kralle fliegt sichtbar am Seil, dann zieht es dich hin. An einer Kante ziehst du dich automatisch hoch (auch über Brüstungen aufs Dach). Ohne Kante bleibst du an der Wand hängen: Springen = abstoßen bzw. hochziehen, C = loslassen. Während des Zugs löst Springen das Seil mit Schwung |
 
 Von jeder Sorte liegen höchstens zwei Stück pro Spieler; das älteste verschwindet beim dritten. Abgelegte Claymores und Minen bleiben bis zu 4 Minuten liegen.
 
@@ -257,6 +260,7 @@ In der Lobby **Zombies** wählen – die Karte „Tankstelle“ wird automatisch
 Der CS-Modus: **Angreifer** (starten im Osten) legen die Bombe auf **Platz A oder B** (im Westen), **Verteidiger** verhindern das oder entschärfen sie. Nur auf **Werk**, **Altstadt** und **Wüstendorf**.
 
 - **Ein Leben pro Runde.** Wer stirbt, sieht die Killcam und schaut danach einem lebenden Mitspieler über die Schulter (Klick = nächster).
+- **Später beitreten:** Wer in der Kaufzeit oder in den ersten 8 Sekunden der Runde dazukommt (oder beim Start noch im Loadout steht), spielt sofort mit. Wer später kommt, schaut bis zur nächsten Runde einem Mitspieler zu.
 - **Kaufzeit (12 s):** Alle stehen still, mit **B** öffnet das Kaufmenü (auch noch in den ersten 15 s der Runde). Jede Runde gibt es die Pistole gratis. Wer überlebt, behält seine Ausrüstung.
 - **Geld:** Start 800 $, Kill +300 $, Rundensieg +3250 $, Niederlage 1400 $ (+500 $ für jede weitere Niederlage in Folge, bis 3400 $), Bombe legen/entschärfen +300 $. Höchstens 9000 $.
 - **Die Bombe** trägt ein zufälliger Angreifer (Hinweis oben und auf der Minikarte). Auf einem Platz **E 3,2 s gedrückt halten** – dabei kann man nicht laufen oder schießen. Stirbt der Träger, liegt die Bombe am Boden (für Angreifer markiert) und kann aufgehoben werden.
@@ -264,6 +268,15 @@ Der CS-Modus: **Angreifer** (starten im Osten) legen die Bombe auf **Platz A ode
 - **Rundensieg:** alle Gegner ausgeschaltet · Zeit (1:45) abgelaufen ohne Bombe → Verteidiger · Bombe explodiert → Angreifer · Bombe entschärft → Verteidiger.
 - **Seitenwechsel** nach 6 Runden (Geld und Waffen werden zurückgesetzt), wer zuerst **7 Runden** gewinnt, gewinnt das Spiel.
 - Bots kaufen selbst ein, tragen und legen die Bombe und entschärfen sie.
+
+### Karte Werk
+
+Industriegelände mit drei Wegen von der Laderampe der Angreifer (Osten) zu den Plätzen im Westen:
+- **A-Lang** im Norden zwischen Mauer und Lagerhalle, mit Containerlager. Über die Fenster der Halle (Brüstung 1 m) kann man in die Halle hechten.
+- **A-Halle:** Die Lagerhalle ist begehbar – Rolltor im Osten, Tür im Westen direkt zum Platz A, dazwischen zwei Hochregale (ein unteres Fach ist frei: geduckt hindurch), Gabelstapler und Brückenkran.
+- **Mitte** zwischen den Hallen: Pförtnerhaus mit Schranke (drüber flanken), Rohrbrücke, Container. Am Westende liegen die **Werkstätten** der Verteidiger mit Fenstern zur Mitte, zum Durchgang und nach Westen.
+- **Gleis B** im Süden: Kesselwagen, **begehbarer Güterwagen** (beide Schiebetüren offen – hinaufziehen und durchlaufen) und Flachwagen mit Container; Platz B liegt unter einem Portalkran.
+- Platz A hat ein Tanklager und einen Wasserturm; gelbe Schilder an den Wänden zeigen den Weg zu A und B.
 
 ## Duell
 
@@ -321,6 +334,7 @@ Die Seite merkt selbst, ob sie von diesem Server kommt, und zeigt dann statt „
 | `assets/models.bin`, `assets/models.json` | Aufbereitete 3D-Modelle (Waffen, Zubehör, Stadt mit drei Farbvarianten, Requisiten, Möbel, Pflanzen, Fahrzeuge) |
 | `assets/zombies.bin` | Animierte Zombies (Skinning auf der Grafikkarte; wird im Hintergrund nachgeladen) |
 | `tools/build_assets.py` | Erzeugt `assets/` aus den Original-Paketen (siehe unten) |
+| `version.txt` | Aktuelle Spielversion. Muss bei jedem Update zusammen mit `VERSION` in `shared.js` und den `?v=`-Angaben der Skripte in `index.html` erhöht werden (sonst lädt der Browser alte Dateien bzw. der Host lehnt Spieler ab) |
 
 Fehlen die Dateien in `assets/` (oder lädt man `index.html` direkt von der Festplatte), läuft das Spiel mit der eingebauten Klötzchen-Grafik weiter – Kollision und Spiellogik sind identisch.
 

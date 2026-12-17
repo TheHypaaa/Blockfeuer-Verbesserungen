@@ -153,7 +153,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     if (roundMode()) { // ein Leben pro Runde: Ausrüstung weg, Bombe fällt zu Boden
       victim.respawnAt = Infinity; victim.ready = true; victim.gear = null; victim.armor = 0; victim.bact = 0;
       const B = RD.bomb;
-      if (B && B.carrier === victim.id) { B.carrier = 0; B.p = [r2(victim.p[0]), r2(S.groundAt(victim.p[0], victim.p[1] + 0.5, victim.p[2])), r2(victim.p[2])]; broadcast({ t: 'bomb', ev: 'drop', p: B.p }); }
+      dropBomb(victim);
       if (B && B.def === victim.id) { B.def = 0; B.defT = 0; }
       if (sdMode() && attacker && attacker !== victim && !mate(attacker, victim)) addMoney(attacker, SD.kill);
     }
@@ -268,6 +268,8 @@ function voteOpts() {
       // dieselbe Person mit einer alten, noch hängenden Verbindung? -> alte zuerst entfernen (Stand wird gemerkt)
       if (rid) for (const q of [...players.values()]) if (q.rid === rid && q.conn && q.conn !== conn) { try { q.conn.kill(); } catch (e) { /* egal */ } onClose(q.conn); }
       if (players.size - bots().length >= MAX_PLAYERS) { conn.send({ t: 'full' }); return conn.kill(); }
+      // Unterschiedliche Spielversionen passen nicht zusammen (andere Karten, Modi, Nachrichten) -> mit Hinweis ablehnen
+      if (m.v !== S.VERSION) { conn.send({ t: 'version', v: S.VERSION }); log('Beitritt abgelehnt: Version ' + (m.v || 'alt') + ' statt ' + S.VERSION); return conn.kill(); }
       const name = String(m.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) || 'Spieler';
       const p = makePlayer(uniqueName(name), conn, false);
     if (!players.get(leaderId) || players.get(leaderId).bot) leaderId = p.id;
@@ -278,7 +280,7 @@ function voteOpts() {
       conn.player = p;
       while (players.size > MAX_PLAYERS && bots().length) removeBot();
       conn.send(Object.assign(cfgMsg(), {
-        t: 'welcome', id: p.id, state, skill: botSkill, host: leaderId,
+        t: 'welcome', id: p.id, state, skill: botSkill, host: leaderId, v: S.VERSION, rj: roundMode() && state === 'play' && !!RD && rdCanJoin(),
         players: [...players.values()].map(info),
         pos: [...players.values()].filter(q => q.alive).map(q => [q.id, q.p[0], q.p[1], q.p[2], q.yaw]),
         items: items.map(i => i.on ? 1 : 0), apk: apkList(),
@@ -289,6 +291,8 @@ function voteOpts() {
     if (state === 'lobby') setTeams();
     broadcast(lobbyMsg());
       if (old && zMode() && state !== 'lobby') conn.send({ t: 'coins', c: p.coins });
+      if (roundMode() && state === 'play' && RD && rdCanJoin()) spawnPlayer(p);
+      if (sdMode() && state === 'play') conn.send({ t: 'money', c: p.money || 0 });
       log('+ ' + p.name + (old ? ' ist wieder da' : ' ist beigetreten') + ' (' + humans() + ' Spieler, ' + bots().length + ' Bots)');
       return;
     }
@@ -296,12 +300,12 @@ function voteOpts() {
     switch (m.t) {
       case 's': {
         if (!pl.alive || !vec(m.p) || !num(m.y) || !num(m.x)) return;
-        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 63; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
+        if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
         pl.p[0] = Math.max(-MAP.HX, Math.min(MAP.HX, m.p[0]));
         pl.p[1] = Math.max(-6, Math.min(60, m.p[1]));
         pl.p[2] = Math.max(-MAP.HZ, Math.min(MAP.HZ, m.p[2]));
         pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x));
-        pl.fl = m.f & 63; pl.slot = Math.max(0, Math.min(6, m.w | 0));
+        pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); // 64 = Juggernaut setzt nur der Host
         const v = vehOf(pl);
         if (v && pl.veh.s === 0 && Array.isArray(m.vh) && m.vh.length >= 7 && m.vh.every(num)) { // Fahrer meldet die Fahrzeuglage
           const np = [m.vh[0], m.vh[1], m.vh[2]], dtm = Math.max(0.03, (t - v.lastMove) / 1000);
@@ -673,7 +677,7 @@ function voteOpts() {
         zp: p.lo && p.lo.zp, zs: p.lo && p.lo.zs });
     }
     if (p.veh) leaveVeh(p);
-    if (RD && RD.bomb && RD.bomb.carrier === p.id) { RD.bomb.carrier = 0; RD.bomb.p = [r2(p.p[0]), r2(S.groundAt(p.p[0], p.p[1] + 0.5, p.p[2])), r2(p.p[2])]; broadcast({ t: 'bomb', ev: 'drop', p: RD.bomb.p }); }
+    dropBomb(p);
     players.delete(p.id);
     broadcast({ t: 'leave', id: p.id });
     log('- ' + p.name + ' hat das Spiel verlassen');
@@ -1065,6 +1069,7 @@ function voteOpts() {
   function removeBot() {
     const bs = bots(); if (!bs.length) return;
     const b = bs[bs.length - 1];
+    dropBomb(b); // trägt der Bot die Bombe, bleibt sie liegen statt zu verschwinden
     players.delete(b.id);
     broadcast({ t: 'leave', id: b.id });
   }
@@ -1329,6 +1334,14 @@ function voteOpts() {
     const side = MAP.spawns.filter(s => east ? s[0] >= 0 : s[0] < 0).sort((a, b) => east ? b[0] - a[0] : a[0] - b[0]);
     return side.slice(0, Math.max(4, Math.ceil(side.length * 0.6)));
   }
+  // Bombe fällt an der Position des Trägers zu Boden (Tod, Verlassen, Bot entfernt)
+  function dropBomb(p) {
+    const B = RD && RD.bomb; if (!B || B.carrier !== p.id) return;
+    B.carrier = 0; B.p = [r2(p.p[0]), r2(S.groundAt(p.p[0], p.p[1] + 0.5, p.p[2])), r2(p.p[2])];
+    broadcast({ t: 'bomb', ev: 'drop', p: B.p });
+  }
+  // Wer neu dazukommt, spielt in der Kaufzeit sofort mit (Duell: Vorbereitung); danach erst in der nächsten Runde
+  function rdCanJoin() { return RD.phase === 'buy' || RD.phase === 'prep' || (RD.phase === 'live' && RD.end - now() > ((sdMode() ? SD.live : DUEL.live) - 8) * 1000); }
   function siteAt(p) {
     if (!MAP.sd) return -1;
     return MAP.sd.sites.findIndex(q => Math.hypot(p[0] - q[0], p[2] - q[1]) < q[2] && Math.abs(p[1] - q[4]) < 3);

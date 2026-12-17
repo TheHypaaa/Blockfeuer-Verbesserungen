@@ -5,6 +5,9 @@
   else root.Shared = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
+  // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
+  const VERSION = '2026.12.17-2';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -49,7 +52,7 @@
     molotov:  { n: 'Molotow', short: 'Molotow', d: 'Brandflasche – zerplatzt beim Aufprall und setzt den Boden 7 s in Brand', count: 2 },
     sensor:   { n: 'Alarm-Sensor', short: 'Sensor', d: 'Erkennt Gegner im Umkreis von 9 m und zeigt sie deinem Team kurz durch Wände', count: 2 },
     shield:   { n: 'Schutzschild', short: 'Schild', d: 'Aufstellbare Deckung – hält 400 Schaden aus, Kugeln gehen nicht durch', count: 1 },
-    hook:     { n: 'Enterhaken', short: 'Haken', d: 'Seil bis 30 m an Wand oder Dach schießen und dich hinziehen lassen', count: 3 }
+    hook:     { n: 'Enterhaken', short: 'Haken', d: 'Seil bis 30 m an Wand, Kante oder Dach: zieht dich hin und über Kanten hoch', count: 3 }
   };
   const TOOL_KEYS = ['claymore', 'mine', 'rpg', 'molotov', 'sensor', 'shield', 'hook'];
   // Werkzeug eines Spielers: Gun Game, Bogenmodus und Duell ohne; Suchen & Zerstören nur gekaufte (lo.zt)
@@ -2095,132 +2098,689 @@
   }
 
   // ------------------------------------------------------ Karte 6: Werk
-  // Industriegelände im CS-Stil (nicht symmetrisch): Angreifer starten im Osten (Laderampe), Verteidiger im Westen.
-  // Drei Wege nach Westen: „Lange A“ im Norden, „Mitte“ zwischen den Hallen, „Gleis B“ im Süden.
-  // Bombenplatz A liegt im Nordwesten (Kistenlager), B im Südwesten (Containerhof). Zwischen beiden: Werkstatt mit Durchgang.
+  // Industriegelände für Suchen & Zerstören. Angreifer (Team 0) starten an der Laderampe im Osten, Verteidiger (Team 1) im Westen
+  // zwischen den Plätzen. Wege: A-Lang (Norden, Containerlager), A-Halle (begehbare Lagerhalle mit Hochregalen), Mitte (Pförtnerhaus,
+  // Schranke, Rohrbrücke), B-Gleis (Süden, Güterzug mit begehbarem Waggon). Die Werkstätten zwischen den Plätzen haben Fenster zur Mitte.
+  // Alle Fenster: Brüstung 1 m, Sturz 2,2 m, Glas zerbrochen – man kann hindurchhechten (vor dem Fenster springen).
   function buildWerk(K) {
-    const { B, D } = K, HX = 40, HZ = 30, M = MAT;
+    const { B, D, Q, hide } = K, HX = 40, HZ = 30, M = MAT, R = seeded(4711), rr = (a, b) => a + (b - a) * R();
     const C = {
-      asph: [0.3, 0.3, 0.32], pad: [0.46, 0.46, 0.45], wall: [0.62, 0.62, 0.6], wall2: [0.5, 0.51, 0.52], brick: [0.56, 0.33, 0.25], brick2: [0.47, 0.3, 0.24],
-      shed: [0.47, 0.52, 0.56], roof: [0.36, 0.38, 0.4], trim: [0.82, 0.8, 0.74], glass: [0.16, 0.22, 0.28], dark: [0.12, 0.12, 0.13], metal: [0.4, 0.42, 0.45],
-      wood: [0.6, 0.43, 0.24], woodD: [0.42, 0.29, 0.16], yel: [0.92, 0.72, 0.12], mark: [0.95, 0.92, 0.8], rail: [0.35, 0.3, 0.27], sleeper: [0.33, 0.24, 0.16],
-      cR: [0.66, 0.22, 0.16], cB: [0.18, 0.36, 0.58], cG: [0.27, 0.47, 0.3], cY: [0.84, 0.6, 0.14], cW: [0.82, 0.82, 0.8], lamp: [1, 0.86, 0.55]
+      asph: [0.3, 0.3, 0.32], asph2: [0.25, 0.25, 0.27], pad: [0.46, 0.46, 0.45], pad2: [0.52, 0.52, 0.5], floor: [0.5, 0.5, 0.49], tileF: [0.56, 0.55, 0.52],
+      wall: [0.62, 0.62, 0.6], wall2: [0.5, 0.51, 0.52], wallD: [0.4, 0.41, 0.42], plas: [0.74, 0.71, 0.64], brick: [0.56, 0.33, 0.25], brick2: [0.47, 0.3, 0.24],
+      shed: [0.5, 0.55, 0.58], roof: [0.36, 0.38, 0.4], trim: [0.82, 0.8, 0.74], glass: [0.16, 0.22, 0.28], glassL: [0.42, 0.55, 0.6],
+      dark: [0.12, 0.12, 0.13], metal: [0.4, 0.42, 0.45], steel: [0.56, 0.58, 0.6], wood: [0.6, 0.43, 0.24], woodD: [0.42, 0.29, 0.16], card: [0.66, 0.5, 0.32],
+      yel: [0.92, 0.72, 0.12], blk: [0.1, 0.1, 0.1], mark: [0.95, 0.92, 0.8], red: [0.72, 0.14, 0.12], white: [0.9, 0.9, 0.88], green: [0.2, 0.42, 0.28],
+      rail: [0.35, 0.3, 0.27], sleeper: [0.33, 0.24, 0.16], gravel: [0.44, 0.42, 0.39], paintG: [0.36, 0.46, 0.42], paintB: [0.3, 0.4, 0.52], mach: [0.32, 0.46, 0.4],
+      rackB: [0.15, 0.3, 0.6], rackO: [0.9, 0.46, 0.1], mesh: [0.3, 0.32, 0.34], sand: [0.62, 0.55, 0.4], tank: [0.78, 0.79, 0.78], wrap: [0.78, 0.82, 0.86],
+      cR: [0.66, 0.22, 0.16], cB: [0.18, 0.36, 0.58], cG: [0.27, 0.47, 0.3], cY: [0.84, 0.6, 0.14], cW: [0.82, 0.82, 0.8], cO: [0.86, 0.42, 0.12],
+      lamp: [1, 0.86, 0.55], lampW: [0.95, 0.97, 1], lampR: [1, 0.18, 0.12], oil: [0.14, 0.14, 0.15], pud: [0.2, 0.23, 0.27]
     };
+    const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+    // nur Kollision – die Optik kommt aus Deko-Teilen (wird nie gezeichnet)
+    const N = (x0, z0, x1, z1, y0, y1, c, m) => { B(x0, z0, x1, z1, y0, y1, c || C.dark, m === undefined ? M.metal : m); boxes[boxes.length - 1].nd = 1; };
+    // Kollision unter einem 3D-Modell (ohne geladene Modelle als Ersatzgrafik sichtbar)
+    const H = (x0, z0, x1, z1, y0, y1, c, m) => { hide(true); B(x0, z0, x1, z1, y0, y1, c, m); hide(false); };
+    // Kasten in Längs-/Querkoordinaten: u entlang ax ('x' oder 'z'), v quer dazu, um (x, z)
+    const ab = (f, x, z, ax, u0, u1, v0, v1, y0, y1, c, m) => ax === 'x' ? f(x + u0, z + v0, x + u1, z + v1, y0, y1, c, m) : f(x + v0, z + u0, x + v1, z + u1, y0, y1, c, m);
+    const rg = (u0, u1, s) => s > 0 ? [u0, u1] : [-u1, -u0];
+    const ryOf = (ax, s) => ax === 'z' ? (s > 0 ? 0 : Math.PI) : (s > 0 ? Math.PI / 2 : -Math.PI / 2); // Modell-Vorderseite (+z) zeigt in Richtung s entlang ax
+    const oct = r => [[r, r * 0.42], [r * 0.42, r], [r * 0.74, r * 0.74]]; // Achteck (gestuft) aus drei Kästen
+
+    // ---------------------------------------------------------------- Schrift (5×7-Raster) für Wandschilder
+    const GL = {
+      A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+      E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+      R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+      2: ['01110', '10001', '00001', '00110', '01000', '10000', '11111'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+      '<': ['0001', '0011', '0111', '1111', '0111', '0011', '0001'], '>': ['1000', '1100', '1110', '1111', '1110', '1100', '1000']
+    };
+    // (x, z) = linke obere Ecke auf der Wandfläche, y = Oberkante, (ux, uz) = Schreibrichtung, (nx, nz) = Wandnormale zum Betrachter, s = Pixelgröße
+    const sign = (txt, x, z, y, ux, uz, nx, nz, s, col) => {
+      let cx = 0;
+      for (const ch of txt) {
+        const g = GL[ch]; if (!g) { cx += 3; continue; }
+        g.forEach((row, ri) => {
+          for (let c = 0; c < row.length;) {
+            if (row[c] !== '1') { c++; continue; }
+            let e = c; while (e < row.length && row[e] === '1') e++;
+            const u0 = (cx + c) * s, u1 = (cx + e) * s, y1 = y - ri * s;
+            const xa = x + ux * u0, za = z + uz * u0, xb = x + ux * u1 + nx * 0.015, zb = z + uz * u1 + nz * 0.015;
+            D(Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb), y1 - s, y1, col, M.paint);
+            c = e;
+          }
+        });
+        cx += g[0].length + 1;
+      }
+    };
+
+    // ---------------------------------------------------------------- Bauteile
+    // Wand mit Öffnungen: ax 'x' = Wand entlang x von a0 bis a1, Dicke c0..c1 (in z); ax 'z' entsprechend.
+    // ops: { a, b, y0, y1 } – y0 = 0: Tür (mit Zarge), sonst Fenster (Brüstung, Stahlrahmen mit Glasresten). bare = ohne Rahmen.
+    // o.band: [{ s: −1 = Seite c0 / +1 = Seite c1, c, h, m }] – Anstrich innen bzw. Sockel außen.
+    const wall = (ax, c0, c1, a0, a1, h, ops, col, mat, o) => {
+      o = o || {};
+      const box = (a, b, ya, yb) => ab(B, 0, 0, ax, a, b, c0, c1, ya, yb, col, mat);
+      const dq = (a, b, e0, e1, ya, yb, c, m) => ab(D, 0, 0, ax, a, b, e0, e1, ya, yb, c, m);
+      const cm = (c0 + c1) / 2, fc = o.fr || C.trim;
+      const bands = (a, b, top) => { for (const q of o.band || []) { const hh = Math.min(q.h, top); if (b - a > 0.01 && hh > 0.01) dq(a, b, q.s < 0 ? c0 - 0.025 : c1, q.s < 0 ? c0 : c1 + 0.025, 0, hh, q.c, q.m || M.paint); } };
+      let cur = a0;
+      for (const p of (ops || []).slice().sort((p, q) => p.a - q.a)) {
+        if (p.a > cur) { box(cur, p.a, 0, h); bands(cur, p.a, h); }
+        if (p.y0 > 0) { box(p.a, p.b, 0, p.y0); bands(p.a, p.b, p.y0 - 0.06); }
+        if (p.y1 < h) box(p.a, p.b, p.y1, h);
+        cur = p.b;
+        if (p.bare) continue;
+        dq(p.a - 0.1, p.b + 0.1, c0 - 0.04, c1 + 0.04, p.y1, p.y1 + 0.16, fc, M.concrete); // Sturz
+        if (p.y0 > 0) {
+          dq(p.a - 0.06, p.b + 0.06, c0 - 0.08, c1 + 0.08, p.y0 - 0.06, p.y0, fc, M.concrete); // Fensterbank innen und außen
+          dq(p.a, p.a + 0.05, cm - 0.03, cm + 0.03, p.y0, p.y1, C.dark, M.metal); dq(p.b - 0.05, p.b, cm - 0.03, cm + 0.03, p.y0, p.y1, C.dark, M.metal);
+          dq(p.a, p.b, cm - 0.03, cm + 0.03, p.y1 - 0.05, p.y1, C.dark, M.metal);
+          dq(p.a + 0.05, p.a + 0.32, cm - 0.008, cm + 0.008, p.y1 - 0.2, p.y1 - 0.05, C.glassL, M.glass); // Glasreste
+          dq(p.a + 0.05, p.a + 0.15, cm - 0.008, cm + 0.008, p.y1 - 0.45, p.y1 - 0.2, C.glassL, M.glass);
+          dq(p.b - 0.26, p.b - 0.05, cm - 0.008, cm + 0.008, p.y0, p.y0 + 0.13, C.glassL, M.glass);
+        } else {
+          dq(p.a - 0.1, p.a, c0 - 0.04, c1 + 0.04, 0, p.y1, o.dc || C.dark, M.metal); dq(p.b, p.b + 0.1, c0 - 0.04, c1 + 0.04, 0, p.y1, o.dc || C.dark, M.metal); // Zarge
+        }
+      }
+      if (cur < a1) { box(cur, a1, 0, h); bands(cur, a1, h); }
+    };
+    // Fensterband (Glas, Sprossen, Kämpfer, Bank) auf einer Wandfläche: c = Lage der Fläche, s = Richtung nach außen
+    const glaze = (ax, c, s, a0, a1, y0, y1, step) => {
+      const e = (a, b) => s > 0 ? [c + a, c + b] : [c - b, c - a];
+      ab(D, 0, 0, ax, a0 - 0.1, a1 + 0.1, ...e(0, 0.07), y0 - 0.1, y0, C.trim, M.concrete);
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.025), y0, y1, C.glass, M.glass);
+      for (let a = a0; a <= a1 + 1e-6; a += step || 2.4) ab(D, 0, 0, ax, Math.min(a, a1) - 0.06, Math.min(a, a1) + 0.06, ...e(0, 0.05), y0, y1, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.05), (y0 + y1) / 2 - 0.04, (y0 + y1) / 2 + 0.04, C.dark, M.metal);
+    };
+    // Gebäude aus vier Wänden (Nord z0 und Süd z1 über die volle Länge, West/Ost dazwischen); ops je Seite n/s/w/o; Flachdach mit Attika
+    const bld = (x0, z0, x1, z1, h, t, col, mat, ops, o) => {
+      o = o || {};
+      const bd = inner => [...(o.band ? [{ ...o.band, s: inner }] : []), ...(o.plinth ? [{ ...o.plinth, s: -inner }] : [])];
+      wall('x', z0, z0 + t, x0, x1, h, ops.n, col, mat, { fr: o.fr, band: bd(1) });
+      wall('x', z1 - t, z1, x0, x1, h, ops.s, col, mat, { fr: o.fr, band: bd(-1) });
+      wall('z', x0, x0 + t, z0 + t, z1 - t, h, ops.w, col, mat, { fr: o.fr, band: bd(1) });
+      wall('z', x1 - t, x1, z0 + t, z1 - t, h, ops.o, col, mat, { fr: o.fr, band: bd(-1) });
+      D(x0 + t, z0 + t, x1 - t, z1 - t, 0, 0.03, o.fc || C.floor, o.fm || M.tiles);
+      if (o.roof === false) return;
+      B(x0 - 0.08, z0 - 0.08, x1 + 0.08, z1 + 0.08, h, h + 0.25, C.roof, M.concrete);
+      const a = o.par || 0.45, pc = o.pc || C.trim, y = h + 0.25;
+      B(x0 - 0.12, z0 - 0.12, x1 + 0.12, z0 + 0.15, y, y + a, pc, M.concrete); B(x0 - 0.12, z1 - 0.15, x1 + 0.12, z1 + 0.12, y, y + a, pc, M.concrete);
+      B(x0 - 0.12, z0 + 0.15, x0 + 0.15, z1 - 0.15, y, y + a, pc, M.concrete); B(x1 - 0.15, z0 + 0.15, x1 + 0.12, z1 - 0.15, y, y + a, pc, M.concrete);
+    };
+    // Rolltor (geschlossen, nur Optik) auf einer Wandfläche
+    const rollDoor = (ax, c, s, a0, a1, y0, y1) => {
+      const e = (a, b) => s > 0 ? [c + a, c + b] : [c - b, c - a];
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.04), y0, y1, C.wallD, M.metal);
+      for (let y = y0 + 0.35; y < y1 - 0.1; y += 0.32) ab(D, 0, 0, ax, a0, a1, ...e(0.04, 0.06), y, y + 0.04, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0 - 0.15, a0, ...e(0, 0.1), y0, y1 + 0.1, C.dark, M.metal); ab(D, 0, 0, ax, a1, a1 + 0.15, ...e(0, 0.1), y0, y1 + 0.1, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0 - 0.2, a1 + 0.2, ...e(0, 0.35), y1, y1 + 0.5, C.steel, M.metal);
+      for (let y = y0; y < y0 + 1.6; y += 0.4) for (const a of [a0 - 0.15, a1]) ab(D, 0, 0, ax, a, a + 0.15, ...e(0.1, 0.12), y, y + 0.2, C.yel, M.paint); // Warnanstrich an den Führungen
+    };
+    // Wandleuchte (Ausleger mit Schirm)
+    const wlamp = (x, z, y, nx, nz) => {
+      const ex = x + nx * 0.35, ez = z + nz * 0.35;
+      D(Math.min(x, ex) - 0.03, Math.min(z, ez) - 0.03, Math.max(x, ex) + 0.03, Math.max(z, ez) + 0.03, y + 0.18, y + 0.24, C.dark, M.metal);
+      D(ex - 0.2, ez - 0.2, ex + 0.2, ez + 0.2, y + 0.06, y + 0.2, C.dark, M.metal); D(ex - 0.15, ez - 0.15, ex + 0.15, ez + 0.15, y + 0.03, y + 0.06, C.lamp, M.lamp);
+    };
+    // Straßenlaterne (Modell); ry = Richtung des Auslegers
+    const mast = (x, z, ry) => {
+      H(x - 0.13, z - 0.13, x + 0.13, z + 0.13, 0, 6.4, C.metal, M.metal);
+      Q('zk:StreetLights', x, z, ry, 6.64, { org: true });
+      const lx = x + Math.sin(ry) * 2.52, lz = z + Math.cos(ry) * 2.52;
+      D(lx - 0.17, lz - 0.17, lx + 0.17, lz + 0.17, 6.26, 6.29, C.lamp, M.lamp);
+    };
+    // Container als Kastenmodell: Rippen, Rahmen, Eckpfosten, Türen mit Verriegelungsstangen (door = Stirnseite +1/−1)
+    const cont = (x, z, ax, col, y0, door) => {
+      y0 = y0 || 0; door = door || 1;
+      const hw = 1.22, hl = 3, h = 2.6, y1 = y0 + h, d2 = dk(col, 0.78);
+      ab(B, x, z, ax, -hl, hl, -hw, hw, y0, y1, col, M.metal);
+      const L = (u0, u1, v0, v1, ya, yb, c) => ab(D, x, z, ax, u0, u1, v0, v1, ya, yb, c, M.metal);
+      for (let u = -hl + 0.35; u < hl - 0.3; u += 0.3) { L(u, u + 0.1, -hw - 0.03, -hw, y0 + 0.12, y1 - 0.12, d2); L(u, u + 0.1, hw, hw + 0.03, y0 + 0.12, y1 - 0.12, d2); }
+      for (const [ya, yb] of [[y0, y0 + 0.12], [y1 - 0.12, y1]]) { L(-hl - 0.02, hl + 0.02, -hw - 0.05, -hw + 0.1, ya, yb, d2); L(-hl - 0.02, hl + 0.02, hw - 0.1, hw + 0.05, ya, yb, d2); }
+      for (const u of [-hl - 0.03, hl - 0.15]) for (const v of [-hw - 0.05, hw - 0.13]) L(u, u + 0.18, v, v + 0.18, y0, y1 + 0.01, d2);
+      const de = door > 0 ? hl : -hl - 0.03, dd = door > 0 ? 0.03 : -0.03;
+      L(de, de + 0.03, -hw + 0.12, -0.01, y0 + 0.12, y1 - 0.12, dk(col, 0.9)); L(de, de + 0.03, 0.01, hw - 0.12, y0 + 0.12, y1 - 0.12, dk(col, 0.9));
+      for (const v of [-0.85, -0.32, 0.32, 0.85]) {
+        L(Math.min(de + dd, de + dd * 2), Math.max(de + dd, de + dd * 2), v - 0.025, v + 0.025, y0 + 0.14, y1 - 0.14, C.steel);
+        L(Math.min(de + dd, de + dd * 2.6), Math.max(de + dd, de + dd * 2.6), v - 0.06, v + 0.06, y0 + 1.05, y0 + 1.2, C.dark);
+      }
+      L(-hl, hl, -hw, hw, y1, y1 + 0.02, d2);
+    };
+    // Container als 3D-Modell (rot oder grün) mit Kollision
+    const contM = (x, z, ax, red, y0) => {
+      y0 = y0 || 0;
+      ab(H, x, z, ax, -3, 3, -1.22, 1.22, y0, y0 + 2.6, red ? C.cR : C.cG, M.metal);
+      Q(red ? 'zk:Container_Red' : 'zk:Container_Green', x, z, ax === 'x' ? 0 : Math.PI / 2, [6, 2.6, 2.44], { y: y0 });
+    };
+    // Holzkiste mit Kanten, Bändern und Stempel
+    const crate = (x, z, sx, sz, h, y0, c) => {
+      y0 = y0 || 0; c = c || C.wood;
+      const x0 = x - sx / 2, x1 = x + sx / 2, z0 = z - sz / 2, z1 = z + sz / 2, y1 = y0 + h, e = 0.08, o = 0.012, d = dk(c, 0.68);
+      B(x0, z0, x1, z1, y0, y1, c, M.wood);
+      for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) D(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y1 - 0.004, d, M.wood);
+      for (const yy of [y0 + 0.004, (y0 + y1) / 2 - e / 2, y1 - e]) D(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, M.wood);
+      if (sx > 0.9 && h > 0.8) { D(x - 0.22, z0 - o - 0.006, x + 0.22, z0, y0 + h * 0.66, y0 + h * 0.66 + 0.1, C.blk, M.paint); D(x - 0.12, z0 - o - 0.006, x + 0.12, z0, y0 + h * 0.66 - 0.16, y0 + h * 0.66 - 0.08, C.blk, M.paint); }
+    };
+    // Fass (Modell) und Palettenstapel (Modelle) mit Kollision
+    const barrel = (x, z, y) => { y = y || 0; H(x - 0.3, z - 0.3, x + 0.3, z + 0.3, y, y + 0.92, C.cB, M.metal); Q('zk:Barrel', x, z, rr(0, 6.3), [0.6, 0.92, 0.6], { y }); };
+    const pallets = (x, z, n, rot) => {
+      const w = rot ? 1.2 : 0.9, d = rot ? 0.9 : 1.2;
+      H(x - w / 2, z - d / 2, x + w / 2, z + d / 2, 0, n * 0.14, C.woodD, M.wood);
+      for (let i = 0; i < n; i++) Q(i === n - 1 && R() < 0.4 ? 'zk:Pallet_Broken' : 'zk:Pallet', x + rr(-0.03, 0.03), z + rr(-0.03, 0.03), (rot ? Math.PI / 2 : 0) + rr(-0.06, 0.06), [0.9, 0.14, 1.2], { y: i * 0.14 });
+    };
+    // Betonleitwand (New-Jersey-Profil): breiter Fuß, schmaler Kopf, Warnanstrich an den Enden
+    const jersey = (x, z, len, ax) => {
+      ab(B, x, z, ax, -len / 2, len / 2, -0.31, 0.31, 0, 0.3, C.wall, M.concrete); ab(B, x, z, ax, -len / 2, len / 2, -0.15, 0.15, 0.3, 0.82, C.wall, M.concrete);
+      ab(D, x, z, ax, -len / 2 + 0.01, len / 2 - 0.01, -0.23, 0.23, 0.28, 0.42, C.wall, M.concrete);
+      for (const s of [-1, 1]) for (let k = 0; k < 2; k++) ab(D, x, z, ax, ...rg(len / 2 - 0.3 - k * 0.4, len / 2 - 0.12 - k * 0.4, s), -0.17, 0.17, 0.44, 0.78, k ? C.blk : C.yel, M.paint);
+    };
+    // Sandsackwall
+    const sandbags = (x0, z0, x1, z1, h) => {
+      B(x0, z0, x1, z1, 0, h, C.sand, M.sand);
+      for (let y = 0.2; y < h - 0.05; y += 0.2) D(x0 - 0.03, z0 - 0.03, x1 + 0.03, z1 + 0.03, y - 0.05, y - 0.01, dk(C.sand, 0.8), M.sand);
+      D(x0 + 0.03, z0 + 0.03, x1 - 0.03, z1 - 0.03, h, h + 0.06, dk(C.sand, 1.05), M.sand);
+    };
+    // Kabeltrommel (stehend), Achse entlang ax
+    const drum = (x, z, ax, r) => {
+      const w = 0.9, disc = (u0, u1, rd, c) => { for (const [a, b] of oct(rd)) ab(D, x, z, ax, u0, u1, -a, a, r - b, r + b, c, M.wood); };
+      disc(-w / 2, -w / 2 + 0.08, r, C.wood); disc(w / 2 - 0.08, w / 2, r, C.wood); disc(-w / 2 + 0.08, w / 2 - 0.08, r * 0.72, C.dark);
+      ab(N, x, z, ax, -w / 2, w / 2, -r * 0.9, r * 0.9, 0, 2 * r);
+    };
+    // stehender Tank (achteckig) mit flachem Kegeldach und Schweißnähten
+    const tankV = (x, z, r, y0, y1, c) => {
+      for (const [a, b] of oct(r)) B(x - a, z - b, x + a, z + b, y0, y1, c, M.metal);
+      for (const [k, dy] of [[0.85, 0.22], [0.55, 0.45], [0.2, 0.6]]) for (const [a, b] of oct(r * k)) D(x - a, z - b, x + a, z + b, y1, y1 + dy, c, M.metal);
+      for (let y = y0 + 1.3; y < y1 - 0.3; y += 1.5) for (const [a, b] of oct(r + 0.02)) D(x - a, z - b, x + a, z + b, y, y + 0.05, dk(c, 0.86), M.metal);
+    };
+    // Gabelstapler: Optik aus Teilen, Kollision aus drei Kästen; (x, z) = Mitte, Gabeln in Richtung s entlang ax
+    const forklift = (x, z, ax, s, load) => {
+      const P = (u0, u1, v0, v1, y0, y1, c, m) => ab(D, x, z, ax, ...rg(u0, u1, s), v0, v1, y0, y1, c, m || M.paint);
+      const Nc = (u0, u1, v0, v1, y0, y1) => ab(N, x, z, ax, ...rg(u0, u1, s), v0, v1, y0, y1);
+      Nc(-1.15, 1.05, -0.62, 0.62, 0, 1.3); Nc(1.05, 1.3, -0.45, 0.45, 0, 2.6); Nc(-0.66, 0.62, -0.6, 0.6, 2.1, 2.2);
+      const Y = C.yel, Yd = dk(C.yel, 0.78);
+      P(-1.05, 1.0, -0.58, 0.58, 0.28, 0.95, Y); P(-1.15, -0.72, -0.6, 0.6, 0.25, 1.3, Yd, M.metal);
+      P(-0.7, 0.45, -0.5, 0.5, 0.95, 1.0, C.dark, M.metal); P(-0.55, -0.15, -0.25, 0.25, 1.0, 1.12, C.dark); P(-0.62, -0.52, -0.25, 0.25, 1.12, 1.62, C.dark);
+      P(0.18, 0.3, -0.05, 0.05, 1.0, 1.42, C.dark, M.metal); P(0.12, 0.36, -0.18, 0.18, 1.42, 1.47, C.dark, M.metal);
+      for (const u of [-0.6, 0.55]) for (const v of [-0.53, 0.53]) P(u - 0.03, u + 0.03, v - 0.03, v + 0.03, 1.0, 2.15, C.dark, M.metal);
+      P(-0.66, 0.62, -0.58, 0.58, 2.12, 2.18, C.dark, M.metal); P(-0.1, 0.1, -0.1, 0.1, 2.18, 2.3, C.cO, M.lamp);
+      for (const u of [-0.65, 0.6]) for (const [v0, v1] of [[-0.64, -0.5], [0.5, 0.64]]) P(u - 0.28, u + 0.28, v0, v1, 0, 0.56, C.blk, M.plain);
+      for (const v of [-0.4, 0.34]) P(1.05, 1.15, v, v + 0.06, 0.1, 2.6, C.dark, M.metal);
+      P(1.05, 1.15, -0.4, 0.4, 2.5, 2.6, C.dark, M.metal); P(1.15, 1.22, -0.45, 0.45, 0.25, 0.9, C.dark, M.metal);
+      for (const v of [-0.34, 0.24]) P(1.22, 2.3, v, v + 0.1, 0.08, 0.13, C.steel, M.metal);
+      if (load) { Nc(1.25, 2.35, -0.55, 0.55, 0, 1.2); P(1.25, 2.35, -0.55, 0.55, 0.13, 0.27, C.woodD, M.wood); P(1.3, 2.3, -0.5, 0.5, 0.27, 1.15, C.wrap); P(1.29, 2.31, -0.04, 0.04, 0.27, 1.16, C.dark); }
+    };
+    // Lkw (Modell) mit Kollision: Kabine zeigt in Richtung s entlang ax, Länge 7 m
+    const lkw = (x, z, ax, s) => {
+      ab(H, x, z, ax, ...rg(-3.5, 1.0, s), -1.2, 1.2, 0, 3.2, C.cW, M.metal); ab(H, x, z, ax, ...rg(1.0, 3.5, s), -1.15, 1.15, 0, 2.45, C.cB, M.metal);
+      Q('zv:Vehicle_Truck', x, z, ryOf(ax, s), [2.5, null, 7]);
+    };
+    const pickup = (x, z, ax, s) => {
+      ab(H, x, z, ax, -2.45, 2.45, -1.0, 1.0, 0, 1.06, C.cR, M.metal); ab(H, x, z, ax, ...rg(-0.42, 0.92, s), -0.92, 0.92, 1.06, 1.7, C.cR, M.metal);
+      Q('zv:Vehicle_Pickup', x, z, ryOf(ax, s), [2.1, null, 4.9]);
+    };
+    // Ware auf einer Palette (für Regale und Lagerflächen): Kartons, Kiste, Säcke, Folie oder Fässer
+    const goods = (x0, z0, x1, z1, y0, ymax, k) => {
+      const hp = 0.14, top = Math.min(ymax, y0 + hp + (k === 4 ? 0.88 : rr(0.7, 1.15)));
+      for (const u of [0.06, 0.5, 0.94]) { const xm = x0 + (x1 - x0) * u; D(xm - 0.05, z0, xm + 0.05, z1, y0, y0 + hp * 0.7, C.woodD, M.wood); }
+      D(x0, z0, x1, z1, y0 + hp * 0.7, y0 + hp, C.wood, M.wood);
+      const a0 = x0 + 0.04, a1 = x1 - 0.04, b0 = z0 + 0.04, b1 = z1 - 0.04, xm = (a0 + a1) / 2, zm = (b0 + b1) / 2, ym = (y0 + hp + top) / 2;
+      if (k === 4) { // Fässer: vier achteckige Fässer
+        N(a0, b0, a1, b1, y0, top);
+        for (const fx of [0.27, 0.73]) for (const fz of [0.27, 0.73]) {
+          const cx = x0 + (x1 - x0) * fx, cz = z0 + (z1 - z0) * fz, r = Math.min(x1 - x0, z1 - z0) * 0.23, col = [C.cB, C.red, C.green][Math.floor(R() * 3)];
+          for (const [a, b] of oct(r)) D(cx - a, cz - b, cx + a, cz + b, y0 + hp, top, col, M.metal);
+          for (const y of [y0 + hp + 0.28, top - 0.3]) for (const [a, b] of oct(r + 0.012)) D(cx - a, cz - b, cx + a, cz + b, y, y + 0.04, dk(col, 0.7), M.metal);
+        }
+        return;
+      }
+      B(a0, b0, a1, b1, y0, top, [C.card, C.wood, C.sand, C.wrap][k], [M.plain, M.wood, M.sand, M.paint][k]);
+      if (k === 0) { // Kartons: Fugen und Klebeband
+        const sc = dk(C.card, 0.72);
+        D(xm - 0.012, b0 - 0.008, xm + 0.012, b1 + 0.008, y0 + hp, top + 0.005, sc, M.plain); D(a0 - 0.008, zm - 0.012, a1 + 0.008, zm + 0.012, y0 + hp, top + 0.005, sc, M.plain);
+        D(a0 - 0.008, b0 - 0.008, a1 + 0.008, b1 + 0.008, ym - 0.012, ym + 0.012, sc, M.plain);
+        D(a0 + 0.05, zm - 0.05, a1 - 0.05, zm + 0.05, top, top + 0.006, [0.76, 0.66, 0.46], M.paint);
+      } else if (k === 1) { const d = dk(C.wood, 0.68); D(a0 - 0.012, b0 - 0.012, a1 + 0.012, b1 + 0.012, y0 + hp + 0.02, y0 + hp + 0.1, d, M.wood); D(a0 - 0.012, b0 - 0.012, a1 + 0.012, b1 + 0.012, top - 0.08, top - 0.004, d, M.wood); }
+      else if (k === 2) { for (let y = y0 + hp + 0.18; y < top - 0.05; y += 0.18) D(a0 - 0.02, b0 - 0.02, a1 + 0.02, b1 + 0.02, y - 0.03, y, dk(C.sand, 0.8), M.sand); }
+      else { for (const u of [0.3, 0.7]) { const xs = a0 + (a1 - a0) * u; D(xs - 0.02, b0 - 0.006, xs + 0.02, b1 + 0.006, y0 + hp, top + 0.004, C.dark, M.plain); } }
+    };
+    // Hochregal entlang x: Ständer (blau), Traversen (orange) auf drei Ebenen, Gitterböden, Ware; fill(Fach, Ebene) → true = belegt
+    const rack = (x0, x1, z0, z1, fill) => {
+      const nb = Math.round((x1 - x0) / 3), bw = (x1 - x0) / nb, P = 0.1, lv = [1.5, 3.0, 4.5], top = 5.3;
+      for (let i = 0; i <= nb; i++) {
+        const x = x0 + i * bw;
+        for (const zz of [z0, z1 - P]) { B(x - P / 2, zz, x + P / 2, zz + P, 0, top, C.rackB, M.metal); D(x - 0.1, zz - 0.03, x + 0.1, zz + P + 0.03, 0, 0.025, C.dark, M.metal); }
+        for (const y of [0.35, 1.1, 2.3, 3.8]) D(x - 0.022, z0 + P, x + 0.022, z1 - P, y, y + 0.045, C.rackB, M.metal);
+      }
+      for (const y of lv) {
+        B(x0, z0, x1, z0 + P, y, y + 0.12, C.rackO, M.metal); B(x0, z1 - P, x1, z1, y, y + 0.12, C.rackO, M.metal);
+        B(x0 + P / 2, z0 + P, x1 - P / 2, z1 - P, y + 0.05, y + 0.08, C.mesh, M.metal);
+      }
+      // Rammschutz (gelb-schwarz) an den Stirnseiten
+      for (const x of [x0 - 0.25, x1 + 0.05]) { B(x, z0 - 0.05, x + 0.2, z1 + 0.05, 0, 0.45, C.yel, M.paint); D(x - 0.004, z0 - 0.054, x + 0.204, z1 + 0.054, 0.15, 0.28, C.blk, M.paint); }
+      for (let i = 0; i < nb; i++) for (let l = 0; l < 4; l++) {
+        if (!fill(i, l)) continue;
+        const yb = l ? lv[l - 1] + 0.08 : 0, ymax = l < 3 ? lv[l] - 0.06 : yb + 1.25, k = l === 0 && R() < 0.25 ? 4 : Math.floor(R() * 4);
+        for (const q of [0, 1]) {
+          const ax0 = x0 + i * bw + P / 2 + 0.1 + q * (bw - P) / 2, ax1 = ax0 + (bw - P) / 2 - 0.2;
+          goods(ax0, z0 + P + 0.02, ax1, z1 - P - 0.02, yb, ymax, R() < 0.7 ? k : Math.floor(R() * 4));
+        }
+      }
+    };
+
+    // ================================================================ Boden
     B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
-    // Betonflächen (nur Optik)
-    D(-38, -29, -12, -9, 0, 0.02, C.pad, M.concrete); D(-38, 9, -12, 29, 0, 0.02, C.pad, M.concrete); D(18, -12, 39, 12, 0, 0.02, C.pad, M.concrete);
-    // ---- Außenmauer mit Pfeilern und Stacheldraht-Andeutung
+    D(-200, -170, 200, 170, -1.4, -0.06, C.asph, M.asphalt);
+    for (let i = 0; i < 22; i++) { const x = rr(-38, 36), z = rr(-28.5, 28), w = rr(0.8, 2.6), d = rr(0.6, 1.8); D(x, z, x + w, z + d, 0, 0.012, C.asph2, M.asphalt); } // Flickstellen
+    D(-39.9, -29.9, -12.1, -8.1, 0, 0.02, C.pad, M.concrete);    // Platz A
+    D(-39.9, -8.05, -12.1, 8.05, 0, 0.018, C.pad2, M.concrete);  // Verteidiger und Werkstätten
+    D(-39.9, 8.1, -12.1, 21.8, 0, 0.02, C.pad, M.concrete);      // Platz B
+    D(-12, -7.95, 14, 7.95, 0, 0.015, C.pad2, M.concrete);       // Mitte
+    D(14.1, -13, 35.95, 13, 0, 0.02, C.pad, M.concrete);         // Hof vor der Laderampe
+    // Ölflecken und Pfützen (Pfützen spiegeln)
+    for (const [x, z, w, d] of [[2, -3, 1.4, 0.9], [-8, 5.5, 0.9, 0.7], [27, -7, 1.6, 1.0], [24, 6.5, 1.1, 0.8], [-30, -2, 1.0, 1.3], [8, -26.5, 1.3, 0.8], [-6, 20.4, 1.5, 0.9], [30, 17, 1.2, 1.0], [-22, -12, 0.9, 0.7]])
+      D(x, z, x + w, z + d, 0, 0.024, C.oil, M.asphalt);
+    for (const [x, z, w, d] of [[-1.5, 5.6, 2.2, 1.3], [19.5, -10.5, 2.6, 1.6], [-16, 13.2, 1.8, 1.4], [3.5, -28.4, 2.0, 1.2], [26, 27.2, 2.4, 1.3]]) {
+      D(x, z, x + w, z + d, 0, 0.026, C.pud, M.glass); D(x + 0.3, z - 0.25, x + w - 0.4, z + d + 0.25, 0, 0.026, C.pud, M.glass);
+    }
+    // Fahrbahnmarkierungen: gelbe Gehweglinien entlang der Hallen, Parkstreifen im Hof, Pfeile
+    D(-12, -7.62, 14, -7.5, 0, 0.03, C.yel, M.paint); D(-12, 7.5, 14, 7.62, 0, 0.03, C.yel, M.paint);
+    for (let z = -11; z <= 11; z += 2.75) if (Math.abs(z) > 1.5) D(18.5, z - 0.06, 22.5, z + 0.06, 0, 0.03, C.mark, M.paint);
+    for (const x of [-9, 0, 9]) { D(x, -0.08, x + 2.4, 0.08, 0, 0.03, C.mark, M.paint); for (let k = 0; k < 4; k++) D(x - 0.15 * k, -0.25 + 0.06 * k, x - 0.15 * k + 0.15, 0.25 - 0.06 * k, 0, 0.03, C.mark, M.paint); }
+
+    // ================================================================ Außenmauer (Betonfertigteile), Pfeiler, Abdeckung, Stacheldraht
     B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 6, C.wall, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 6, C.wall, M.concrete);
     B(-HX - 1, -HZ, -HX, HZ, 0, 6, C.wall, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 6, C.wall, M.concrete);
-    for (let x = -36; x <= 36; x += 8) { D(x - 0.35, -HZ, x + 0.35, -HZ + 0.25, 0, 6.2, C.wall2, M.concrete); D(x - 0.35, HZ - 0.25, x + 0.35, HZ, 0, 6.2, C.wall2, M.concrete); }
-    for (let z = -24; z <= 24; z += 8) { D(-HX, z - 0.35, -HX + 0.25, z + 0.35, 0, 6.2, C.wall2, M.concrete); D(HX - 0.25, z - 0.35, HX, z + 0.35, 0, 6.2, C.wall2, M.concrete); }
-    D(-HX - 1, -HZ - 1, HX + 1, -HZ, 6, 6.08, C.dark, M.metal); D(-HX - 1, HZ, HX + 1, HZ + 1, 6, 6.08, C.dark, M.metal);
-    // ---- Hallen (fest), mit Fensterbändern, Dachkante und Lüftern
-    const hall = (x0, z0, x1, z1, h, col, mat, sides) => {
-      B(x0, z0, x1, z1, 0, h, col, mat);
-      D(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, h, h + 0.35, C.trim, M.concrete);
-      D(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, 0, 0.5, C.wall2, M.concrete);
-      for (const sd of sides) { // Fensterband auf den genannten Seiten (n, s, w, o)
-        if (sd === 'n' || sd === 's') { const z = sd === 'n' ? z0 - 0.04 : z1; for (let x = x0 + 1.5; x < x1 - 2; x += 3.2) D(x, z, x + 2.2, z + 0.04, h - 2.2, h - 0.9, C.glass, M.glass); }
-        else { const x = sd === 'w' ? x0 - 0.04 : x1; for (let z = z0 + 1.5; z < z1 - 2; z += 3.2) D(x, z, x + 0.04, z + 2.2, h - 2.2, h - 0.9, C.glass, M.glass); }
+    for (let x = -36; x <= 36; x += 6) { D(x - 0.3, -HZ, x + 0.3, -HZ + 0.22, 0, 6.15, C.wall2, M.concrete); D(x - 0.3, HZ - 0.22, x + 0.3, HZ, 0, 6.15, C.wall2, M.concrete); }
+    for (let z = -24; z <= 24; z += 6) { D(-HX, z - 0.3, -HX + 0.22, z + 0.3, 0, 6.15, C.wall2, M.concrete); D(HX - 0.22, z - 0.3, HX, z + 0.3, 0, 6.15, C.wall2, M.concrete); }
+    D(-HX - 1.1, -HZ - 1.1, HX + 1.1, -HZ + 0.08, 6, 6.15, C.wall2, M.concrete); D(-HX - 1.1, HZ - 0.08, HX + 1.1, HZ + 1.1, 6, 6.15, C.wall2, M.concrete);
+    D(-HX - 1.1, -HZ, -HX + 0.08, HZ, 6, 6.15, C.wall2, M.concrete); D(HX - 0.08, -HZ, HX + 1.1, HZ, 6, 6.15, C.wall2, M.concrete);
+    for (const [ax, c, a0, a1] of [['x', -HZ - 0.5, -HX - 0.5, HX + 0.5], ['x', HZ + 0.5, -HX - 0.5, HX + 0.5], ['z', -HX - 0.5, -HZ, HZ], ['z', HX + 0.5, -HZ, HZ]]) {
+      for (let a = a0; a <= a1 + 0.01; a += 3) ab(D, 0, 0, ax, a - 0.03, a + 0.03, c - 0.03, c + 0.03, 6.15, 6.85, C.dark, M.metal);
+      for (const y of [6.36, 6.54, 6.72]) ab(D, 0, 0, ax, a0, a1, c - 0.012, c + 0.012, y, y + 0.022, C.steel, M.metal);
+    }
+    for (let i = 0; i < 48; i++) { // Wasserflecken (dunkle Schlieren von oben)
+      const sd = i % 4, w = rr(0.25, 0.9), y0 = rr(2.6, 5.4), c = dk(C.wall, rr(0.8, 0.9));
+      if (sd < 2) { const a = rr(-38, 37), z = sd ? HZ - 0.012 : -HZ; D(a, z, a + w, z + 0.012, y0, 6, c, M.concrete); }
+      else { const a = rr(-28, 27), x = sd === 3 ? HX - 0.012 : -HX; D(x, a, x + 0.012, a + w, y0, 6, c, M.concrete); }
+    }
+    for (const x of [-30, -6, 18]) { wlamp(x, -HZ, 4.4, 0, 1); wlamp(x, HZ, 4.4, 0, -1); }
+    wlamp(-HX, -14, 4.4, 1, 0); wlamp(-HX, 14, 4.4, 1, 0);
+    // große Platzschilder an der Mauer
+    sign('A', -27, -HZ, 5.0, 1, 0, 0, 1, 0.45, C.yel); sign('B', -21, HZ, 5.0, -1, 0, 0, -1, 0.45, C.yel);
+
+    // ================================================================ Lagerhalle Nord (A-Halle, begehbar)
+    // Klinker mit Betonsockel und hohem Fensterband, innen Hochregale, Brückenkran und Hängelampen.
+    // Eingänge: Rolltor Ost (Angreiferseite), Tür West (zum Platz A), Fenster zur A-Lang und je zwei Fenster in Ost- und Westwand.
+    {
+      const x0 = -12, z0 = -22, x1 = 14, z1 = -8, h = 7.5, t = 0.35, W = { y0: 1.0, y1: 2.2 };
+      bld(x0, z0, x1, z1, h, t, C.brick, M.brick, {
+        n: [{ a: -8.6, b: -7.4, ...W }, { a: -1.6, b: -0.4, ...W }, { a: 5.4, b: 6.6, ...W }], s: [],
+        w: [{ a: -20.6, b: -18.6, y0: 0, y1: 3.0 }, { a: -12.6, b: -11.4, ...W }],
+        o: [{ a: -20.6, b: -19.4, ...W }, { a: -17.2, b: -12.8, y0: 0, y1: 4.6, bare: 1 }, { a: -10.4, b: -9.2, ...W }]
+      }, { band: { c: C.paintG, h: 1.3 }, plinth: { c: C.wall2, h: 0.7, m: M.concrete }, roof: false, fc: C.floor, fm: M.concrete });
+      // Dach mit Attika, Lichtband, Lüftern und Schornstein
+      B(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15, h, h + 0.35, C.roof, M.roof);
+      B(x0 - 0.22, z0 - 0.22, x1 + 0.22, z0 + 0.12, h + 0.35, h + 0.8, C.trim, M.concrete); B(x0 - 0.22, z1 - 0.12, x1 + 0.22, z1 + 0.22, h + 0.35, h + 0.8, C.trim, M.concrete);
+      B(x0 - 0.22, z0 + 0.12, x0 + 0.12, z1 - 0.12, h + 0.35, h + 0.8, C.trim, M.concrete); B(x1 - 0.12, z0 + 0.12, x1 + 0.22, z1 - 0.12, h + 0.35, h + 0.8, C.trim, M.concrete);
+      D(-9, -15.8, 11, -14.2, h + 0.35, h + 0.95, C.glassL, M.glass);
+      for (let x = -9; x <= 11.01; x += 2) D(x - 0.06, -15.85, x + 0.06, -14.15, h + 0.35, h + 1.0, C.dark, M.metal);
+      D(-9.05, -15.85, 11.05, -15.75, h + 0.9, h + 1.0, C.dark, M.metal); D(-9.05, -14.25, 11.05, -14.15, h + 0.9, h + 1.0, C.dark, M.metal);
+      for (const x of [-6, 4]) { B(x - 0.8, -20, x + 0.8, -18.4, h + 0.35, h + 1.1, C.steel, M.metal); D(x - 0.9, -20.1, x + 0.9, -18.3, h + 1.1, h + 1.2, C.dark, M.metal); for (let k = 0; k < 4; k++) D(x - 0.82, -19.9 + k * 0.4, x + 0.82, -19.75 + k * 0.4, h + 0.5, h + 0.95, C.dark, M.metal); }
+      B(-10.6, -21.2, -9.4, -20.0, h + 0.35, h + 4.5, C.brick2, M.brick); D(-10.75, -21.35, -9.25, -19.85, h + 4.5, h + 4.75, C.wall2, M.concrete);
+      // Fassade: Lisenen, Fensterbänder außen und innen, Rolltor Süd (geschlossen), Wandleuchten, Fallrohre
+      for (const x of [-4.6, 2.6, 9.6]) { D(x - 0.25, z0 - 0.15, x + 0.25, z0, 0, h, C.brick2, M.brick); D(x - 0.25, z1, x + 0.25, z1 + 0.15, 0, h, C.brick2, M.brick); }
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) D(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0, h, C.brick2, M.brick);
+      glaze('x', z0, -1, x0 + 1.2, x1 - 1.2, 4.6, 6.4); glaze('x', z1, 1, x0 + 1.2, x1 - 1.2, 4.6, 6.4);
+      glaze('x', z0 + t, 1, x0 + 1.2, x1 - 1.2, 4.6, 6.4); glaze('x', z1 - t, -1, x0 + 1.2, x1 - 1.2, 4.6, 6.4);
+      glaze('z', x0, -1, z0 + 1.2, z1 - 1.2, 4.6, 6.4); glaze('z', x0 + t, 1, z0 + 1.2, z1 - 1.2, 4.6, 6.4);
+      glaze('z', x1, 1, z0 + 1.0, z1 - 1.0, 5.2, 6.4, 2.0); glaze('z', x1 - t, -1, z0 + 1.0, z1 - 1.0, 5.3, 6.4, 2.0);
+      rollDoor('x', z1, 1, 2, 7, 0, 4.2);
+      for (const [x, z, nx, nz] of [[-10, z1, 0, 1], [9.5, z1, 0, 1], [x1, -18.6, 1, 0], [x1, -11.4, 1, 0], [x0, -17.6, -1, 0], [-4, z0, 0, -1], [8, z0, 0, -1]]) wlamp(x, z, 3.4, nx, nz);
+      for (const [x, z] of [[x0 - 0.12, z0 + 0.6], [x1 + 0.02, z1 - 0.7], [x0 - 0.12, z1 - 0.7]]) D(x, z - 0.06, x + 0.1, z + 0.06, 0, h + 0.3, C.wallD, M.metal);
+      // Rolltor Ost: offen, Wickelkasten innen, Führungen mit Warnanstrich, Anfahrschutz
+      D(x1 - t - 0.55, -17.45, x1 - t, -12.55, 4.6, 5.2, C.steel, M.metal); D(x1 - t - 0.06, -17.2, x1 - 0.02, -12.8, 4.42, 4.6, C.wallD, M.metal);
+      for (const z of [-17.38, -12.8]) for (let y = 0; y < 4.6; y += 0.5) D(x1 - 0.02, z, x1 + 0.06, z + 0.18, y, y + 0.25, (y / 0.5) % 2 ? C.blk : C.yel, M.paint);
+      for (const z of [-17.75, -12.25]) { B(14.35, z - 0.14, 14.63, z + 0.14, 0, 1.15, C.yel, M.paint); for (const y of [0.3, 0.75]) D(14.34, z - 0.145, 14.64, z + 0.145, y, y + 0.15, C.blk, M.paint); }
+      for (let z = -17.2; z < -12.8; z += 0.4) D(x1 - t - 0.5, z, x1 - 0.02, Math.min(-12.8, z + 0.2), 0, 0.035, C.yel, M.paint);
+      sign('A>', x1 + 0.0, -10.6, 3.9, 0, -1, 1, 0, 0.16, C.white);
+      // innen: Bodenlinien, Stahlstützen, Fachwerkbinder, Kranbahn mit Brückenkran, Hängelampen
+      D(x0 + t + 0.4, -18.12, x1 - t - 0.4, -18.02, 0.03, 0.036, C.yel, M.paint); D(x0 + t + 0.4, -12.18, x1 - t - 0.4, -12.08, 0.03, 0.036, C.yel, M.paint);
+      for (const x of [-4.6, 2.6, 9.6]) {
+        B(x - 0.15, z0 + t, x + 0.15, z0 + t + 0.3, 0, h, C.steel, M.metal); B(x - 0.15, z1 - t - 0.3, x + 0.15, z1 - t, 0, h, C.steel, M.metal);
+        D(x - 0.1, z0 + t, x + 0.1, z1 - t, 6.55, 6.7, C.steel, M.metal); D(x - 0.1, z0 + t, x + 0.1, z1 - t, 7.32, 7.45, C.steel, M.metal);
+        for (let z = z0 + t + 0.9; z < z1 - t - 0.4; z += 1.55) D(x - 0.05, z - 0.04, x + 0.05, z + 0.04, 6.7, 7.32, C.steel, M.metal);
+        for (const z of [z0 + t + 0.3, z1 - t - 0.55]) D(x - 0.18, z, x + 0.18, z + 0.25, 5.72, 5.9, C.steel, M.metal);
       }
-    };
-    hall(-12, -22, 14, -8, 7.5, C.brick, M.brick, ['n', 's', 'w', 'o']);       // Halle Nord
-    hall(-12, 8, 14, 18, 7, C.shed, M.metal, ['n', 's', 'w', 'o']);            // Halle Süd
-    D(-4, -19, 0, -15, 7.85, 9, C.metal, M.metal); D(4, -19, 8, -15, 7.85, 8.6, C.metal, M.metal); D(-2.6, -17.6, -1.4, -16.4, 9, 11.5, C.wall2, M.concrete); // Lüfter, Schornstein
-    D(-6, 11, -2, 15, 7.35, 8.2, C.metal, M.metal);
-    // Rolltore (Deko) an den Hallen
-    D(2, -8.04, 7, -8, 0, 4.2, C.wall2, M.metal); D(-6, 7.96, -1, 8, 0, 4.2, C.wall2, M.metal);
-    for (let y = 0.4; y < 4.2; y += 0.45) { D(2, -8.07, 7, -8.04, y, y + 0.05, C.dark, M.metal); D(-6, 8, -1, 8.03, y, y + 0.05, C.dark, M.metal); }
-    // ---- Werkstatt zwischen A und B (zwei Blöcke, Durchgang in der Mitte), flaches Dach
-    hall(-24, -7, -15, -2, 4.2, C.wall, M.plaster, ['n', 'o']); hall(-24, 2, -15, 7, 4.2, C.wall, M.plaster, ['s', 'o']);
-    D(-24.3, -2.3, -14.7, 2.3, 3.6, 3.85, C.roof, M.metal); // Vordach über dem Durchgang
-    for (const z of [-2.15, 2]) D(-15.2, z, -15.05, z + 0.15, 0, 3.6, C.dark, M.metal);
-    // ---- Container (fest): Länge len entlang x (ax 'x') oder z, mit Rippen und Türen
-    const cont = (x, z, len, ax, col, y0) => {
-      y0 = y0 || 0; const hw = 1.2, hl = len / 2, h = 2.6;
-      const r = ax === 'x' ? [x - hl, z - hw, x + hl, z + hw] : [x - hw, z - hl, x + hw, z + hl];
-      B(r[0], r[1], r[2], r[3], y0, y0 + h, col, M.metal);
-      const dk = col.map(v => v * 0.75);
-      for (let u = -hl + 0.5; u < hl - 0.3; u += 0.6) {
-        if (ax === 'x') { D(x + u - 0.06, z - hw - 0.03, x + u + 0.06, z + hw + 0.03, y0 + 0.1, y0 + h - 0.1, dk, M.metal); }
-        else D(x - hw - 0.03, z + u - 0.06, x + hw + 0.03, z + u + 0.06, y0 + 0.1, y0 + h - 0.1, dk, M.metal);
+      D(x0 + t, z0 + t + 0.3, x1 - t, z0 + t + 0.55, 5.9, 6.15, C.steel, M.metal); D(x0 + t, z1 - t - 0.55, x1 - t, z1 - t - 0.3, 5.9, 6.15, C.steel, M.metal);
+      D(3.4, -21.1, 4.2, -8.9, 6.15, 6.55, C.yel, M.paint); D(3.2, -21.35, 4.4, -20.85, 6.0, 6.45, C.yel, M.paint); D(3.2, -9.15, 4.4, -8.65, 6.0, 6.45, C.yel, M.paint);
+      D(3.25, -15.5, 4.35, -14.5, 5.85, 6.15, C.dark, M.metal); D(3.77, -15.03, 3.83, -14.97, 3.55, 5.85, C.dark, M.metal);
+      D(3.6, -15.17, 4.0, -14.83, 3.0, 3.55, C.yel, M.paint); D(3.74, -15.05, 3.86, -14.95, 2.72, 3.0, C.dark, M.metal);
+      for (const x of [-8, -1.5, 5, 11.5]) for (const z of [-20.5, -15.1, -9.7]) {
+        D(x - 0.015, z - 0.015, x + 0.015, z + 0.015, 5.75, 6.55, C.dark, M.metal);
+        D(x - 0.32, z - 0.32, x + 0.32, z + 0.32, 5.5, 5.75, C.metal, M.metal); D(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 5.46, 5.5, C.lampW, M.lamp);
       }
-      if (ax === 'x') { D(r[0], r[1], r[2], r[3], y0 + h - 0.02, y0 + h + 0.03, dk, M.metal); D(r[2], z - 0.05, r[2] + 0.03, z + 0.05, y0 + 0.2, y0 + h - 0.2, C.dark, M.metal); }
-      else { D(r[0], r[1], r[2], r[3], y0 + h - 0.02, y0 + h + 0.03, dk, M.metal); D(x - 0.05, r[3], x + 0.05, r[3] + 0.03, y0 + 0.2, y0 + h - 0.2, C.dark, M.metal); }
+      // Hochregale; je Regal bleibt unten ein Fach frei (geduckt hindurch)
+      rack(-6.5, 8.5, -19.4, -18.3, (i, l) => l === 0 ? i !== 2 : R() < 0.72);
+      rack(-6.5, 8.5, -11.9, -10.8, (i, l) => l === 0 ? i !== 1 && i !== 4 : R() < 0.7);
+      // Gabelstapler mit Palette, Kisten und Paletten am Tor, Fässer, Werkbank mit Werkzeugwand
+      forklift(-9.2, -15.0, 'x', 1, true);
+      crate(10.7, -17.75, 1.2, 1.2, 1.2); crate(10.7, -17.75, 1.0, 1.0, 1.0, 1.2, C.woodD); crate(11.9, -18.0, 1.1, 1.1, 1.0);
+      crate(10.6, -12.0, 1.2, 1.2, 1.2, 0, C.woodD); goods(9.9, -10.2, 11.1, -9.2, 0, 1.4, 3);
+      pallets(-9.6, -9.6, 6, true); pallets(-10.9, -9.6, 3, true);
+      barrel(11.4, -21.1); barrel(12.05, -21.2); barrel(11.7, -20.55);
+      goods(-11.4, -21.5, -10.2, -20.7, 0, 1.4, 4); goods(-10.0, -21.5, -8.8, -20.7, 0, 1.4, 0);
+      B(3.0, -9.0, 6.4, -8.35, 0, 0.9, C.woodD, M.wood); D(2.98, -9.02, 6.42, -8.35, 0.84, 0.92, C.wood, M.wood);
+      D(3.1, -8.37, 6.3, -8.35, 1.25, 2.3, C.paintB, M.paint); for (let k = 0; k < 7; k++) D(3.3 + k * 0.42, -8.41, 3.42 + k * 0.42, -8.37, 1.5 + (k % 3) * 0.22, 1.85 + (k % 3) * 0.22, C.dark, M.metal);
+      D(3.4, -8.95, 3.7, -8.6, 0.92, 1.1, C.dark, M.metal); D(5.4, -8.95, 6.1, -8.6, 0.92, 1.2, C.red, M.paint);
+      // Feuerlöscher und Schaltkasten innen an der Westwand
+      D(x0 + t, -16.6, x0 + t + 0.18, -16.4, 0.2, 0.85, C.red, M.paint); D(x0 + t, -14.2, x0 + t + 0.25, -13.4, 1.2, 2.2, C.steel, M.metal);
+    }
+
+    // ================================================================ Halle Süd (Montagehalle, geschlossen)
+    {
+      const x0 = -12, z0 = 8, x1 = 14, z1 = 18, h = 7;
+      B(x0, z0, x1, z1, 0, h, C.shed, M.roof); // Wellblech (waagerechte Rippen)
+      D(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, 0, 1.1, C.wall2, M.concrete); D(x0 - 0.15, z0 - 0.15, x1 + 0.15, z1 + 0.15, h - 0.35, h + 0.05, C.trim, M.concrete);
+      for (const x of [-12, -5.5, 1, 7.5, 14]) for (const z of [z0 - 0.12, z1]) D(x - 0.2, z, x + 0.2, z + 0.12, 0, h, C.steel, M.metal);
+      for (const z of [10.5, 13, 15.5]) for (const x of [x0 - 0.12, x1]) D(x, z - 0.2, x + 0.12, z + 0.2, 0, h, C.steel, M.metal);
+      // Sheddach: vier Zähne, Glas nach Norden, Dachfläche gestuft
+      for (let k = 0; k < 4; k++) {
+        const za = z0 + 0.2 + k * 2.4;
+        D(x0 + 0.2, za, x1 - 0.2, za + 0.1, h, h + 1.3, C.glassL, M.glass);
+        for (let x = x0 + 0.2; x <= x1 - 0.19; x += 2.15) D(x - 0.05, za - 0.02, x + 0.05, za + 0.12, h, h + 1.3, C.dark, M.metal);
+        for (let j = 0; j < 4; j++) D(x0 + 0.2, za + 0.1 + j * 0.575, x1 - 0.2, za + 0.1 + (j + 1) * 0.575, h, h + 1.3 - 0.32 * j, C.roof, M.roof);
+      }
+      // Tore: Nord zur Mitte, zwei Ladetore Süd über der Rampe
+      rollDoor('x', z0, -1, -6, -1, 0, 4.2); rollDoor('x', z1, 1, 1.5, 4.6, 1.1, 4.4); rollDoor('x', z1, 1, 6.0, 9.1, 1.1, 4.4);
+      // Laderampe Süd mit Treppe, Anfahrpuffern, Kantenschutz und Vordach
+      B(0, z1, 10, 19.5, 0, 1.1, C.wall2, M.concrete);
+      B(-0.9, 18.15, -0.6, 19.35, 0, 0.37, C.wall2, M.concrete); B(-0.6, 18.15, -0.3, 19.35, 0, 0.73, C.wall2, M.concrete); B(-0.3, 18.15, 0, 19.35, 0, 1.1, C.wall2, M.concrete);
+      for (let x = 0; x < 10; x += 0.5) D(x, 19.38, Math.min(10, x + 0.25), 19.52, 1.1, 1.112, C.yel, M.paint);
+      for (const x of [1.0, 3.6, 6.4, 9.0]) D(x - 0.2, 19.5, x + 0.2, 19.62, 0.45, 0.95, C.blk, M.plain);
+      D(-0.4, z1, 10.4, 20.7, 4.9, 5.05, C.metal, M.metal); D(-0.4, 20.6, 10.4, 20.75, 4.75, 5.1, C.yel, M.paint);
+      for (const x of [0.5, 5.2, 9.9]) D(x - 0.03, z1, x + 0.03, 20.6, 5.05, 5.6 - 0.0, C.dark, M.metal);
+      for (const x of [2.5, 7.5]) { D(x - 0.25, 20.2, x + 0.25, 20.5, 4.72, 4.9, C.dark, M.metal); D(x - 0.2, 20.25, x + 0.2, 20.45, 4.68, 4.72, C.lampW, M.lamp); }
+      // Anbau West: Trafostation mit Lüftungsgittern und Warnschild
+      B(-13.6, 9.0, -12, 11.6, 0, 2.6, C.wall2, M.concrete); D(-13.7, 8.9, -11.95, 11.7, 2.6, 2.75, C.dark, M.metal);
+      for (const z of [9.4, 10.6]) { D(-13.63, z, -13.6, z + 0.8, 1.6, 2.3, C.dark, M.metal); for (let y = 1.66; y < 2.25; y += 0.1) D(-13.65, z, -13.62, z + 0.8, y, y + 0.03, C.steel, M.metal); }
+      D(-13.63, 10.1, -13.6, 10.5, 0.9, 1.3, C.yel, M.paint); D(-13.645, 10.26, -13.63, 10.34, 0.98, 1.2, C.blk, M.paint);
+      // Leiter an der Ostseite, Fallrohre, Schild mit Firmennamen, Wandleuchten
+      for (const z of [16.6, 17.1]) D(x1, z - 0.03, x1 + 0.35, z + 0.03, 0.4, h + 0.9, C.steel, M.metal);
+      for (let y = 0.7; y < h + 0.8; y += 0.32) D(x1 + 0.28, 16.6, x1 + 0.34, 17.1, y, y + 0.035, C.steel, M.metal);
+      for (const [x, z] of [[x0 + 0.5, z0 - 0.14], [x1 - 0.5, z0 - 0.14], [x0 + 0.5, z1 + 0.02], [x1 - 0.5, z1 + 0.02]]) D(x - 0.06, z, x + 0.06, z + 0.12, 0, h, C.wallD, M.metal);
+      D(-11, z1, -2, z1 + 0.04, 5.2, 6.5, C.white, M.paint); D(-11, z1 + 0.04, -2, z1 + 0.05, 5.28, 5.42, C.red, M.paint);
+      sign('WERK 2', -10.75, z1 + 0.04, 6.32, 1, 0, 0, 1, 0.12, C.red);
+      sign('<B', x1, 11.2, 3.9, 0, -1, 1, 0, 0.16, C.white);
+      sign('B>', -7.0, z0, 3.6, -1, 0, 0, -1, 0.2, C.white);
+      for (const [x, z, nx, nz] of [[-10.6, z0, 0, -1], [4, z0, 0, -1], [-6, z1, 0, 1], [12, z1, 0, 1], [x1, 12, 1, 0], [x0, 14, -1, 0]]) wlamp(x, z, 3.6, nx, nz);
+    }
+
+    // ================================================================ Werkstätten zwischen den Plätzen (begehbar)
+    // Fenster nach Osten (Mitte), nach Westen (Verteidiger) und zum Durchgang; Türen zum jeweiligen Platz und zum Durchgang.
+    const shop = s => { // s = −1: Nordblock (Platz A), +1: Südblock (Platz B); Koordinaten für den Nordblock, z wird gespiegelt
+      const zz = z => s < 0 ? z : -z, Z = (a, b) => [Math.min(zz(a), zz(b)), Math.max(zz(a), zz(b))];
+      const bz = (f, x0, za, x1, zb, y0, y1, c, m) => { const [a, b] = Z(za, zb); f(x0, a, x1, b, y0, y1, c, m); };
+      const x0 = -24, x1 = -15, h = 4.2, t = 0.3, W = { y0: 1.0, y1: 2.2 }, Dr = { y0: 0, y1: 2.3 };
+      const zo = Z(-7.5, -2.3), ops = { n: [], s: [], w: [], o: [] };
+      const zr = (a, b) => { const [p, q] = Z(a, b); return { a: p, b: q }; };
+      ops[s < 0 ? 'n' : 's'] = [{ a: -21.6, b: -20.0, ...Dr }, { a: -18.2, b: -17.0, ...W }];
+      ops[s < 0 ? 's' : 'n'] = [{ a: -21.4, b: -20.2, ...W }, { a: -17.6, b: -16.0, ...Dr }];
+      ops.w = [{ ...zr(-6.0, -4.8), ...W }];
+      ops.o = [{ ...zr(-6.8, -5.6), ...W }, { ...zr(-4.2, -3.0), ...W }];
+      bld(x0, zo[0], x1, zo[1], h, t, C.plas, M.plaster, ops, { band: { c: s < 0 ? C.paintB : C.paintG, h: 1.1 }, plinth: { c: C.wall2, h: 0.5, m: M.concrete }, fc: C.tileF, fm: M.tiles });
+      // Werkbank mit Schraubstock und Werkzeugwand an der Außenwand
+      bz(B, -23.7, -7.2, -21.9, -6.55, 0, 0.9, C.woodD, M.wood); bz(D, -23.72, -7.2, -21.88, -6.53, 0.86, 0.94, C.wood, M.wood);
+      bz(D, -23.5, -6.95, -23.2, -6.7, 0.94, 1.12, C.dark, M.metal); bz(D, -22.7, -7.0, -22.3, -6.7, 0.94, 1.05, C.red, M.paint);
+      bz(D, -23.6, -7.2, -22.0, -7.18, 1.25, 2.1, C.wood, M.wood); for (let k = 0; k < 5; k++) bz(D, -23.4 + k * 0.32, -7.18, -23.32 + k * 0.32, -7.14, 1.45 + (k % 2) * 0.2, 1.8 + (k % 2) * 0.2, C.dark, M.metal);
+      // Drehbank an der Westwand
+      bz(B, -23.7, -4.4, -22.95, -2.62, 0, 0.95, C.mach, M.paint); bz(D, -23.75, -4.45, -22.9, -2.57, 0.95, 1.0, C.dark, M.metal);
+      bz(D, -23.6, -4.3, -23.05, -3.8, 1.0, 1.45, C.mach, M.paint); bz(D, -23.45, -3.8, -23.2, -3.62, 1.1, 1.35, C.steel, M.metal); bz(D, -23.4, -3.3, -23.25, -3.0, 1.0, 1.18, C.dark, M.metal);
+      // Regal (Modell) am Durchgang, Spind zwischen den Ostfenstern, Tisch, Fässer, Leuchtstoffröhren
+      bz(H, -19.8, -3.05, -18.0, -2.6, 0, 2.0, C.wood, M.wood); for (const x of [-19.35, -18.45]) Q('fu:bookcaseOpen', x, zz(-2.83), s < 0 ? Math.PI : 0, [0.9, 2.0, 0.45]);
+      bz(B, -15.75, -5.4, -15.3, -4.4, 0, 1.9, C.steel, M.metal); bz(D, -15.77, -4.92, -15.75, -4.88, 0.1, 1.85, C.dark, M.metal); bz(D, -15.79, -5.2, -15.76, -5.1, 1.0, 1.15, C.dark, M.metal); bz(D, -15.79, -4.7, -15.76, -4.6, 1.0, 1.15, C.dark, M.metal);
+      bz(H, -20.2, -5.4, -18.8, -4.6, 0, 0.8, C.wood, M.wood); Q('fu:table', -19.5, zz(-5.0), 0, [1.4, 0.8, 0.8]);
+      Q('fu:computerScreen', -19.7, zz(-5.15), s < 0 ? 0 : Math.PI, 0.32, { y: 0.8 }); Q('fu:chair', -19.3, zz(-4.25), s < 0 ? Math.PI : 0, 0.95);
+      barrel(-22.4, zz(-3.0));
+      for (const x of [-22, -18]) { bz(D, x - 0.7, -5.0, x + 0.7, -4.9, h - 0.08, h - 0.04, C.lampW, M.lamp); bz(D, x - 0.75, -5.04, x + 0.75, -4.86, h - 0.04, h, C.steel, M.metal); }
+      bz(D, -16.2, -7.2, -15.98, -7.15, 0.2, 0.85, C.red, M.paint); // Feuerlöscher
+      // Dach: Klimagerät, Lüfter
+      bz(B, -22.6, -6.4, -21.2, -5.4, h + 0.25, h + 1.0, C.white, M.metal); bz(D, -22.62, -6.2, -21.18, -5.6, h + 0.4, h + 0.85, C.dark, M.metal);
+      bz(D, -17.6, -4.6, -16.8, -3.8, h + 0.25, h + 0.7, C.steel, M.metal);
+      wlamp(-15, zz(-5.0), 2.7, 1, 0); wlamp(-20.8, zz(s < 0 ? -7.5 : -7.5), 2.6, 0, s < 0 ? -1 : 1);
     };
-    // ---- Holzkisten (fest), mit Rahmen
-    const crate = (x, z, sz, h, y0) => {
-      y0 = y0 || 0; h = h || sz; const e = 0.08, o = 0.012, d = C.woodD;
-      B(x - sz / 2, z - sz / 2, x + sz / 2, z + sz / 2, y0, y0 + h, C.wood, M.wood);
-      const x0 = x - sz / 2, x1 = x + sz / 2, z0 = z - sz / 2, z1 = z + sz / 2;
-      for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) D(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y0 + h - 0.004, d, M.wood);
-      for (const yy of [y0 + 0.004, y0 + h / 2 - e / 2, y0 + h - e]) D(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, M.wood);
-    };
-    // Paletten (niedrig, man kann drauf)
-    const pallet = (x, z, ax) => { const a = ax === 'x' ? [0.6, 0.5] : [0.5, 0.6]; B(x - a[0], z - a[1], x + a[0], z + a[1], 0, 0.15, C.woodD, M.wood); };
-    // Lkw-Anhänger (fest) mit Rädern
-    const truck = (x, z, ax, col) => {
-      const hl = 4, hw = 1.25, r = ax === 'x' ? [x - hl, z - hw, x + hl, z + hw] : [x - hw, z - hl, x + hw, z + hl];
-      B(r[0], r[1], r[2], r[3], 1.0, 3.9, col, M.metal); B(r[0] + 0.3, r[1] + 0.3, r[2] - 0.3, r[3] - 0.3, 0, 1.0, C.dark, M.metal);
-      for (const u of [-2.8, -1.6, 2.4]) for (const sg of [-1, 1]) { const cx = ax === 'x' ? x + u : x + sg * (hw - 0.15), cz = ax === 'x' ? z + sg * (hw - 0.15) : z + u; D(cx - 0.45, cz - 0.16, cx + 0.45, cz + 0.16, 0, 0.9, [0.08, 0.08, 0.08], M.plain); }
-    };
-    // ---- Lange A (Norden): Container als Deckung, Gleis-Andeutung
-    cont(-2, -26, 6, 'x', C.cR); cont(12, -27.2, 6, 'x', C.cB); cont(12, -27.2, 6, 'x', C.cG, 2.6); cont(26, -24, 6, 'z', C.cY);
-    crate(5, -24.2, 1.2); crate(20, -28.6, 1.1); pallet(-8, -28, 'x');
-    // ---- Mitte: Container quer, Kisten, Leitwände
-    cont(7, 0, 6, 'z', C.cW); crate(-3, 3.5, 1.2); crate(-3, 3.5, 1.0, 1.0, 1.2); crate(-5, -4, 1.1);
-    B(16, -5.5, 16.6, -1.5, 0, 1.05, C.wall2, M.concrete); B(16, 1.5, 16.6, 5.5, 0, 1.05, C.wall2, M.concrete);
-    // ---- Gleis B (Süden): Schienen, Waggon, Prellbock
-    for (const z of [23.2, 24.8]) D(-38, z - 0.06, 38, z + 0.06, 0, 0.14, C.rail, M.metal);
-    for (let x = -37.5; x < 38; x += 1.2) D(x - 0.15, 22.6, x + 0.15, 25.4, 0, 0.07, C.sleeper, M.wood);
-    // Güterwagen (fest) mitten auf dem Gleis: Deckung, unten durchschauen geht nicht
-    B(-2, 22.6, 12, 25.4, 0.9, 4.0, C.brick2, M.metal); B(-1.5, 23, 11.5, 25, 0, 0.9, C.dark, M.metal);
-    for (let x = -1.5; x < 12; x += 1.4) { D(x, 22.56, x + 0.1, 22.6, 1, 3.9, C.dark, M.metal); D(x, 25.4, x + 0.1, 25.44, 1, 3.9, C.dark, M.metal); }
-    D(-2.2, 22.4, 12.2, 25.6, 4.0, 4.15, C.roof, M.metal);
-    B(-37.5, 22.5, -36.5, 25.5, 0, 1.2, C.yel, M.metal); // Prellbock
-    crate(20, 20.5, 1.2); crate(21.3, 20.5, 1.2, 0.9); B(28, 19, 28.6, 22, 0, 1.05, C.wall2, M.concrete);
-    // ---- Laderampe Ost (Angreifer): Rampe, Lkw, Paletten
-    B(36, -12, 40, 12, 0, 1.2, C.wall2, M.concrete); // Laderampe an der Ostmauer (begehbar über Treppe)
+    shop(-1); shop(1);
+    // Durchgang zwischen den Werkstätten: Vordach, Stützen, Bank, Getränkeautomat
+    D(-24.3, -2.3, -14.7, 2.3, 3.6, 3.85, C.roof, M.metal); D(-24.3, -2.35, -14.7, -2.2, 3.5, 3.85, C.yel, M.paint);
+    for (const z of [-2.15, 2.0]) B(-15.2, z, -15.05, z + 0.15, 0, 3.6, C.dark, M.metal);
+    for (const x of [-21, -18]) { D(x - 0.6, -0.06, x + 0.6, 0.06, 3.52, 3.6, C.lampW, M.lamp); }
+    B(-23.5, -2.3, -22.0, -1.9, 0, 0.45, C.wood, M.wood); D(-23.45, -2.3, -22.05, -2.25, 0.45, 0.9, C.wood, M.wood);
+    B(-23.6, 1.45, -22.7, 2.3, 0, 1.9, C.red, M.paint); D(-23.5, 1.43, -22.8, 1.45, 0.9, 1.75, C.lampW, M.lamp); D(-23.55, 1.42, -22.75, 1.45, 0.3, 0.6, C.dark, M.metal);
+    sign('A>', -15, -6.2, 3.4, 0, -1, 1, 0, 0.13, C.yel); sign('<B', -15, 7.2, 3.4, 0, -1, 1, 0, 0.13, C.yel);
+
+    // ================================================================ Mitte
+    // Rohrbrücke zwischen den Hallen (Rohre achteckig gestuft); nur die Stützen sind Hindernisse
+    for (const z of [-4.6, 4.6]) { B(-3.2, z - 0.2, -2.8, z + 0.2, 0, 5.0, C.steel, M.metal); D(-3.32, z - 0.32, -2.68, z + 0.32, 0, 0.12, C.wall2, M.concrete); D(-3.25, z - 0.25, -2.75, z + 0.25, 0.12, 0.6, C.yel, M.paint); D(-3.255, z - 0.255, -2.745, z + 0.255, 0.3, 0.42, C.blk, M.paint); }
+    D(-3.5, -8, -2.5, 8, 4.95, 5.08, C.steel, M.metal);
+    for (const x of [-3.5, -2.58]) { D(x, -8, x + 0.08, 8, 5.68, 5.76, C.steel, M.metal); for (let z = -7.6; z <= 7.6; z += 1.6) D(x, z - 0.04, x + 0.08, z + 0.04, 5.08, 5.68, C.steel, M.metal); }
+    const pipeZ = (x, y, r, c) => { for (const [a, b] of oct(r)) D(x - a, -8, x + a, 8, y - b, y + b, c, M.metal); for (let z = -6; z <= 6; z += 4) for (const [a, b] of oct(r + 0.04)) D(x - a, z - 0.06, x + a, z + 0.06, y - b, y + b, dk(c, 0.8), M.metal); };
+    pipeZ(-3.2, 5.3, 0.2, C.green); pipeZ(-2.78, 5.24, 0.14, C.red);
+    // Container (Modell), Kisten, Kabeltrommeln, Paletten, Müllcontainer
+    contM(7, 0, 'z', true);
+    crate(-5.5, 3.3, 1.2, 1.2, 1.2); crate(-5.5, 3.3, 1.0, 1.0, 0.9, 1.2, C.woodD); crate(-4.3, 3.1, 1.1, 1.1, 1.0);
+    crate(-5.0, -4.0, 1.1, 1.1, 1.1, 0, C.woodD);
+    drum(2.2, -5.6, 'z', 0.7); drum(1.0, -6.4, 'x', 0.55);
+    pallets(-8.6, 6.8, 5, true); pallets(-9.9, 6.8, 2, true);
+    H(10.4, -7.85, 12.4, -6.75, 0, 1.25, C.green, M.metal); Q('kk:dumpster', 11.4, -7.3, 0, [2.0, 1.25, 1.1]);
+    barrel(12.9, -6.9); barrel(9.6, -4.3); barrel(10.25, -4.65);
+    // Pförtnerhaus mit Schranke an der Einfahrt (Fenster nach Norden, Westen und Süden, Tür nach Osten)
+    bld(15.4, 4.0, 18.6, 7.4, 2.9, 0.25, C.plas, M.plaster, {
+      n: [{ a: 16.2, b: 17.8, y0: 1.0, y1: 2.2 }], s: [{ a: 16.4, b: 17.6, y0: 1.0, y1: 2.2 }],
+      w: [{ a: 4.9, b: 6.3, y0: 1.0, y1: 2.2 }], o: [{ a: 5.0, b: 6.5, y0: 0, y1: 2.2 }]
+    }, { band: { c: C.paintB, h: 0.9 }, plinth: { c: C.wall2, h: 0.4, m: M.concrete }, fc: C.tileF, fm: M.tiles, roof: false });
+    B(15.0, 3.6, 19.0, 7.8, 2.9, 3.15, C.trim, M.concrete); D(14.98, 3.58, 19.02, 7.82, 2.95, 3.08, C.red, M.paint);
+    B(17.9, 4.25, 18.35, 4.95, 0, 0.78, C.wood, M.wood); Q('fu:computerScreen', 18.12, 4.5, -Math.PI / 2, 0.3, { y: 0.78 }); Q('fu:chair', 17.4, 4.7, Math.PI / 2, 0.9);
+    D(15.65, 6.9, 16.2, 7.15, 1.4, 2.0, C.wood, M.wood); for (let k = 0; k < 6; k++) D(15.72 + (k % 3) * 0.16, 7.12, 15.78 + (k % 3) * 0.16, 7.15, 1.55 + Math.floor(k / 3) * 0.2, 1.68 + Math.floor(k / 3) * 0.2, C.yel, M.paint);
+    D(18.33, 6.6, 18.35, 7.1, 1.3, 1.8, C.white, M.paint); D(15.65, 4.25, 15.68, 4.75, 1.4, 1.75, C.white, M.paint);
+    D(15.9, 5.4, 17.1, 5.6, 2.82, 2.86, C.lampW, M.lamp);
+    D(18.62, 4.2, 18.72, 7.2, 3.15, 4.0, C.white, M.paint); D(18.6, 4.15, 18.62, 7.25, 3.15, 4.05, C.dark, M.metal);
+    for (const z of [4.6, 6.8]) D(18.62, z - 0.05, 18.68, z + 0.05, 3.15, 3.2, C.dark, M.metal);
+    sign('WERK', 18.72, 6.86, 3.9, 0, -1, 1, 0, 0.1, C.red);
+    wlamp(18.6, 5.75, 2.4, 1, 0);
+    // Schranke: Gehäuse, Baum (rot-weiß, man kann drüber hechten), Auflage
+    B(15.5, 3.45, 15.9, 3.85, 0, 1.15, C.white, M.paint); D(15.48, 3.43, 15.92, 3.87, 0.9, 1.0, C.red, M.paint);
+    B(15.64, -3.3, 15.76, 3.45, 0.95, 1.13, C.white, M.paint);
+    for (let z = 2.95; z > -3.3; z -= 1.0) D(15.63, Math.max(-3.3, z - 0.5), 15.77, z, 0.945, 1.135, C.red, M.paint);
+    B(15.6, -3.55, 15.8, -3.35, 0, 1.0, C.white, M.paint); D(15.55, -3.6, 15.85, -3.3, 0.95, 1.0, C.dark, M.metal);
+    // Leitwände im Hof
+    jersey(22.2, -5.2, 3, 'x'); jersey(24.6, 2.9, 3, 'x'); jersey(28.6, 20.5, 3, 'z'); jersey(-36.2, 10.8, 3, 'z'); jersey(19.8, 15.2, 3, 'x');
+
+    // ================================================================ A-Lang (Norden) und Containerlager
+    contM(-2, -26, 'x', false);
+    cont(12, -27.6, 'x', C.cB, 0, -1); contM(12, -27.6, 'x', true, 2.6);
+    crate(4.5, -24.0, 1.2, 1.2, 1.2); crate(4.5, -24.0, 1.0, 1.0, 0.95, 1.2, C.woodD); crate(5.7, -24.2, 1.1, 1.1, 1.0);
+    pallets(-8.4, -28.8, 4, true); pallets(-9.7, -28.8, 7, true);
+    barrel(-11.2, -29.3); barrel(-10.6, -29.4);
+    drum(18.5, -28.6, 'x', 0.75);
+    cont(26, -24, 'z', C.cY, 0, 1); cont(32.6, -28.6, 'x', C.cB, 0, -1); contM(32.6, -28.6, 'x', false, 2.6); cont(21, -18.6, 'x', C.cW, 0, 1);
+    crate(29.6, -24.6, 1.2, 1.2, 1.2, 0, C.woodD); crate(30.8, -24.4, 1.1, 1.1, 1.0);
+    goods(35.5, -26.8, 36.7, -25.8, 0, 1.4, 2); goods(37.0, -26.8, 38.2, -25.8, 0, 1.4, 0);
+    Q('zk:TrafficCone_1', 16.5, -23.5, 0.3, 0.67); Q('zk:TrafficCone_2', 17.3, -22.8, 1.2, 0.74); Q('zk:TrafficCone_1', 23.6, -20.7, 2.1, 0.67);
+    Q('zk:TrashBag_1', 37.8, -29.2, 0.5, 0.7); Q('zk:TrashBag_1', 38.6, -28.6, 2.0, 0.6);
+
+    // ================================================================ Laderampe Ost (Angreifer)
+    B(36, -12, 40, 12, 0, 1.2, C.wall2, M.concrete);
     for (let i = 0; i < 4; i++) B(34 + i * 0.5, -1.5, 34.5 + i * 0.5, 1.5, 0, 0.3 * (i + 1), C.wall, M.concrete);
-    truck(26, -11, 'x', C.cB); truck(25, 12, 'x', C.cW);
-    pallet(31, -6, 'z'); pallet(31, 6, 'z'); crate(22, -3.2, 1.2); crate(22, 4, 1.1);
-    // ---- Platz A (Nordwesten): Kistenlager, Podest
-    crate(-26, -19, 2.4); crate(-26, -19, 1.2, 1.2, 2.4); crate(-21, -14.5, 1.2); crate(-19.8, -14.5, 1.2, 0.9);
-    crate(-31, -24.5, 1.2); crate(-31, -23.3, 1.2); crate(-17, -24, 1.2, 1.2); crate(-17, -24, 1.0, 1.0, 1.2);
-    B(-37, -28.5, -33, -23, 0, 1.1, C.wall2, M.concrete); // Podest in der Ecke
-    cont(-33, -13, 6, 'x', C.cG);
-    // ---- Platz B (Südwesten): Containerhof
-    cont(-30, 15, 6, 'z', C.cR); cont(-30, 15, 6, 'z', C.cB, 2.6); cont(-21, 26.5, 6, 'x', C.cY);
-    crate(-25, 13.2, 1.2); crate(-23.8, 13.2, 1.2, 0.9); crate(-18, 19, 1.2); crate(-34.5, 25, 1.2, 1.2); crate(-35.7, 25, 1.2, 1.0);
-    B(-36.5, 9, -35.9, 12.5, 0, 1.05, C.wall2, M.concrete);
-    // ---- Verteidiger-Spawn (Westen): Sandsäcke
-    B(-29, -4.5, -28.4, -1.5, 0, 1.0, [0.62, 0.55, 0.4], M.sand); B(-29, 1.5, -28.4, 4.5, 0, 1.0, [0.62, 0.55, 0.4], M.sand);
-    // ---- Bodenmarkierungen der Bombenplätze (gelber Rahmen + Buchstabe)
-    const site = (x, z, R, L) => {
-      for (const [a, b, c, d] of [[x - R, z - R, x + R, z - R + 0.18], [x - R, z + R - 0.18, x + R, z + R], [x - R, z - R, x - R + 0.18, z + R], [x + R - 0.18, z - R, x + R, z + R]]) D(a, b, c, d, 0, 0.03, C.yel, M.mark);
-      const seg = (x0, z0, x1, z1) => D(x + x0, z + z0, x + x1, z + z1, 0, 0.035, C.mark, M.mark);
+    for (const z of [-1.55, 1.5]) { D(34, z, 36, z + 0.05, 0.3, 1.25, C.yel, M.paint); }
+    for (let z = -12; z < 12; z += 0.6) if (Math.abs(z + 0.15) > 1.7) D(36, z, 36.15, Math.min(12, z + 0.3), 1.2, 1.212, C.yel, M.paint);
+    for (const z of [-10.8, -5.2, 5.2, 10.8]) D(35.88, z - 0.2, 36, z + 0.2, 0.55, 1.05, C.blk, M.plain);
+    for (const [a, b] of [[-9.6, -6.4], [-5.0, -2.2], [2.2, 5.0], [6.4, 9.6]]) { rollDoor('z', HX, -1, a, b, 1.2, 4.5); D(36.2, a + 0.2, 37.5, b - 0.2, 1.2, 1.23, C.steel, M.metal); wlamp(HX, (a + b) / 2, 5.05, -1, 0); }
+    D(35.0, -12.2, 40, 12.2, 5.4, 5.55, C.metal, M.metal); D(34.9, -12.3, 35.1, 12.3, 5.2, 5.7, C.yel, M.paint);
+    for (const z of [-11.8, -5.6, 5.6, 11.8]) B(35.2, z - 0.1, 35.4, z + 0.1, 0, 5.4, C.dark, M.metal);
+    for (const z of [-8, 0, 8]) { D(35.6, z - 0.35, 36.3, z + 0.35, 5.25, 5.4, C.dark, M.metal); D(35.65, z - 0.3, 36.25, z + 0.3, 5.22, 5.25, C.lampW, M.lamp); }
+    lkw(32.45, -9.4, 'x', -1); lkw(27, 12.2, 'x', 1); pickup(21.1, 7.6, 'z', -1);
+    pallets(30.6, -5.6, 3, true); pallets(31.3, 6.0, 2, false); goods(37.0, -11.6, 38.2, -10.6, 1.2, 2.6, 0); goods(38.5, -11.6, 39.7, -10.6, 1.2, 2.6, 3);
+    barrel(38.9, 10.4, 1.2); barrel(39.3, 11.1, 1.2); crate(22, -2.4, 1.2, 1.2, 1.2); crate(23.1, -2.5, 1.0, 1.0, 0.9, 0, C.woodD);
+    Q('zk:TrafficCone_1', 29.6, -7.3, 0.6, 0.67); Q('zk:TrafficCone_1', 28.9, 9.4, 1.1, 0.67); Q('zk:TrafficCone_2', 33.0, 9.6, 0.2, 0.74);
+    sign('A', HX, -14.2, 4.6, 0, 1, -1, 0, 0.2, C.yel); sign('B', HX, 13.2, 4.6, 0, 1, -1, 0, 0.2, C.yel);
+
+    // ================================================================ Platz A (Nordwesten): Tanklager, Kistenlager, Wasserturm
+    B(-39.95, -29.95, -32.4, -24.6, 0, 0.3, C.wall2, M.concrete); D(-32.45, -29.95, -32.35, -24.55, 0.3, 0.33, C.yel, M.paint);
+    tankV(-37.6, -27.4, 1.55, 0.3, 6.6, C.tank); tankV(-34.3, -27.4, 1.45, 0.3, 5.8, C.tank);
+    for (const x of [-37.6, -34.3]) { D(x - 0.6, -25.86, x + 0.6, -25.82, 2.4, 3.1, C.cO, M.paint); D(x - 0.35, -25.87, x + 0.35, -25.86, 2.55, 2.95, C.blk, M.paint); }
+    D(-36.1, -27.7, -35.7, -27.1, 5.6, 5.68, C.mesh, M.metal); for (const z of [-27.7, -27.12]) D(-36.1, z, -35.7, z + 0.04, 5.68, 6.6, C.yel, M.paint);
+    for (const x of [-35.0, -34.6]) D(x - 0.03, -25.95, x + 0.03, -25.85, 0.3, 5.8, C.steel, M.metal);
+    for (let y = 0.6; y < 5.8; y += 0.3) D(-35.0, -25.92, -34.6, -25.88, y, y + 0.035, C.steel, M.metal);
+    for (const [a, b] of oct(0.12)) { D(-37.6 - a, -25.85 - b, -37.6 + a, -25.85 + b, 0.3, 1.6, C.steel, M.metal); D(-37.6 - a, -25.85, -37.6 + a, -15.4, 0.15 - b * 0.9, 0.15 + b, C.steel, M.metal); }
+    B(-38.0, -15.4, -37.2, -14.8, 0, 1.2, C.mach, M.paint); D(-38.02, -15.42, -37.18, -14.78, 1.2, 1.25, C.dark, M.metal);
+    crate(-26, -19, 2.4, 2.4, 2.4); crate(-26, -19, 1.2, 1.2, 1.2, 2.4, C.woodD);
+    crate(-21, -14.5, 1.2, 1.2, 1.2); crate(-19.8, -14.5, 1.2, 1.2, 0.9, 0, C.woodD);
+    crate(-30.6, -24.3, 1.2, 1.2, 1.2); crate(-30.6, -23.1, 1.2, 1.2, 1.2, 0, C.woodD); crate(-30.6, -23.7, 1.0, 1.0, 1.0, 1.2);
+    crate(-17, -24, 1.2, 1.2, 1.2); crate(-17, -24, 1.0, 1.0, 1.0, 1.2, C.woodD);
+    contM(-33, -13, 'x', false);
+    barrel(-29.4, -16.4); barrel(-28.8, -16.9); barrel(-29.5, -17.1);
+    forklift(-14.6, -27.4, 'z', 1, false);
+    goods(-23.2, -28.8, -22.0, -27.8, 0, 1.4, 1); goods(-21.7, -28.8, -20.5, -27.8, 0, 1.4, 2);
+    // Wasserturm (Modell): vier Beine, Kessel oben – zwischen den Beinen kann man durchgehen
+    { const x = -37.6, z = -18.8, k = 0.95;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) H(x + sx * 1.12 * k - 0.13, z + sz * 1.12 * k - 0.13, x + sx * 1.12 * k + 0.13, z + sz * 1.12 * k + 0.13, 0, 6.1 * k, C.metal, M.metal);
+      H(x - 1.25 * k, z - 1.25 * k, x + 1.25 * k, z + 1.25 * k, 6.05 * k, 9.35 * k, C.wall2, M.metal);
+      Q('zk:WaterTower', x, z, 0.4, [2.646 * k, 9.38 * k, 2.708 * k]); }
+    // Schaltschrank an der Hallenwand (Westseite)
+    B(-12.55, -16.3, -12.0, -14.9, 0, 1.9, C.steel, M.metal); D(-12.57, -15.62, -12.55, -15.58, 0.1, 1.85, C.dark, M.metal);
+    D(-12.575, -16.1, -12.56, -15.8, 1.35, 1.65, C.yel, M.paint); D(-12.58, -15.98, -12.575, -15.92, 1.42, 1.58, C.blk, M.paint);
+
+    // ================================================================ Verteidiger (Westen)
+    sandbags(-29, -4.5, -28.4, -1.5, 1.0); sandbags(-29, 1.5, -28.4, 4.5, 1.0);
+    B(-39.9, -2.0, -39.45, 2.0, 0, 1.9, C.paintB, M.metal); for (let z = -2.0; z < 2.0; z += 0.5) D(-39.45, z + 0.24, -39.42, z + 0.26, 0.05, 1.85, C.dark, M.metal);
+    for (let z = -1.85; z < 2.0; z += 0.5) D(-39.45, z, -39.43, z + 0.12, 1.55, 1.62, C.dark, M.metal);
+    N(-39.9, 6.4, -39.2, 8.0, 0, 1.6); for (const x of [-39.88, -39.24]) for (const z of [6.4, 7.96]) D(x, z, x + 0.04, z + 0.04, 0, 1.6, C.dark, M.metal);
+    D(-39.9, 6.4, -39.2, 8.0, 0, 0.05, C.dark, M.metal); D(-39.9, 6.4, -39.2, 8.0, 1.56, 1.6, C.dark, M.metal); for (const y of [0.5, 1.1]) { D(-39.24, 6.4, -39.2, 8.0, y, y + 0.04, C.dark, M.metal); D(-39.9, 6.4, -39.2, 6.44, y, y + 0.04, C.dark, M.metal); D(-39.9, 7.96, -39.2, 8.0, y, y + 0.04, C.dark, M.metal); }
+    for (let k = 0; k < 4; k++) { const z = 6.65 + k * 0.38; for (const [a, b] of oct(0.15)) D(-39.55 - a, z - b, -39.55 + a, z + b, 0.05, 1.4, [C.cB, C.green, C.cB, C.red][k], M.paint); for (const [a, b] of oct(0.07)) D(-39.55 - a, z - b, -39.55 + a, z + b, 1.4, 1.55, C.steel, M.metal); }
+    B(-34.6, 6.2, -32.6, 6.8, 0, 0.45, C.wood, M.wood);
+    pickup(-38.6, 13.8, 'z', 1);
+    wlamp(-HX, 0, 3.8, 1, 0);
+
+    // ================================================================ Gleis B (Süden): Schotterbett, Schwellen, Schienen, Prellbock
+    D(-39.95, 21.9, 39.95, 26.1, 0, 0.05, C.gravel, M.sand);
+    for (let x = -38.4; x < 39.8; x += 0.9) D(x - 0.13, 22.55, x + 0.13, 25.45, 0.05, 0.14, C.sleeper, M.wood);
+    for (const z of [23.2, 24.8]) { D(-38.9, z - 0.08, 39.95, z + 0.08, 0.14, 0.22, C.rail, M.metal); D(-38.9, z - 0.035, 39.95, z + 0.035, 0.22, 0.3, C.steel, M.metal); }
+    B(-39.95, 22.6, -38.9, 25.4, 0, 1.3, C.wall2, M.concrete); D(-38.9, 22.8, -38.7, 25.2, 0.7, 1.25, C.red, M.paint);
+    for (const z of [23.3, 24.2]) D(-38.705, z, -38.69, z + 0.5, 0.75, 1.2, C.white, M.paint);
+    for (const z of [23.2, 24.8]) D(-38.7, z - 0.18, -38.35, z + 0.18, 0.85, 1.15, C.dark, M.metal);
+    // Fahrwerk der Wagen: Rahmen, zwei Drehgestelle mit Rädern auf den Schienen, Puffer; darunter kein Durchkommen
+    const chassis = (x0, x1, yd) => {
+      N(x0 + 0.1, 22.6, x1 - 0.1, 25.4, 0, yd);
+      D(x0, 22.7, x1, 25.3, yd - 0.3, yd, C.dark, M.metal);
+      for (const xc of [x0 + 2.0, x1 - 2.0]) {
+        D(xc - 1.3, 22.95, xc + 1.3, 25.05, 0.5, 0.78, C.dark, M.metal);
+        for (const xa of [xc - 0.9, xc + 0.9]) for (const z of [23.2, 24.8]) for (const [a, b] of oct(0.42)) D(xa - a, z - 0.07, xa + a, z + 0.07, 0.72 - b, 0.72 + b, [0.2, 0.18, 0.17], M.metal);
+      }
+      for (const [x, s] of [[x0, -1], [x1, 1]]) for (const z of [23.3, 24.7]) D(Math.min(x, x + s * 0.4), z - 0.17, Math.max(x, x + s * 0.4), z + 0.17, yd - 0.27, yd - 0.03, C.dark, M.metal);
+    };
+    // Kesselwagen
+    { const x0 = -15.5, x1 = -5.5, yc = 2.5, r = 1.32;
+      chassis(x0, x1, 1.15);
+      for (const [a, b] of oct(r)) B(x0 + 0.4, 24 - a, x1 - 0.4, 24 + a, yc - b, yc + b, C.tank, M.metal);
+      for (const xe of [x0 + 0.2, x1 - 0.4]) for (const [a, b] of oct(r * 0.82)) D(xe, 24 - a, xe + 0.2, 24 + a, yc - b, yc + b, C.tank, M.metal);
+      for (const x of [x0 + 2.2, -10.5, x1 - 2.4]) for (const [a, b] of oct(r + 0.02)) D(x, 24 - a, x + 0.2, 24 + a, yc - b, yc + b, C.dark, M.metal);
+      D(-12.6, 24 - r - 0.012, -8.4, 24 + r + 0.012, yc - 0.12, yc + 0.12, C.cO, M.paint);
+      D(-11.0, 23.6, -10.0, 24.4, yc + r, yc + r + 0.35, C.tank, M.metal); D(-11.1, 23.5, -9.9, 24.5, yc + r + 0.35, yc + r + 0.42, C.dark, M.metal);
+      D(-13, 23.7, -8, 24.3, yc + r - 0.02, yc + r + 0.02, C.mesh, M.metal);
+      for (const z of [22.48, 25.47]) { D(-8.6, z, -8.5, z + 0.05, 1.15, yc + 0.4, C.steel, M.metal); for (let y = 1.3; y < yc + 0.3; y += 0.3) D(-9.0, z, -8.5, z + 0.05, y, y + 0.035, C.steel, M.metal); D(-9.0, z, -8.9, z + 0.05, 1.15, yc + 0.4, C.steel, M.metal); }
+      for (const [z0, z1] of [[22.64, 22.66], [25.34, 25.36]]) { D(-7.4, z0, -6.6, z1, 2.2, 2.8, C.cO, M.paint); D(-7.38, z0 - 0.003, -6.62, z1 + 0.003, 2.48, 2.52, C.blk, M.paint); }
+    }
+    // gedeckter Güterwagen (begehbar): Schiebetüren beidseitig offen, Boden auf 1,15 m – hinaufziehen und durchlaufen
+    { const x0 = -4, x1 = 10, zf = 22.6, zb = 25.4, yf = 1.15, yt = 3.9, dA = 1.5, dB = 4.5, c = C.brick2;
+      chassis(x0, x1, yf - 0.15);
+      B(x0, zf, x1, zb, yf - 0.15, yf, C.woodD, M.wood);
+      for (const [z0, z1] of [[zf, zf + 0.08], [zb - 0.08, zb]]) { B(x0, z0, dA, z1, yf, yt, c, M.metal); B(dB, z0, x1, z1, yf, yt, c, M.metal); B(dA, z0, dB, z1, yt - 0.4, yt, c, M.metal); }
+      B(x0, zf + 0.08, x0 + 0.08, zb - 0.08, yf, yt, c, M.metal); B(x1 - 0.08, zf + 0.08, x1, zb - 0.08, yf, yt, c, M.metal);
+      B(x0 - 0.08, zf - 0.1, x1 + 0.08, zb + 0.1, yt, yt + 0.12, C.roof, M.metal); D(x0, zf + 0.3, x1, zb - 0.3, yt + 0.12, yt + 0.2, C.roof, M.metal);
+      for (let x = x0 + 0.5; x < x1 - 0.3; x += 1.0) if (x < dA - 0.1 || x > dB + 0.05) { D(x - 0.05, zf - 0.04, x + 0.05, zf, yf + 0.05, yt - 0.05, dk(c, 0.8), M.metal); D(x - 0.05, zb, x + 0.05, zb + 0.04, yf + 0.05, yt - 0.05, dk(c, 0.8), M.metal); }
+      for (const [e0, e1] of [[zf - 0.11, zf - 0.04], [zb + 0.04, zb + 0.11]]) {
+        D(dB + 0.05, e0, dB + 3.05, e1, yf + 0.05, yt - 0.35, dk(c, 0.9), M.metal);
+        for (const u of [0.1, 1.45, 2.85]) D(dB + 0.05 + u, Math.min(e0, e0 + (e0 < 24 ? -0.03 : 0)), dB + 0.15 + u, Math.max(e1, e1 + (e1 > 24 ? 0.03 : 0)), yf + 0.05, yt - 0.35, C.dark, M.metal);
+        D(x0 + 0.3, Math.min(e0, e0 + (e0 < 24 ? -0.04 : 0)), x1 - 0.3, Math.max(e1, e1 + (e1 > 24 ? 0.04 : 0)), yt - 0.35, yt - 0.27, C.dark, M.metal);
+      }
+      D(-1.0, zf - 0.05, 0.6, zf - 0.04, 2.6, 3.2, C.white, M.paint); sign('27', 0.2, zf - 0.05, 3.1, -1, 0, 0, -1, 0.07, C.blk);
+      crate(-3.25, 23.4, 1.2, 1.2, 1.2, yf); crate(-3.25, 24.6, 1.1, 1.1, 1.0, yf, C.woodD); goods(8.6, 22.8, 9.8, 23.8, yf, yf + 1.4, 2); goods(8.6, 24.2, 9.8, 25.2, yf, yf + 1.4, 0);
+      D(1.6, 23.6, 4.4, 24.4, yt - 0.06, yt, C.lampW, M.plain);
+    }
+    // Flachwagen mit Container und Kisten
+    { const x0 = 11.5, x1 = 23.5, yd = 1.2;
+      chassis(x0, x1, yd - 0.2);
+      B(x0, 22.55, x1, 25.45, yd - 0.2, yd, C.woodD, M.wood);
+      for (let x = x0 + 0.6; x < x1; x += 1.5) for (const z of [22.47, 25.45]) D(x - 0.06, z, x + 0.06, z + 0.08, yd - 0.4, yd + 0.55, C.dark, M.metal);
+      contM(15.0, 24.0, 'x', false, yd);
+      for (const x of [13.2, 16.8]) for (const [z0, z1] of [[22.73, 22.76], [25.24, 25.27]]) D(x - 0.03, z0, x + 0.03, z1, yd, yd + 2.6, C.yel, M.paint);
+      crate(19.6, 23.4, 1.2, 1.2, 1.2, yd); crate(19.6, 24.6, 1.2, 1.2, 0.9, yd, C.woodD); crate(21.0, 23.5, 1.1, 1.1, 1.0, yd);
+    }
+    // Kupplungen zwischen den Wagen
+    for (const [a, b] of [[-5.5, -4], [10, 11.5]]) D(a, 23.95, b, 24.05, 0.82, 0.92, C.dark, M.metal);
+    // Signal, Schienenstapel, Kabeltrommeln, Weichenhebel
+    B(29.85, 21.55, 30.15, 21.85, 0, 4.4, C.steel, M.metal); D(29.65, 21.4, 30.35, 21.55, 3.3, 4.5, C.dark, M.metal);
+    D(29.8, 21.36, 30.2, 21.4, 4.0, 4.3, C.lampR, M.lamp); D(29.8, 21.36, 30.2, 21.4, 3.5, 3.8, [0.2, 0.3, 0.2], M.metal);
+    for (let y = 0.4; y < 3.3; y += 0.3) D(30.15, 21.62, 30.4, 21.66, y, y + 0.03, C.steel, M.metal);
+    B(26.0, 27.4, 34.0, 28.6, 0, 0.42, C.sleeper, M.wood); for (let k = 0; k < 5; k++) D(26.0, 27.5 + k * 0.22, 34.0, 27.6 + k * 0.22, 0.42, 0.58, C.rail, M.metal);
+    drum(-9.0, 27.8, 'x', 0.75); drum(16.0, 28.1, 'z', 0.6); drum(17.2, 28.0, 'z', 0.5);
+    D(-30.2, 26.2, -30.0, 26.4, 0, 0.9, C.dark, M.metal); D(-30.3, 26.1, -29.9, 26.5, 0.85, 0.95, C.red, M.paint);
+    crate(20, 20.3, 1.2, 1.2, 1.2); crate(21.3, 20.4, 1.2, 1.2, 0.9, 0, C.woodD);
+    goods(-2.5, 26.6, -1.3, 27.6, 0, 1.4, 1); goods(-1.0, 26.6, 0.2, 27.6, 0, 1.4, 1);
+
+    // ================================================================ Platz B (Südwesten): Containerhof, Portalkran
+    contM(-30, 15, 'z', true); cont(-30, 15, 'z', C.cB, 2.6, -1);
+    cont(-21, 27.8, 'x', C.cY, 0, -1);
+    crate(-25, 13.2, 1.2, 1.2, 1.2); crate(-23.8, 13.2, 1.2, 1.2, 0.9, 0, C.woodD); crate(-24.4, 13.2, 1.0, 1.0, 1.0, 1.2);
+    crate(-18, 19, 1.2, 1.2, 1.2); crate(-34.5, 26.0, 1.2, 1.2, 1.2, 0, C.woodD); crate(-35.7, 26.0, 1.2, 1.2, 1.0);
+    barrel(-28.2, 12.6); barrel(-27.7, 12.1); barrel(-33.2, 17.6);
+    pallets(-36.6, 17.2, 5, false); pallets(-36.6, 18.6, 3, false);
+    { const xa = -31.5, xb = -16.5, za = 20.4, zb = 27.6, yt = 8.2, Y = C.yel;
+      for (const x of [xa, xb]) {
+        for (const z of [za, zb]) { B(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 0, yt, Y, M.paint); D(x - 0.4, z - 0.6, x + 0.4, z + 0.6, 0, 0.4, C.dark, M.metal); D(x - 0.26, z - 0.26, x + 0.26, z + 0.26, 0.4, 1.0, C.blk, M.paint); }
+        D(x - 0.35, za - 0.6, x + 0.35, zb + 0.6, yt, yt + 0.7, Y, M.paint); D(x - 0.12, za + 0.25, x + 0.12, zb - 0.25, 3.0, 3.25, Y, M.paint);
+      }
+      for (const z of [23.3, 24.7]) D(xa - 0.4, z - 0.25, xb + 0.4, z + 0.25, yt + 0.1, yt + 1.0, Y, M.paint);
+      D(-26.2, 22.9, -24.4, 25.1, yt + 1.0, yt + 1.5, C.dark, M.metal);
+      D(-26.0, 22.5, -24.8, 23.05, yt - 1.4, yt + 0.1, C.white, M.paint); D(-25.95, 22.48, -24.85, 22.5, yt - 1.0, yt - 0.3, C.glass, M.glass);
+      D(-25.33, 23.97, -25.27, 24.03, 4.6, yt + 0.1, C.dark, M.metal); D(-25.55, 23.75, -25.05, 24.25, 4.1, 4.6, Y, M.paint); D(-25.35, 23.95, -25.25, 24.05, 3.8, 4.1, C.dark, M.metal);
+      for (const z of [za, zb]) D(-39.5, z - 0.08, -12.5, z + 0.08, 0, 0.1, C.steel, M.metal);
+    }
+    sign('<A', -12.0, 12.4, 2.4, 0, 1, -1, 0, 0.12, C.yel);
+
+    // ================================================================ Bodenmarkierung der Bombenplätze (gelber Rahmen und Buchstabe)
+    const site = (x, z, Rr, L, lz) => { // lz = Versatz des Buchstabens (nicht auf dem Gleis)
+      for (const [a, b, c, d] of [[x - Rr, z - Rr, x + Rr, z - Rr + 0.18], [x - Rr, z + Rr - 0.18, x + Rr, z + Rr], [x - Rr, z - Rr, x - Rr + 0.18, z + Rr], [x + Rr - 0.18, z - Rr, x + Rr, z + Rr]]) D(a, b, c, d, 0, 0.056, C.yel, M.mark);
+      const seg = (x0, z0, x1, z1) => D(x + x0, z + (lz || 0) + z0, x + x1, z + (lz || 0) + z1, 0, 0.036, C.mark, M.mark);
       if (L === 'A') { seg(-0.9, -1.2, -0.65, 1.2); seg(0.65, -1.2, 0.9, 1.2); seg(-0.9, -1.2, 0.9, -0.95); seg(-0.9, -0.1, 0.9, 0.15); }
       else { seg(-0.9, -1.2, -0.65, 1.2); seg(-0.9, -1.2, 0.6, -0.95); seg(-0.9, -0.12, 0.6, 0.12); seg(-0.9, 0.95, 0.6, 1.2); seg(0.55, -1.0, 0.85, -0.15); seg(0.55, 0.15, 0.85, 1.0); }
     };
-    site(-24, -21.5, 4.6, 'A'); site(-24, 21, 4.6, 'B');
-    // ---- Lampenmasten und Leitern-Andeutung
-    for (const [x, z] of [[-14, -27], [16, -27], [-14, 27], [16, 27], [33, -13], [33, 13], [-37, 0]]) {
-      D(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0, 7, C.metal, M.metal); D(x - 0.5, z - 0.12, x + 0.5, z + 0.12, 7, 7.15, C.metal, M.metal); D(x - 0.4, z - 0.1, x + 0.4, z + 0.1, 6.85, 7, C.lamp, M.lamp);
-    }
-    // ---- Hintergrund: Schornsteine, Kran, Lagerhäuser außerhalb (nur Deko)
-    D(-60, -70, -20, -40, 0, 14, C.brick2, M.brick); D(10, -80, 60, -45, 0, 11, C.shed, M.metal); D(-70, 40, -25, 75, 0, 12, C.shed, M.metal); D(20, 45, 70, 80, 0, 16, C.brick, M.brick);
-    for (const [x, z, h] of [[-45, -55, 34], [-35, -58, 30], [45, 60, 38]]) { D(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 0, h, C.brick2, M.brick); D(x - 1.9, z - 1.9, x + 1.9, z + 1.9, h - 1.2, h - 0.6, C.dark, M.metal); }
+    site(-24, -21.5, 4.6, 'A'); site(-24, 21, 4.6, 'B', -1.8);
+
+    // ================================================================ Laternen und Bewuchs
+    for (const [x, z, ry] of [[-14, -29.55, 0], [16, -29.55, 0], [36, -18, -Math.PI / 2], [-14, 29.55, Math.PI], [36, 18, -Math.PI / 2], [-39.55, -7, Math.PI / 2], [-39.55, -23, Math.PI / 2], [-39.55, 20, Math.PI / 2], [16, 21.0, Math.PI]]) mast(x, z, ry);
+    for (const [k, x, z, s] of [['nt:Bush_2', -39.2, -8.6, 0.9], ['nt:Plant_1', -39.3, 9.0, 0.7], ['nt:Bush_1', 39.2, -27.8, 1.0], ['nt:Plant_2', 13.6, -29.3, 0.6], ['nt:Bush_2', -13.0, 29.2, 0.8], ['nt:Plant_1', 39.3, 28.8, 0.8], ['nt:Plant_2', -24.5, -29.4, 0.6], ['nt:Rock_2', 38.8, 26.6, 0.5]])
+      Q(k, x, z, rr(0, 6.3), s);
+    Q('nt:BirchTree_Dead_1', 38.6, -15.5, 0.6, 5.5, { org: true }); Q('nt:CommonTree_Dead_2', -38.4, 28.4, 1.8, 6, { org: true });
+    H(38.48, -15.62, 38.72, -15.38, 0, 2.5, C.woodD, M.wood); H(-38.53, 28.27, -38.27, 28.53, 0, 2.5, C.woodD, M.wood);
+
+    // ================================================================ Umgebung hinter der Mauer (nur Optik)
+    D(-62, -72, -20, -40, 0, 14, C.brick2, M.brick); D(10, -82, 60, -46, 0, 11, C.shed, M.roof); D(-72, 40, -26, 76, 0, 12, C.shed, M.roof); D(20, 46, 70, 82, 0, 16, C.brick, M.brick);
+    D(30, -112, 50, -92, 0, 26, [0.55, 0.58, 0.62], M.sky); D(-110, -20, -86, 10, 0, 20, [0.6, 0.6, 0.58], M.sky);
+    for (const [x0, z0, x1, z1, h] of [[-62, -72, -20, -40, 14], [20, 46, 70, 82, 16]]) for (let x = x0 + 3; x < x1 - 2; x += 6) D(x, z0 - 0.3, x + 2.5, z1 + 0.3, h, h + 1.6, C.roof, M.roof);
+    for (const [x, z, h] of [[-45, -55, 34], [-35, -58, 30], [45, 60, 38]]) { D(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 0, h, C.brick2, M.brick); D(x - 1.9, z - 1.9, x + 1.9, z + 1.9, h - 1.2, h - 0.6, C.dark, M.metal); for (let y = 4; y < h - 2; y += 6) D(x - 1.65, z - 1.65, x + 1.65, z + 1.65, y, y + 0.3, [0.85, 0.85, 0.82], M.paint); }
+    for (const [x, z, r, h] of [[-58, 18, 8, 15], [62, -24, 6, 11], [60, -8, 6, 11]]) for (const [a, b] of oct(r)) D(x - a, z - b, x + a, z + b, 0, h, [0.62, 0.64, 0.6], M.metal);
     D(56, -6, 58, -4, 0, 30, C.yel, M.metal); D(30, -5.6, 72, -4.4, 29, 31, C.yel, M.metal); D(40, -5.2, 40.4, -4.8, 18, 29, C.dark, M.metal);
-    D(-200, -170, 200, 170, -1.4, -0.06, C.asph, M.asphalt);
+    for (let i = 0; i < 16; i++) { const a = rr(0, Math.PI * 2), d = rr(56, 85), x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d; if (Math.abs(x) < 46 && Math.abs(z) < 36) continue; Q(R() < 0.5 ? 'nt:PineTree_1' : 'nt:CommonTree_3', x, z, rr(0, 6.3), rr(8, 12), { far: true, org: true }); }
+
     const spawns = [
-      [34, 0, -5, 'b0'], [34, 0, 0, 'b0'], [34, 0, 5, 'b0'], [37.5, 1.3, -3, 'b0'], [37.5, 1.3, 3, 'b0'], [31, 0, -2.5, 'b0'], [31, 0, 2.5, 'b0'], [37.5, 1.3, 8, 'b0'],
+      [34, 0, -5, 'b0'], [33.4, 0, 0, 'b0'], [34, 0, 5, 'b0'], [37.5, 1.3, -3, 'b0'], [37.5, 1.3, 3, 'b0'], [31, 0, -2.5, 'b0'], [31, 0, 2.5, 'b0'], [37.5, 1.3, 8, 'b0'],
       [-34, 0, -3, 'b1'], [-34, 0, 3, 'b1'], [-37, 0, 0, 'b1'], [-31, 0, -4.5, 'b1'], [-31, 0, 4.5, 'b1'], [-37, 0, 5.5, 'b1'], [-37, 0, -5.5, 'b1'], [-32, 0, 0, 'b1'],
       // weitere Spawns für Deathmatch/Duell (ohne Teamzuordnung)
-      [20, 0, -26, 'f'], [-4, 0, -28.5, 'f'], [-24, 0, -11, 'f'], [-3, 0, -6, 'f'], [10, 0, 5.5, 'f'], [-24, 0, 10.5, 'f'], [-8, 0, 21, 'f'], [18, 0, 27, 'f'], [27, 0, 0, 'f'], [-13.5, 0, 0, 'f']
+      [20, 0, -26, 'f'], [-4, 0, -28.5, 'f'], [-24, 0, -11, 'f'], [-3, 0, -6.2, 'f'], [10, 0, 5.5, 'f'], [-24, 0, 10.5, 'f'], [-8, 0, 20.6, 'f'], [18, 0, 27, 'f'], [27, 0, 0, 'f'], [-13.5, 0, 0, 'f'],
+      [-19.5, 0, -6.4, 'f'], [2.5, 0, -15.1, 'f']
     ];
     return {
-      HX, HZ, spawns, items: [[0, 1, -24.5], [2, 1, 20.5], [-20, 1, 0], [24, 1, 0]], point: [-1, 0, 0, 4.5],
+      HX, HZ, spawns, items: [[0, 1, -23.6], [2, 1, 20.8], [-20, 1, 0], [24, 1, 0]], point: [-1, 0, 0, 4.5],
       sd: { sites: [[-24, -21.5, 4.6, 'A'], [-24, 21, 4.6, 'B']] },
       env: { sun: [0.6, 0.62, -0.42], sunCol: [3.1, 2.8, 2.35], ambT: [0.3, 0.35, 0.45], ambB: [0.2, 0.19, 0.17], fog: [0.75, 0.75, 0.74], fogD: 0.0085, skyZ: [0.32, 0.47, 0.72], skyH: [0.84, 0.82, 0.78], sunC: [1, 0.88, 0.66], clouds: 0.6 }
     };
@@ -2543,6 +3103,6 @@
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,
     rayBoxes, rayPlayer, losClear, segSphere, collide, pointSolid, stepNade, falloff, zoneMult,
-    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace
+    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace, VERSION
   };
 });

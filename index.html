@@ -36,6 +36,8 @@
   #bactbar { left: 50%; top: 64%; transform: translateX(-50%); width: 300px; display: none; --p: 0; background: rgba(0, 0, 0, .55); padding: 6px 10px 8px; text-align: center; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #ffd36b; }
   #bactbar i { display: block; height: 6px; margin-top: 5px; background: linear-gradient(90deg, #ffd36b calc(var(--p) * 100%), rgba(255, 255, 255, .15) calc(var(--p) * 100%)); }
   #kcbar { left: 50%; bottom: 70px; transform: translateX(-50%); display: none; background: rgba(120, 10, 10, .55); border-left: 3px solid #ff5a4a; padding: 7px 16px; font-size: 14px; letter-spacing: .08em; white-space: nowrap; }
+  #upd { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 30; display: none; gap: 14px; align-items: center; background: #3a2306; border: 1px solid var(--acc); padding: 10px 16px; font-size: 14px; max-width: min(760px, 94vw); box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+  #upd button { white-space: nowrap; }
   #vote { display: none; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 10px 0 4px; pointer-events: auto; }
   #vote .vt { color: var(--dim); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
   #vote button { font-size: 14px; padding: 8px 14px; }
@@ -384,6 +386,7 @@
 </head>
 <body>
 <div id="netbanner"><span id="netbannertxt"></span><button id="netbannerx">Abbrechen</button></div>
+<div id="upd"><span id="updtxt"></span><button class="go" id="updbtn">Jetzt neu laden</button></div>
 <canvas id="c"></canvas>
 
 <div id="hud">
@@ -643,9 +646,9 @@
   <div class="tb sq hid" id="t_shop" data-act="key:KeyB"><b>B</b></div>
   <div id="t_hint">Links: laufen · Rechts: umschauen</div>
 </div>
-<script src="shared.js"></script>
-<script src="host.js"></script>
-<script src="net.js"></script>
-<script src="game.js"></script>
+<script src="shared.js?v=2026.12.17-2"></script>
+<script src="host.js?v=2026.12.17-2"></script>
+<script src="net.js?v=2026.12.17-2"></script>
+<script src="game.js?v=2026.12.17-2"></script>
 </body>
 </html>
