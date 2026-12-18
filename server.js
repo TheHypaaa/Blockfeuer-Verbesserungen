@@ -50,6 +50,7 @@ server.on('upgrade', (req, socket) => {
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   socket.setNoDelay(true);
+  socket.setKeepAlive(true, 10000);
   const conn = {
     socket, buf: null, frag: null, fragLen: 0, open: true, player: null,
     sendRaw(buf) {
@@ -58,6 +59,10 @@ server.on('upgrade', (req, socket) => {
       socket.write(buf);
     },
     sendText(txt) { this.sendRaw(frame(1, Buffer.from(txt))); },
+    sendFast(txt) {
+      if (!this.open || socket.writableLength > 65536) return; // veralteten Snapshot bei Rückstau überspringen
+      this.sendRaw(frame(1, Buffer.from(txt)));
+    },
     send(obj) { this.sendText(JSON.stringify(obj)); },
     kill() { if (!this.open) return; this.open = false; socket.destroy(); host.close(this); }
   };

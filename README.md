@@ -21,6 +21,9 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Belohnung:** Wer eine Runde gewinnt, öffnet ein Glückspaket mit einem zufälligen Waffen-Skin
 - **Lobby:** Nach dem Erstellen landet ihr in einer Lobby mit Spiel-Code, Spielerliste, Modus, Karte, Anzahl und Stärke der Bots – erst der Host startet das Spiel. Nach jeder Runde geht es dorthin zurück.
 - **Zombies:** Koop-Modus auf der eigenen Karte „Tankstelle“ (Dämmerung): Welle um Welle von Zombies, Coins für Kills, Shop mit Waffen, Munition, Granaten, Medipacks, Schutzweste und Geschütztürmen
+- **Häuserkampf (4 Levels, Leicht bis Experte):** Vier voll ausgebaute Gebäude im Detailgrad der Karte Werk (**Vorstadthaus**, **Stadthaus & Ladenzeile**, **Bürokomplex**, **Industrie-Festung**) mit begehbaren Stockwerken, Treppenhäusern, Möbeln, steigenden Ziel-Mechaniken (beweglich, gepanzert, zeitbegrenzt, aktives Gegenfeuer + Blendgranaten-/HE-Taktik), Bestzeiten und Medaillen (Gold/Silber/Bronze)
+- **Erfolge (28 Achievements):** Dauerhaft im Browser gespeicherter Fortschritt in den Kategorien Kampf, Häuserkampf, Modi und Bewegung – mit Übersichtsdialog, Fortschrittsbalken und Toast-Benachrichtigungen beim Freischalten
+- **Verbesserter Netcode:** Dual-Channel-WebRTC (unzuverlässiger Fast-Channel für 30-Hz-Snapshots ohne Head-of-Line-Blocking), adaptiver Jitter-Puffer mit Extrapolation, geduckter Hitbox-Lag-Ausgleich mit Server-Zeitsynchronisation und Live-Telemetrie (Ping, Jitter, Verlust, 2CH)
 - **Schießstand:** Alle Waffen mit allen Aufsätzen ausprobieren, Scheiben auf 10/25/50 m, 45-Sekunden-Challenge sowie ein eigener **Hüpf-Parkour & Häuserkampf-Parcours (House Clearing)** mit 4 Räumen und interaktiven Klappzielen (Rekorde werden gespeichert)
 - **Außerdem:** Scoreboard (Tab), Killfeed, Chat, Kopfschüsse, Bots in drei Stärken, bis zu 12 Spieler
 
