@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.17-2';
+  const VERSION = '2026.12.18-1';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -229,8 +229,59 @@
     bogen:   { n: 'Bogenschützen', d: 'Jeder gegen jeden, nur mit Jagdbogen und Langschwert – keine Granaten, keine Werkzeuge, keine Killserien. Bogen spannen = anlegen, Rechtsklick zoomt. Wer zuerst 25 Kills hat, gewinnt. Nur auf Altstadt und Wüstendorf.', limit: 25, ffa: true, arch: true, maps: ['stadt', 'wueste'] },
     zombies: { n: 'Zombies', d: 'Gemeinsam gegen Wellen von Zombies auf der Tankstelle. Kills bringen Coins – damit kauft ihr Waffen, Munition, Granaten, Medipacks und Geschütztürme (Taste B).', coop: true, map: 'tanke' },
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
+    cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in vier detaillierten Gebäuden mit steigendem Schwierigkeitsgrad.', practice: true },
     ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
+  // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
+  const CQB_LEVELS = [
+    { id: 'cqb1', num: 1, n: 'Vorstadthaus', diff: 'leicht', diffN: 'Leicht', stars: 1,
+      d: 'Zweistöckiges Einfamilienhaus mit Vorgarten, Wohnzimmer, Küche, Garage, Terrasse und Balkon in einer Vorort-Nachbarschaft.',
+      features: ['2 Stockwerke', '14 Ziele · 3 Zivilisten', 'Klare Raumstruktur'],
+      par: { gold: 38, silver: 55, bronze: 80 } },
+    { id: 'cqb2', num: 2, n: 'Stadthaus & Ladenzeile', diff: 'mittel', diffN: 'Mittel', stars: 2,
+      d: 'Europäisches Eckhaus mit Café im Erdgeschoss, Lager, Hinterhof, Außentreppe und zwei Wohnungen im Obergeschoss.',
+      features: ['2 Routen ins OG', '20 Ziele · 5 Zivilisten', 'Bewegliche Schienenziele'],
+      par: { gold: 52, silver: 72, bronze: 100 } },
+    { id: 'cqb3', num: 3, n: 'Bürokomplex', diff: 'schwer', diffN: 'Schwer', stars: 3,
+      d: 'Modernes Verwaltungsgebäude mit Empfangshalle, Großraumbüro, Konferenzraum, Kantine, Galerie und Serverraum.',
+      features: ['24 Ziele · 7 Zivilisten', 'Gepanzerte Ziele (2 Treffer / 1 Kopf)', 'Bewegliche & Zeit-Ziele'],
+      par: { gold: 66, silver: 90, bronze: 125 } },
+    { id: 'cqb4', num: 4, n: 'Industrie-Festung', diff: 'experte', diffN: 'Experte', stars: 4,
+      d: 'Befestigtes Industrie-Lagerhaus im Werk-Detailgrad mit Hochregalen, Gabelstapler, Maschinenhalle, Stahl-Laufstegen und Kontrollraum.',
+      features: ['28 Ziele · 8 Zivilisten', 'Gepanzert & Beweglich', 'Gegenfeuer-Ziele (Blendgranate betäubt!)'],
+      par: { gold: 82, silver: 112, bronze: 150 } }
+  ];
+  // Erfolge (Achievements): dauerhaft im Browser gespeichert, mit Fortschrittsanzeige
+  const ACHIEVEMENTS = [
+    { id: 'first_blood',   cat: 'kampf', n: 'Erstes Blut',          d: 'Erziele deinen ersten Kill.',                                            icon: '🎯', goal: 1,   stat: 'kills' },
+    { id: 'sharpshooter',  cat: 'kampf', n: 'Scharfschütze',        d: 'Erziele 10 Kopfschuss-Kills.',                                           icon: '💀', goal: 10,  stat: 'hs' },
+    { id: 'headhunter',    cat: 'kampf', n: 'Kopfjäger',            d: 'Erziele 50 Kopfschuss-Kills.',                                           icon: '👑', goal: 50,  stat: 'hs' },
+    { id: 'veteran',       cat: 'kampf', n: 'Veteran',              d: 'Erziele insgesamt 100 Kills.',                                           icon: '⭐', goal: 100, stat: 'kills' },
+    { id: 'wallbang_kill', cat: 'kampf', n: 'Durch die Wand',       d: 'Erziele einen Kill durch eine Wand, Kiste oder ein Fahrzeug (Wallbang).',icon: '🧱', goal: 1,   stat: 'wallbang' },
+    { id: 'blade_master',  cat: 'kampf', n: 'Klingenmeister',       d: 'Erziele 5 Kills mit Messer oder Langschwert.',                           icon: '⚔️', goal: 5,   stat: 'melee' },
+    { id: 'robin_hood',    cat: 'kampf', n: 'Meisterschütze',       d: 'Erziele 5 Kills mit dem Jagdbogen.',                                     icon: '🏹', goal: 5,   stat: 'bow' },
+    { id: 'boom_expert',   cat: 'kampf', n: 'Sprengmeister',        d: 'Erziele 5 Kills mit Granaten, Claymore, Mine, Molotow oder RPG.',        icon: '💥', goal: 5,   stat: 'expl' },
+    { id: 'streak_5',      cat: 'kampf', n: 'Auf Kurs',             d: 'Erreiche eine 5er-Killserie.',                                           icon: '🔥', goal: 1,   stat: 'streak5' },
+    { id: 'streak_10',     cat: 'kampf', n: 'Unaufhaltsam',         d: 'Erreiche eine 10er-Killserie (Gelenkte Rakete).',                        icon: '🚀', goal: 1,   stat: 'streak10' },
+    { id: 'juggernaut',    cat: 'kampf', n: 'Juggernaut',           d: 'Erreiche eine 20er-Killserie und aktiviere den Juggernaut.',             icon: '🛡️', goal: 1,   stat: 'jugg' },
+    { id: 'shutdown',      cat: 'kampf', n: 'Serienkiller',         d: 'Beende eine gegnerische Killserie (Kopfgeld).',                          icon: '💰', goal: 1,   stat: 'bounty' },
+    { id: 'cqb_1',         cat: 'cqb',   n: 'Hausdurchsuchung',     d: 'Schließe Häuserkampf Level 1 (Vorstadthaus) ab.',                        icon: '🏠', goal: 1,   stat: 'cqb1' },
+    { id: 'cqb_2',         cat: 'cqb',   n: 'Straßenkampf',         d: 'Schließe Häuserkampf Level 2 (Stadthaus & Ladenzeile) ab.',              icon: '🏙️', goal: 1,   stat: 'cqb2' },
+    { id: 'cqb_3',         cat: 'cqb',   n: 'Büro-Einsatz',         d: 'Schließe Häuserkampf Level 3 (Bürokomplex) ab.',                         icon: '🏢', goal: 1,   stat: 'cqb3' },
+    { id: 'cqb_4',         cat: 'cqb',   n: 'Sturmkommando',        d: 'Schließe Häuserkampf Level 4 (Industrie-Festung) auf Experte ab.',       icon: '🏭', goal: 1,   stat: 'cqb4' },
+    { id: 'cqb_clean',     cat: 'cqb',   n: 'Kein Kollateralschaden', d: 'Schließe ein Häuserkampf-Level mit 100 % Feindtreffern und 0 Zivilisten ab.', icon: '🎖️', goal: 1, stat: 'cqbClean' },
+    { id: 'cqb_gold',      cat: 'cqb',   n: 'Goldstandard',         d: 'Erreiche eine Gold-Medaille in einem Häuserkampf-Level.',                icon: '🥇', goal: 1,   stat: 'cqbGold' },
+    { id: 'cqb_all_gold',  cat: 'cqb',   n: 'Elite-Einheit',        d: 'Erreiche Gold in allen vier Häuserkampf-Levels.',                        icon: '🏆', goal: 4,   stat: 'cqbGoldSet' },
+    { id: 'range_ace',     cat: 'cqb',   n: 'Stand-Ass',            d: 'Erreiche mindestens 1.500 Punkte in der Schießstand-Challenge.',         icon: '🎯', goal: 1500, stat: 'rangeBest' },
+    { id: 'first_win',     cat: 'modi',  n: 'Sieger',               d: 'Gewinne eine Runde in einem beliebigen Spielmodus.',                     icon: '🏅', goal: 1,   stat: 'wins' },
+    { id: 'sd_plant',      cat: 'modi',  n: 'Bombenleger',          d: 'Lege eine Bombe in Suchen & Zerstören.',                                 icon: '💣', goal: 1,   stat: 'plants' },
+    { id: 'sd_defuse',     cat: 'modi',  n: 'Entschärfer',          d: 'Entschärfe eine Bombe in Suchen & Zerstören.',                           icon: '🔧', goal: 1,   stat: 'defuses' },
+    { id: 'zombie_w5',     cat: 'modi',  n: 'Überlebenskünstler',   d: 'Überstehe Welle 5 im Zombie-Modus.',                                     icon: '🧟', goal: 5,   stat: 'zWave' },
+    { id: 'zombie_w10',    cat: 'modi',  n: 'Untoten-Jäger',        d: 'Überstehe Welle 10 im Zombie-Modus.',                                    icon: '☠️', goal: 10,  stat: 'zWave' },
+    { id: 'drift_king',    cat: 'move',  n: 'Drift-König',          d: 'Löse 5 Drift-Boosts mit dem Quad aus.',                                  icon: '🏎️', goal: 5,   stat: 'drifts' },
+    { id: 'parkour_pro',   cat: 'move',  n: 'Dachakrobat',          d: 'Nutze Fenstersprung, Wandsprung, Klettern oder Enterhaken 25-mal.',      icon: '🧗', goal: 25,  stat: 'parkour' },
+    { id: 'collector',     cat: 'modi',  n: 'Sammler',              d: 'Sammle 5 verschiedene Waffen-Skins im Inventar.',                        icon: '🎨', goal: 5,   stat: 'skins' }
+  ];
   // Suchen & Zerstören: Zeiten in Sekunden, Geld in $. Angreifer starten immer im Osten (x > 0), die Bombenplätze liegen im Westen.
   const SD = { buy: 12, live: 105, bomb: 40, plant: 3.2, defuse: 7, kit: 3.5, post: 5, win: 7, half: 6, money0: 800, max: 9000,
     kill: 300, winM: 3250, lossM: [1400, 1900, 2400, 2900, 3400], plantM: 300, defuseM: 300, boomR: 18, boomDmg: 450, buyLive: 15 };
@@ -2786,13 +2837,983 @@
     };
   }
 
+  // =========================================================================
+  // Häuserkampf (CQB): gemeinsamer Architektur-Baukasten im Werk-Detailgrad
+  // sowie vier eigenständige Gebäude-Levels mit steigendem Schwierigkeitsgrad.
+  // =========================================================================
+  function cqbKit(K, seed) {
+    const { B, D, P, Q, hide } = K, M = MAT, R = seeded(seed), rr = (a, b) => a + (b - a) * R();
+    const C = {
+      asph: [0.29, 0.29, 0.31], asph2: [0.24, 0.24, 0.26], grass: [0.35, 0.51, 0.26], walk: [0.58, 0.57, 0.54],
+      pad: [0.47, 0.47, 0.45], pad2: [0.53, 0.53, 0.51], floor: [0.52, 0.51, 0.49], tileF: [0.64, 0.62, 0.58],
+      woodF: [0.56, 0.41, 0.26], woodF2: [0.48, 0.34, 0.21], carpet: [0.42, 0.44, 0.49], carpetB: [0.32, 0.38, 0.46],
+      wall: [0.64, 0.63, 0.6], wall2: [0.5, 0.51, 0.52], wallD: [0.38, 0.39, 0.41], plas: [0.82, 0.79, 0.72],
+      plasW: [0.87, 0.85, 0.8], plasB: [0.74, 0.78, 0.82], plasY: [0.84, 0.77, 0.62],
+      brick: [0.58, 0.34, 0.26], brick2: [0.47, 0.29, 0.23], shed: [0.48, 0.53, 0.56], roof: [0.35, 0.37, 0.39],
+      roofR: [0.56, 0.26, 0.2], trim: [0.85, 0.83, 0.77], glass: [0.18, 0.25, 0.32], glassL: [0.44, 0.58, 0.64],
+      dark: [0.13, 0.13, 0.15], metal: [0.4, 0.42, 0.46], steel: [0.56, 0.58, 0.61], wood: [0.58, 0.41, 0.23],
+      woodD: [0.4, 0.27, 0.15], card: [0.66, 0.5, 0.32], yel: [0.92, 0.73, 0.14], blk: [0.1, 0.1, 0.11],
+      mark: [0.94, 0.91, 0.8], red: [0.74, 0.16, 0.14], white: [0.91, 0.91, 0.89], green: [0.22, 0.46, 0.3],
+      paintG: [0.36, 0.46, 0.42], paintB: [0.3, 0.4, 0.52], mach: [0.32, 0.46, 0.4], rackB: [0.15, 0.3, 0.6],
+      rackO: [0.9, 0.46, 0.1], mesh: [0.3, 0.32, 0.34], sand: [0.62, 0.55, 0.4], tank: [0.78, 0.79, 0.78],
+      wrap: [0.78, 0.82, 0.86], cR: [0.66, 0.22, 0.16], cB: [0.18, 0.36, 0.58], cG: [0.27, 0.47, 0.3],
+      cY: [0.84, 0.6, 0.14], cO: [0.86, 0.42, 0.12], lamp: [1, 0.88, 0.62], lampW: [0.95, 0.97, 1],
+      lampR: [1, 0.2, 0.14], ledG: [0.2, 0.95, 0.42], ledC: [0.22, 0.82, 1], oil: [0.14, 0.14, 0.15],
+      pud: [0.2, 0.24, 0.29], startO: [0.96, 0.52, 0.12], finG: [0.2, 0.82, 0.34]
+    };
+    const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+    const N = (x0, z0, x1, z1, y0, y1, c, m) => { B(x0, z0, x1, z1, y0, y1, c || C.dark, m === undefined ? M.metal : m); boxes[boxes.length - 1].nd = 1; };
+    const H = (x0, z0, x1, z1, y0, y1, c, m) => { hide(true); B(x0, z0, x1, z1, y0, y1, c, m); hide(false); };
+    const ab = (f, x, z, ax, u0, u1, v0, v1, y0, y1, c, m) => ax === 'x' ? f(x + u0, z + v0, x + u1, z + v1, y0, y1, c, m) : f(x + v0, z + u0, x + v1, z + u1, y0, y1, c, m);
+    const rg = (u0, u1, s) => s > 0 ? [u0, u1] : [-u1, -u0];
+    const oct = r => [[r, r * 0.42], [r * 0.42, r], [r * 0.74, r * 0.74]];
+
+    // 5×7-Schrift für Fassaden- & Wegweiserschilder
+    const GL = {
+      A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+      C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'], D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+      E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'], F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+      G: ['01111', '10000', '10000', '10111', '10001', '10001', '01110'], H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+      I: ['111', '010', '010', '010', '010', '010', '111'], K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+      L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'], N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+      O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+      R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+      T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'], U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+      V: ['10001', '10001', '10001', '10001', '01010', '01010', '00100'], W: ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+      X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+      1: ['010', '110', '010', '010', '010', '010', '111'], 2: ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+      3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'], 4: ['10001', '10001', '10001', '11111', '00001', '00001', '00001'],
+      '<': ['0001', '0011', '0111', '1111', '0111', '0011', '0001'], '>': ['1000', '1100', '1110', '1111', '1110', '1100', '1000']
+    };
+    const sign = (txt, x, z, y, ux, uz, nx, nz, s, col) => {
+      let cx = 0;
+      for (const ch of txt) {
+        const g = GL[ch]; if (!g) { cx += 3; continue; }
+        g.forEach((row, ri) => {
+          for (let c = 0; c < row.length;) {
+            if (row[c] !== '1') { c++; continue; }
+            let e = c; while (e < row.length && row[e] === '1') e++;
+            const u0 = (cx + c) * s, u1 = (cx + e) * s, y1 = y - ri * s;
+            const xa = x + ux * u0, za = z + uz * u0, xb = x + ux * u1 + nx * 0.018, zb = z + uz * u1 + nz * 0.018;
+            D(Math.min(xa, xb), Math.min(za, zb), Math.max(xa, xb), Math.max(za, zb), y1 - s, y1, col, M.paint);
+            c = e;
+          }
+        });
+        cx += g[0].length + 1;
+      }
+    };
+
+    // Mehrstöckige Wand mit Tür- und Fensteröffnungen (inkl. Sturz, Bank, Stahlrahmen, Glasresten, Zargen, Sockel, Anstrich)
+    const wall = (ax, c0, c1, a0, a1, yBase, h, ops, col, mat, o) => {
+      o = o || {};
+      const box = (a, b, ya, yb) => ab(B, 0, 0, ax, a, b, c0, c1, yBase + ya, yBase + yb, col, mat);
+      const dq = (a, b, e0, e1, ya, yb, c, m) => ab(D, 0, 0, ax, a, b, e0, e1, yBase + ya, yBase + yb, c, m);
+      const cm = (c0 + c1) / 2, fc = o.fr || C.trim;
+      const bands = (a, b, top) => {
+        for (const q of o.band || []) {
+          const hh = Math.min(q.h, top);
+          if (b - a > 0.01 && hh > 0.01) dq(a, b, q.s < 0 ? c0 - 0.022 : c1, q.s < 0 ? c0 : c1 + 0.022, 0, hh, q.c, q.m || M.paint);
+        }
+      };
+      let cur = a0;
+      for (const p of (ops || []).slice().sort((p, q) => p.a - q.a)) {
+        if (p.a > cur + 0.005) { box(cur, p.a, 0, h); bands(cur, p.a, h); }
+        if (p.y0 > 0) { box(p.a, p.b, 0, p.y0); bands(p.a, p.b, Math.max(0, p.y0 - 0.06)); }
+        if (p.y1 < h) box(p.a, p.b, p.y1, h);
+        cur = p.b;
+        if (p.bare) continue;
+        dq(p.a - 0.08, p.b + 0.08, c0 - 0.035, c1 + 0.035, p.y1, Math.min(h, p.y1 + 0.14), fc, M.concrete);
+        if (p.y0 > 0) {
+          dq(p.a - 0.06, p.b + 0.06, c0 - 0.075, c1 + 0.075, p.y0 - 0.06, p.y0, fc, M.concrete);
+          dq(p.a, p.a + 0.05, cm - 0.03, cm + 0.03, p.y0, p.y1, C.dark, M.metal);
+          dq(p.b - 0.05, p.b, cm - 0.03, cm + 0.03, p.y0, p.y1, C.dark, M.metal);
+          dq(p.a, p.b, cm - 0.03, cm + 0.03, p.y1 - 0.05, p.y1, C.dark, M.metal);
+          dq(p.a + 0.05, p.a + 0.28, cm - 0.008, cm + 0.008, p.y1 - 0.18, p.y1 - 0.05, C.glassL, M.glass);
+          dq(p.b - 0.24, p.b - 0.05, cm - 0.008, cm + 0.008, p.y0, p.y0 + 0.12, C.glassL, M.glass);
+        } else {
+          dq(p.a - 0.08, p.a, c0 - 0.035, c1 + 0.035, 0, p.y1, o.dc || C.dark, M.metal);
+          dq(p.b, p.b + 0.08, c0 - 0.035, c1 + 0.035, 0, p.y1, o.dc || C.dark, M.metal);
+        }
+      }
+      if (cur < a1 - 0.005) { box(cur, a1, 0, h); bands(cur, a1, h); }
+    };
+
+    // Geschossdecke mit beliebig vielen Aussparungen (Treppenlöcher, Galerien)
+    const slab = (x0, z0, x1, z1, y0, y1, holes, col, mat) => {
+      let rects = [{ x0, z0, x1, z1 }];
+      for (const h of holes || []) {
+        const next = [];
+        for (const r of rects) {
+          if (h.x1 <= r.x0 || h.x0 >= r.x1 || h.z1 <= r.z0 || h.z0 >= r.z1) { next.push(r); continue; }
+          const ix0 = Math.max(r.x0, h.x0), ix1 = Math.min(r.x1, h.x1), iz0 = Math.max(r.z0, h.z0), iz1 = Math.min(r.z1, h.z1);
+          if (r.x0 < ix0 - 1e-4) next.push({ x0: r.x0, z0: r.z0, x1: ix0, z1: r.z1 });
+          if (ix1 < r.x1 - 1e-4) next.push({ x0: ix1, z0: r.z0, x1: r.x1, z1: r.z1 });
+          if (r.z0 < iz0 - 1e-4) next.push({ x0: ix0, z0: r.z0, x1: ix1, z1: iz0 });
+          if (iz1 < r.z1 - 1e-4) next.push({ x0: ix0, z0: iz1, x1: ix1, z1: r.z1 });
+        }
+        rects = next;
+      }
+      for (const r of rects) B(r.x0, r.z0, r.x1, r.z1, y0, y1, col, mat);
+    };
+
+    // Begehbare Treppe: dir = 'n' (-z hoch), 's' (+z hoch), 'e' (+x hoch), 'w' (-x hoch)
+    const stair = (x0, z0, x1, z1, y0, y1, dir, steps, col, mat, o) => {
+      o = o || {};
+      const ns = dir === 'n' || dir === 's', len = ns ? z1 - z0 : x1 - x0, dy = (y1 - y0) / steps, dl = len / steps;
+      const rc = o.railCol || C.dark, sc = dk(col, 0.85);
+      for (let i = 0; i < steps; i++) {
+        const yt = y0 + dy * (i + 1), yb = o.open ? Math.max(y0, yt - 0.22) : y0;
+        if (dir === 'n') B(x0, z1 - dl * (i + 1), x1, z1 - dl * i, yb, yt, i % 2 ? col : sc, mat);
+        else if (dir === 's') B(x0, z0 + dl * i, x1, z0 + dl * (i + 1), yb, yt, i % 2 ? col : sc, mat);
+        else if (dir === 'e') B(x0 + dl * i, z0, x0 + dl * (i + 1), z1, yb, yt, i % 2 ? col : sc, mat);
+        else B(x1 - dl * (i + 1), z0, x1 - dl * i, z1, yb, yt, i % 2 ? col : sc, mat);
+      }
+      // Geländer (optional links/rechts)
+      const side = (sidePos) => {
+        for (let i = 0; i <= 4; i++) {
+          const f = i / 4, yp = y0 + (y1 - y0) * f;
+          const px = ns ? sidePos : (dir === 'e' ? x0 + len * f : x1 - len * f);
+          const pz = ns ? (dir === 'n' ? z1 - len * f : z0 + len * f) : sidePos;
+          D(px - 0.035, pz - 0.035, px + 0.035, pz + 0.035, yp, yp + 0.95, rc, M.metal);
+        }
+        // Gestufter Handlauf
+        for (let i = 0; i < 6; i++) {
+          const f0 = i / 6, f1 = (i + 1) / 6, ym = y0 + (y1 - y0) * (f0 + f1) / 2 + 0.94;
+          if (ns) {
+            const za = dir === 'n' ? z1 - len * f1 : z0 + len * f0, zb = dir === 'n' ? z1 - len * f0 : z0 + len * f1;
+            D(sidePos - 0.04, za, sidePos + 0.04, zb, ym - 0.04, ym + 0.04, rc, M.metal);
+          } else {
+            const xa = dir === 'e' ? x0 + len * f0 : x1 - len * f1, xb = dir === 'e' ? x0 + len * f1 : x1 - len * f0;
+            D(xa, sidePos - 0.04, xb, sidePos + 0.04, ym - 0.04, ym + 0.04, rc, M.metal);
+          }
+        }
+      };
+      if (o.railL) side(ns ? x0 + 0.04 : z0 + 0.04);
+      if (o.railR) side(ns ? x1 - 0.04 : z1 - 0.04);
+    };
+
+    // Geländer (Balkon, Galerie, Laufsteg)
+    const railing = (ax, c, a0, a1, y, h, col, glass) => {
+      h = h || 1.05; col = col || C.dark;
+      ab(B, 0, 0, ax, a0, a1, c - 0.04, c + 0.04, y, y + h, col, M.metal);
+      boxes[boxes.length - 1].nd = 1;
+      ab(D, 0, 0, ax, a0, a1, c - 0.04, c + 0.04, y + h - 0.06, y + h, col, M.metal);
+      ab(D, 0, 0, ax, a0, a1, c - 0.03, c + 0.03, y + 0.04, y + 0.1, col, M.metal);
+      for (let a = a0; a <= a1 + 0.01; a += Math.min(1.4, Math.max(0.7, (a1 - a0) / Math.max(2, Math.round((a1 - a0) / 1.2))))) {
+        const aa = Math.min(a, a1);
+        ab(D, 0, 0, ax, aa - 0.03, aa + 0.03, c - 0.035, c + 0.035, y, y + h, col, M.metal);
+      }
+      if (glass) ab(D, 0, 0, ax, a0 + 0.04, a1 - 0.04, c - 0.015, c + 0.015, y + 0.1, y + h - 0.07, C.glassL, M.glass);
+      else ab(D, 0, 0, ax, a0, a1, c - 0.02, c + 0.02, y + h * 0.5, y + h * 0.5 + 0.04, col, M.metal);
+    };
+
+    // Fensterband (wie Werk)
+    const glaze = (ax, c, s, a0, a1, y0, y1, step) => {
+      const e = (a, b) => s > 0 ? [c + a, c + b] : [c - b, c - a];
+      ab(D, 0, 0, ax, a0 - 0.08, a1 + 0.08, ...e(0, 0.07), y0 - 0.09, y0, C.trim, M.concrete);
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.025), y0, y1, C.glass, M.glass);
+      for (let a = a0; a <= a1 + 1e-6; a += step || 2.2) ab(D, 0, 0, ax, Math.min(a, a1) - 0.05, Math.min(a, a1) + 0.05, ...e(0, 0.045), y0, y1, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.045), (y0 + y1) / 2 - 0.035, (y0 + y1) / 2 + 0.035, C.dark, M.metal);
+    };
+    const rollDoor = (ax, c, s, a0, a1, y0, y1) => {
+      const e = (a, b) => s > 0 ? [c + a, c + b] : [c - b, c - a];
+      ab(D, 0, 0, ax, a0, a1, ...e(0, 0.04), y0, y1, C.wallD, M.metal);
+      for (let y = y0 + 0.35; y < y1 - 0.1; y += 0.32) ab(D, 0, 0, ax, a0, a1, ...e(0.04, 0.06), y, y + 0.04, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0 - 0.14, a0, ...e(0, 0.09), y0, y1 + 0.1, C.dark, M.metal); ab(D, 0, 0, ax, a1, a1 + 0.14, ...e(0, 0.09), y0, y1 + 0.1, C.dark, M.metal);
+      ab(D, 0, 0, ax, a0 - 0.18, a1 + 0.18, ...e(0, 0.32), y1, y1 + 0.45, C.steel, M.metal);
+      for (let y = y0; y < y0 + 1.5; y += 0.4) for (const a of [a0 - 0.14, a1]) ab(D, 0, 0, ax, a, a + 0.14, ...e(0.09, 0.11), y, y + 0.2, C.yel, M.paint);
+    };
+    const wlamp = (x, z, y, nx, nz) => {
+      const ex = x + nx * 0.32, ez = z + nz * 0.32;
+      D(Math.min(x, ex) - 0.03, Math.min(z, ez) - 0.03, Math.max(x, ex) + 0.03, Math.max(z, ez) + 0.03, y + 0.16, y + 0.22, C.dark, M.metal);
+      D(ex - 0.18, ez - 0.18, ex + 0.18, ez + 0.18, y + 0.05, y + 0.18, C.dark, M.metal);
+      D(ex - 0.13, ez - 0.13, ex + 0.13, ez + 0.13, y + 0.02, y + 0.05, C.lamp, M.lamp);
+    };
+    const roomLamp = (x, z, yCeil, len, ax) => {
+      len = len || 1.2; ax = ax || 'x';
+      ab(D, x, z, ax, -len / 2, len / 2, -0.1, 0.1, yCeil - 0.05, yCeil, C.steel, M.metal);
+      ab(D, x, z, ax, -len / 2 + 0.06, len / 2 - 0.06, -0.07, 0.07, yCeil - 0.09, yCeil - 0.05, C.lampW, M.lamp);
+    };
+    const mast = (x, z, ry) => {
+      H(x - 0.12, z - 0.12, x + 0.12, z + 0.12, 0, 6.2, C.metal, M.metal);
+      Q('zk:StreetLights', x, z, ry, 6.4, { org: true });
+      const lx = x + Math.sin(ry) * 2.4, lz = z + Math.cos(ry) * 2.4;
+      D(lx - 0.16, lz - 0.16, lx + 0.16, lz + 0.16, 6.05, 6.08, C.lamp, M.lamp);
+    };
+    const roadLamp = (x, z, ry) => {
+      H(x - 0.12, z - 0.12, x + 0.12, z + 0.12, 0, 5.2, C.metal, M.metal);
+      Q('rd:light_curved', x, z, ry, 5.4, { org: true });
+    };
+    const crate = (x, z, sx, sz, h, y0, c) => {
+      y0 = y0 || 0; c = c || C.wood;
+      const x0 = x - sx / 2, x1 = x + sx / 2, z0 = z - sz / 2, z1 = z + sz / 2, y1 = y0 + h, e = 0.07, o = 0.01, d = dk(c, 0.68);
+      B(x0, z0, x1, z1, y0, y1, c, M.wood);
+      for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) D(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y1 - 0.004, d, M.wood);
+      for (const yy of [y0 + 0.004, (y0 + y1) / 2 - e / 2, y1 - e]) D(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, M.wood);
+    };
+    const barrel = (x, z, y) => { y = y || 0; H(x - 0.3, z - 0.3, x + 0.3, z + 0.3, y, y + 0.92, C.cB, M.metal); Q('zk:Barrel', x, z, rr(0, 6.3), [0.6, 0.92, 0.6], { y }); };
+    const pallets = (x, z, n, rot, y) => {
+      y = y || 0; const w = rot ? 1.2 : 0.9, d = rot ? 0.9 : 1.2;
+      H(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y, y + n * 0.14, C.woodD, M.wood);
+      for (let i = 0; i < n; i++) Q(i === n - 1 && R() < 0.35 ? 'zk:Pallet_Broken' : 'zk:Pallet', x + rr(-0.02, 0.02), z + rr(-0.02, 0.02), (rot ? Math.PI / 2 : 0) + rr(-0.05, 0.05), [0.9, 0.14, 1.2], { y: y + i * 0.14 });
+    };
+    const jersey = (x, z, len, ax) => {
+      ab(B, x, z, ax, -len / 2, len / 2, -0.31, 0.31, 0, 0.3, C.wall, M.concrete);
+      ab(B, x, z, ax, -len / 2, len / 2, -0.15, 0.15, 0.3, 0.82, C.wall, M.concrete);
+      for (const s of [-1, 1]) for (let k = 0; k < 2; k++) ab(D, x, z, ax, ...rg(len / 2 - 0.3 - k * 0.4, len / 2 - 0.12 - k * 0.4, s), -0.17, 0.17, 0.44, 0.78, k ? C.blk : C.yel, M.paint);
+    };
+    const sandbags = (x0, z0, x1, z1, y0, h) => {
+      B(x0, z0, x1, z1, y0, y0 + h, C.sand, M.sand);
+      for (let y = y0 + 0.2; y < y0 + h - 0.05; y += 0.2) D(x0 - 0.025, z0 - 0.025, x1 + 0.025, z1 + 0.025, y - 0.05, y - 0.01, dk(C.sand, 0.8), M.sand);
+    };
+    const contM = (x, z, ax, red, y0) => {
+      y0 = y0 || 0;
+      ab(H, x, z, ax, -3, 3, -1.22, 1.22, y0, y0 + 2.6, red ? C.cR : C.cG, M.metal);
+      Q(red ? 'zk:Container_Red' : 'zk:Container_Green', x, z, ax === 'x' ? 0 : Math.PI / 2, [6, 2.6, 2.44], { y: y0 });
+    };
+    const car = (m, x, z, ry, w, l, col, y) => {
+      y = y || 0; const rot90 = Math.abs(Math.sin(ry)) > 0.7;
+      const hx = (rot90 ? l : w) / 2, hz = (rot90 ? w : l) / 2;
+      H(x - hx, z - hz, x + hx, z + hz, y, y + 1.48, col || C.cB, M.metal);
+      Q(m, x, z, ry, [w, null, l], { y });
+    };
+    const acUnit = (x, z, y) => {
+      B(x - 0.55, z - 0.38, x + 0.55, z + 0.38, y, y + 0.78, C.white, M.metal);
+      D(x - 0.57, z - 0.25, x + 0.57, z + 0.25, y + 0.14, y + 0.64, C.dark, M.metal);
+    };
+    const ext = (x, z, y) => { D(x - 0.09, z - 0.09, x + 0.09, z + 0.09, y + 0.18, y + 0.82, C.red, M.paint); D(x - 0.04, z - 0.04, x + 0.04, z + 0.04, y + 0.82, y + 0.92, C.dark, M.metal); };
+    const pic = (ax, c, s, a0, a1, y0, y1, col) => {
+      const e = s > 0 ? [c, c + 0.03] : [c - 0.03, c];
+      ab(D, 0, 0, ax, a0, a1, e[0], e[1], y0, y1, C.woodD, M.wood);
+      ab(D, 0, 0, ax, a0 + 0.06, a1 - 0.06, s > 0 ? c + 0.02 : c - 0.035, s > 0 ? c + 0.035 : c - 0.02, y0 + 0.06, y1 - 0.06, col, M.paint);
+    };
+    const serverRack = (x, z, ax, y) => {
+      ab(B, x, z, ax, -0.45, 0.45, -0.52, 0.52, y, y + 2.25, C.dark, M.metal);
+      for (let k = 0; k < 6; k++) {
+        const yy = y + 0.28 + k * 0.3;
+        ab(D, x, z, ax, -0.38, 0.38, -0.535, 0.535, yy, yy + 0.06, C.wallD, M.metal);
+        ab(D, x, z, ax, 0.22, 0.34, -0.54, 0.54, yy + 0.015, yy + 0.045, k % 2 ? C.ledG : C.ledC, M.lamp);
+      }
+    };
+    const forklift = (x, z, ax, s, load, y0) => {
+      y0 = y0 || 0;
+      const Pp = (u0, u1, v0, v1, ya, yb, c, m) => ab(D, x, z, ax, ...rg(u0, u1, s), v0, v1, y0 + ya, y0 + yb, c, m || M.paint);
+      const Nc = (u0, u1, v0, v1, ya, yb) => ab(N, x, z, ax, ...rg(u0, u1, s), v0, v1, y0 + ya, y0 + yb);
+      Nc(-1.15, 1.05, -0.62, 0.62, 0, 1.3); Nc(1.05, 1.3, -0.45, 0.45, 0, 2.5);
+      const Y = C.yel, Yd = dk(C.yel, 0.78);
+      Pp(-1.05, 1.0, -0.58, 0.58, 0.28, 0.95, Y); Pp(-1.15, -0.72, -0.6, 0.6, 0.25, 1.3, Yd, M.metal);
+      Pp(-0.66, 0.62, -0.58, 0.58, 2.1, 2.16, C.dark, M.metal);
+      for (const u of [-0.6, 0.55]) for (const v of [-0.53, 0.53]) Pp(u - 0.03, u + 0.03, v - 0.03, v + 0.03, 0.95, 2.12, C.dark, M.metal);
+      for (const u of [-0.65, 0.6]) for (const [v0, v1] of [[-0.64, -0.5], [0.5, 0.64]]) Pp(u - 0.28, u + 0.28, v0, v1, 0, 0.56, C.blk, M.plain);
+      for (const v of [-0.4, 0.34]) Pp(1.05, 1.15, v, v + 0.06, 0.1, 2.5, C.dark, M.metal);
+      for (const v of [-0.34, 0.24]) Pp(1.22, 2.25, v, v + 0.1, 0.08, 0.13, C.steel, M.metal);
+      if (load) { Nc(1.25, 2.3, -0.55, 0.55, 0, 1.15); Pp(1.25, 2.3, -0.55, 0.55, 0.13, 0.27, C.woodD, M.wood); Pp(1.3, 2.25, -0.5, 0.5, 0.27, 1.12, C.wrap); }
+    };
+    const goods = (x0, z0, x1, z1, y0, ymax, k) => {
+      const hp = 0.14, top = Math.min(ymax, y0 + hp + rr(0.7, 1.1));
+      D(x0, z0, x1, z1, y0, y0 + hp, C.woodD, M.wood);
+      B(x0 + 0.04, z0 + 0.04, x1 - 0.04, z1 - 0.04, y0, top, [C.card, C.wood, C.sand, C.wrap][k % 4], [M.plain, M.wood, M.sand, M.paint][k % 4]);
+    };
+    const rack = (x0, x1, z0, z1, yBase, fill) => {
+      const nb = Math.round((x1 - x0) / 3), bw = (x1 - x0) / nb, Pw = 0.1, lv = [1.5, 3.0], top = 3.6;
+      for (let i = 0; i <= nb; i++) {
+        const x = x0 + i * bw;
+        for (const zz of [z0, z1 - Pw]) B(x - Pw / 2, zz, x + Pw / 2, zz + Pw, yBase, yBase + top, C.rackB, M.metal);
+      }
+      for (const y of lv) {
+        B(x0, z0, x1, z0 + Pw, yBase + y, yBase + y + 0.12, C.rackO, M.metal);
+        B(x0, z1 - Pw, x1, z1, yBase + y, yBase + y + 0.12, C.rackO, M.metal);
+        B(x0 + Pw / 2, z0 + Pw, x1 - Pw / 2, z1 - Pw, yBase + y + 0.05, yBase + y + 0.08, C.mesh, M.metal);
+      }
+      for (let i = 0; i < nb; i++) for (let l = 0; l < 3; l++) {
+        if (!fill(i, l)) continue;
+        const yb = yBase + (l ? lv[l - 1] + 0.08 : 0), ymax = yBase + (l < 2 ? lv[l] - 0.06 : top - 0.1);
+        for (const q of [0, 1]) {
+          const ax0 = x0 + i * bw + Pw / 2 + 0.1 + q * (bw - Pw) / 2, ax1 = ax0 + (bw - Pw) / 2 - 0.2;
+          goods(ax0, z0 + Pw + 0.02, ax1, z1 - Pw - 0.02, yb, ymax, Math.floor(R() * 4));
+        }
+      }
+    };
+    // Kenney-Gebäudemodell als Nachbarschaft/Kulisse (mit Ersatzkasten falls Modelle aus)
+    const khouse = (k, x, z, ry, sc, v, col, far) => {
+      const d = KD[k]; if (!d) return;
+      const sx = d[0] * sc, sy = d[1] * sc, sz = d[2] * sc;
+      const rot90 = Math.abs(Math.sin(ry)) > 0.7;
+      const hx = (rot90 ? sz : sx) / 2, hz = (rot90 ? sx : sz) / 2;
+      if (!far) { hide(true); B(x - hx, z - hz, x + hx, z + hz, 0, sy, col || C.plas, M.plaster); hide(false); }
+      P(k, x, z, ry, [sc, sc, sc], v || 0, { far: !!far });
+    };
+    // Markiertes Start-/Ziel-Feld am Boden
+    const pad = (x, z, y, r, col) => {
+      D(x - r, z - r, x + r, z + r, y, y + 0.03, col, M.paint);
+      D(x - r + 0.2, z - r + 0.2, x + r - 0.2, z + r - 0.2, y + 0.002, y + 0.032, dk(col, 0.75), M.paint);
+    };
+    return { C, M, R, rr, dk, N, H, ab, oct, sign, wall, slab, stair, railing, glaze, rollDoor, wlamp, roomLamp, mast, roadLamp, crate, barrel, pallets, jersey, sandbags, contM, car, acUnit, ext, pic, serverRack, forklift, rack, khouse, pad };
+  }
+
+  // ------------------------------------------------ CQB Level 1: Vorstadthaus (Leicht)
+  function buildCqb1(K) {
+    const { B, D, Q, hide } = K, T = cqbKit(K, 101), { C, M, rr, dk, H, wall, slab, stair, railing, wlamp, roomLamp, roadLamp, crate, barrel, car, acUnit, ext, pic, khouse, pad, sign } = T;
+    const HX = 34, HZ = 28, Y1 = 0.06, H1 = 3.4, Y2 = 3.65, H2 = 3.3, W = { y0: 1.0, y1: 2.2 }, DR = { y0: 0, y1: 2.35 };
+    // Boden, Vorgarten, Straße, Gehweg, Einfahrt
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.grass, M.grass);
+    D(-140, -120, 140, 120, -1.2, -0.05, C.grass, M.grass);
+    D(-HX, 16, HX, 26, 0, 0.03, C.asph, M.asphalt);
+    for (let x = -30; x < 30; x += 5) D(x, 20.85, x + 2.4, 21.15, 0.03, 0.045, C.mark, M.mark);
+    B(-HX, 13.5, HX, 16, 0, 0.14, C.walk, M.tiles);
+    D(-2.2, 7.0, 2.2, 13.5, 0, 0.05, C.walk, M.tiles);       // Gartenweg
+    D(12.0, -4.5, 18.2, 13.5, 0, 0.04, C.pad, M.concrete);   // Garage-Einfahrt
+    // Außenmauer / Grundstücksgrenze
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 4.5, C.wall2, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 4.5, C.wall2, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 4.5, C.wall2, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 4.5, C.wall2, M.concrete);
+    // Vorgarten-Hecke & Zaun
+    B(-16, 12.6, -2.5, 13.2, 0, 1.05, C.green, M.grass); B(2.5, 12.6, 11.4, 13.2, 0, 1.05, C.green, M.grass);
+    B(-16, -15, -15.6, 13.0, 0, 1.4, C.woodD, M.wood); B(18.4, -15, 18.8, 13.0, 0, 1.4, C.woodD, M.wood);
+    B(-16, -15.4, 18.8, -15.0, 0, 1.4, C.woodD, M.wood);
+    // ---- HAUPTHAUS Erdgeschoss (x -12..12, z -10..7)
+    B(-12, -10, 12, 7, 0, Y1, C.woodF, M.wood);
+    D(-3.2, -10, 3.2, 7, Y1, Y1 + 0.01, C.tileF, M.tiles);   // Flur gefliest
+    D(3.2, -10, 12, 7, Y1, Y1 + 0.01, C.tileF, M.tiles);     // Küche/Essbereich gefliest
+    const t = 0.3, bd1 = [{ s: 1, c: C.plasW, h: 0.9 }, { s: -1, c: C.brick2, h: 0.65, m: M.brick }];
+    const bd1i = [{ s: -1, c: C.plasW, h: 0.9 }, { s: 1, c: C.brick2, h: 0.65, m: M.brick }];
+    // Außenwände EG
+    wall('x', 7 - t, 7, -12, 12, 0, H1, [{ a: -9.5, b: -6.8, ...W }, { a: -1.1, b: 1.1, ...DR }, { a: 5.5, b: 8.6, ...W }], C.plas, M.plaster, { band: bd1i });
+    wall('x', -10, -10 + t, -12, 12, 0, H1, [{ a: -9.5, b: -6.5, ...W }, { a: 5.2, b: 7.4, ...DR }, { a: 8.6, b: 10.6, ...W }], C.plas, M.plaster, { band: bd1 });
+    wall('z', -12, -12 + t, -10 + t, 7 - t, 0, H1, [{ a: -7.5, b: -5.2, ...W }, { a: 0.5, b: 3.0, ...W }], C.plas, M.plaster, { band: bd1 });
+    wall('z', 12 - t, 12, -10 + t, 7 - t, 0, H1, [{ a: -2.2, b: -0.4, ...DR }, { a: 1.8, b: 4.0, ...W }], C.plas, M.plaster, { band: bd1i });
+    // Eingangsvordach + Hausnummer
+    D(-2.4, 7.0, 2.4, 9.2, 2.95, 3.15, C.roof, M.concrete);
+    B(-2.2, 8.9, -2.0, 9.1, 0, 2.95, C.dark, M.metal); B(2.0, 8.9, 2.2, 9.1, 0, 2.95, C.dark, M.metal);
+    wlamp(-1.6, 7, 2.45, 0, 1); wlamp(1.6, 7, 2.45, 0, 1);
+    sign('14', 2.6, 7.02, 2.6, 1, 0, 0, 1, 0.08, C.dark);
+    // Innenwände EG: Flur (-3.2..3.2), Wohnzimmer West, Küche Ost
+    wall('z', -3.35, -3.05, -10 + t, 7 - t, 0, H1, [{ a: -7.6, b: -5.6, ...DR }, { a: 2.2, b: 4.2, ...DR }], C.plasW, M.plaster);
+    wall('z', 3.05, 3.35, -10 + t, 7 - t, 0, H1, [{ a: -7.6, b: -5.6, ...DR }, { a: 2.2, b: 4.2, ...DR }], C.plasW, M.plaster);
+    wall('x', -1.8, -1.5, -12 + t, -3.35, 0, H1, [{ a: -9.8, b: -7.2, ...DR }], C.plasW, M.plaster); // Wohnzimmer-Teiler
+    wall('x', -1.8, -1.5, 3.35, 12 - t, 0, H1, [{ a: 5.0, b: 8.6, ...DR }], C.plasW, M.plaster);     // Küche / Essbereich
+    // Treppe EG -> OG im Flur (x -2.8..-0.6, z 0.2..-4.6 steigt Richtung Norden)
+    stair(-2.8, -4.6, -0.6, 0.2, Y1, Y2, 'n', 15, C.wood, M.wood, { railR: true, railCol: C.woodD });
+    // ---- GARAGE / CARPORT Ost (x 12..18, z -4.5..6)
+    B(12, -4.5, 18, 6, 0, Y1, C.pad2, M.concrete);
+    wall('x', -4.5, -4.2, 12, 18, 0, 3.2, [{ a: 14.0, b: 16.0, ...DR }], C.brick, M.brick);
+    wall('z', 17.7, 18, -4.2, 6, 0, 3.2, [{ a: -0.5, b: 2.5, ...W }], C.brick, M.brick);
+    B(12, -4.6, 18.2, 6.2, 3.2, 3.48, C.roof, M.concrete);
+    car('kk:car_stationwagon', 15.1, 1.4, Math.PI, 2.0, 4.4, C.cG, Y1);
+    crate(13.2, -3.4, 1.1, 1.0, 1.0, Y1); barrel(16.8, -3.5, Y1);
+    // ---- TERRASSE Nord (x -10..10, z -14.2..-10)
+    B(-10, -14.2, 10, -10, 0, 0.14, C.woodF2, M.wood);
+    Q('fu:tableRound', -4.5, -12.2, 0, [1.5, 0.78, 1.5], { y: 0.14 });
+    Q('fu:chairCushion', -5.7, -12.2, Math.PI / 2, 0.9, { y: 0.14 }); Q('fu:chairCushion', -3.3, -12.2, -Math.PI / 2, 0.9, { y: 0.14 });
+    // ---- ZWEITES STOCKWERK (y = Y2 = 3.65, H2 = 3.3) mit Treppen-Aussparung
+    slab(-12, -10, 12, 7, H1, Y2, [{ x0: -2.9, z0: -4.8, x1: -0.5, z1: 1.4 }], C.woodF, M.wood);
+    railing('z', -0.5, -4.8, 1.4, Y2, 1.0, C.woodD);
+    railing('x', 1.4, -2.9, -0.5, Y2, 1.0, C.woodD);
+    // Außenwände OG
+    wall('x', 7 - t, 7, -12, 12, Y2, H2, [{ a: -9.5, b: -6.8, ...W }, { a: -1.5, b: 1.5, ...W }, { a: 5.6, b: 7.6, ...DR }, { a: 8.6, b: 10.6, ...W }], C.plasY, M.plaster);
+    wall('x', -10, -10 + t, -12, 12, Y2, H2, [{ a: -9.0, b: -6.2, ...W }, { a: -1.2, b: 1.4, ...W }, { a: 6.0, b: 9.2, ...W }], C.plasY, M.plaster);
+    wall('z', -12, -12 + t, -10 + t, 7 - t, Y2, H2, [{ a: -5.5, b: -3.0, ...W }, { a: 1.0, b: 3.5, ...W }], C.plasY, M.plaster);
+    wall('z', 12 - t, 12, -10 + t, 7 - t, Y2, H2, [{ a: -4.5, b: -2.0, ...W }, { a: 1.5, b: 4.0, ...W }], C.plasY, M.plaster);
+    // Innenwände OG: Schlafzimmer West, Flur Mitte, Arbeitszimmer Ost
+    wall('z', -3.35, -3.05, -10 + t, 7 - t, Y2, H2, [{ a: -8.0, b: -6.0, ...DR }, { a: 3.0, b: 5.0, ...DR }], C.plasW, M.plaster);
+    wall('z', 3.05, 3.35, -10 + t, 7 - t, Y2, H2, [{ a: -7.5, b: -5.5, ...DR }, { a: 2.5, b: 4.5, ...DR }], C.plasW, M.plaster);
+    wall('x', -1.2, -0.9, 3.35, 12 - t, Y2, H2, [{ a: 6.2, b: 8.2, ...DR }], C.plasW, M.plaster);
+    // Balkon Süd-Ost (Zielbereich!)
+    B(3.2, 7.0, 11.4, 10.4, Y2 - 0.25, Y2, C.pad, M.concrete);
+    railing('x', 10.35, 3.2, 11.4, Y2, 1.05, C.dark, true);
+    railing('z', 3.25, 7.0, 10.4, Y2, 1.05, C.dark, true);
+    railing('z', 11.35, 7.0, 10.4, Y2, 1.05, C.dark, true);
+    // Dach mit Gesims & Dachkante (gestuftes Walmdach-Optik)
+    const YR = Y2 + H2;
+    B(-12.4, -10.4, 12.4, 7.4, YR, YR + 0.3, C.roofR, M.roof);
+    D(-11.2, -9.2, 11.2, 6.2, YR + 0.3, YR + 1.0, C.roofR, M.roof);
+    D(-9.6, -7.6, 9.6, 4.6, YR + 1.0, YR + 1.65, dk(C.roofR, 0.9), M.roof);
+    B(-7.5, -4.0, -6.2, -2.7, YR + 0.3, YR + 3.0, C.brick2, M.brick); // Schornstein
+    acUnit(12.2, -7.5, 0);
+    // ---- EINRICHTUNG EG & OG (Kenney Furniture Kit + Details)
+    // Wohnzimmer EG
+    H(-11.1, 1.8, -9.1, 3.1, Y1, Y1 + 0.85, C.carpetB, M.plain); Q('fu:loungeSofa', -10.1, 2.45, Math.PI / 2, [2.1, 0.85, 1.1], { y: Y1 });
+    H(-8.5, 1.9, -7.4, 3.0, Y1, Y1 + 0.48, C.wood, M.wood); Q('fu:tableCoffee', -7.95, 2.45, 0, [1.0, 0.48, 1.1], { y: Y1 });
+    Q('fu:rugRectangle', -8.2, 2.4, 0, [3.2, 0.04, 2.6], { y: Y1 });
+    H(-4.5, 1.4, -3.6, 3.5, Y1, Y1 + 0.65, C.woodD, M.wood); Q('fu:cabinetTelevision', -4.05, 2.45, -Math.PI / 2, [1.9, 0.65, 0.65], { y: Y1 });
+    Q('fu:televisionModern', -4.05, 2.45, -Math.PI / 2, [1.5, 0.9, 0.15], { y: Y1 + 0.65 });
+    Q('fu:lampSquareFloor', -11.1, 5.8, 0, 1.7, { y: Y1 }); Q('fu:pottedPlant', -4.1, 6.0, 0, 0.95, { y: Y1 });
+    H(-11.4, -8.8, -10.8, -6.2, Y1, Y1 + 1.9, C.woodD, M.wood); Q('fu:bookcaseOpen', -11.1, -7.5, Math.PI / 2, [2.2, 1.9, 0.5], { y: Y1 });
+    pic('z', -11.68, 1, -4.5, -2.5, Y1 + 1.4, Y1 + 2.3, C.cB);
+    // Küche & Essbereich EG
+    H(8.8, -9.5, 11.5, -8.7, Y1, Y1 + 0.95, C.white, M.metal);
+    Q('fu:kitchenCabinet', 9.5, -9.1, 0, [1.2, 0.95, 0.75], { y: Y1 }); Q('fu:kitchenSink', 10.8, -9.1, 0, [1.2, 0.95, 0.75], { y: Y1 });
+    H(10.8, -7.5, 11.6, -5.0, Y1, Y1 + 1.85, C.white, M.metal);
+    Q('fu:kitchenStove', 11.15, -6.9, -Math.PI / 2, [1.0, 0.95, 0.75], { y: Y1 });
+    Q('fu:kitchenFridgeLarge', 11.15, -5.6, -Math.PI / 2, [1.0, 1.9, 0.85], { y: Y1 });
+    H(5.2, -5.4, 8.2, -4.6, Y1, Y1 + 1.0, C.wood, M.wood); Q('fu:kitchenBar', 6.7, -5.0, 0, [2.9, 1.0, 0.75], { y: Y1 });
+    Q('fu:kitchenCoffeeMachine', 5.8, -5.0, 0, 0.45, { y: Y1 + 1.0 });
+    Q('fu:stoolBar', 6.1, -4.0, 0, 0.72, { y: Y1 }); Q('fu:stoolBar', 7.3, -4.0, 0, 0.72, { y: Y1 });
+    H(6.2, 1.8, 8.6, 3.2, Y1, Y1 + 0.8, C.wood, M.wood); Q('fu:table', 7.4, 2.5, 0, [2.2, 0.8, 1.2], { y: Y1 });
+    Q('fu:chair', 6.8, 1.2, 0, 0.92, { y: Y1 }); Q('fu:chair', 8.0, 3.8, Math.PI, 0.92, { y: Y1 });
+    ext(3.45, 5.8, Y1);
+    // Schlafzimmer & Arbeitszimmer OG
+    H(-11.2, -3.5, -8.8, -1.2, Y2, Y2 + 0.75, C.cB, M.plain); Q('fu:bedDouble', -10.0, -2.35, Math.PI / 2, [2.1, 0.85, 2.3], { y: Y2 });
+    Q('fu:rugRound', -7.2, -2.4, 0, [2.2, 0.04, 2.2], { y: Y2 });
+    H(-11.3, 4.8, -8.6, 5.5, Y2, Y2 + 1.85, C.woodD, M.wood); Q('fu:bookcaseOpen', -9.9, 5.15, Math.PI, [2.2, 1.85, 0.5], { y: Y2 });
+    Q('fu:lampSquareFloor', -4.2, -8.8, 0, 1.7, { y: Y2 });
+    H(7.4, -7.8, 9.6, -6.8, Y2, Y2 + 0.8, C.woodD, M.wood); Q('fu:table', 8.5, -7.3, 0, [2.0, 0.8, 0.95], { y: Y2 });
+    Q('fu:computerScreen', 8.5, -7.45, 0, 0.42, { y: Y2 + 0.8 }); Q('fu:chair', 8.5, -6.1, Math.PI, 0.92, { y: Y2 });
+    Q('fu:trashcan', 10.1, -7.3, 0, 0.55, { y: Y2 });
+    H(4.4, 2.4, 6.2, 3.2, Y2, Y2 + 0.8, C.wood, M.wood); Q('fu:loungeSofa', 5.3, 2.8, 0, [1.8, 0.8, 0.9], { y: Y2 });
+    for (const [x, z] of [[-7.5, 2.5], [-7.5, -6], [0, 3.5], [7.5, 2.5], [7.5, -6]]) { roomLamp(x, z, H1, 1.1); roomLamp(x, z, Y2 + H2, 1.1); }
+    // ---- START- UND ZIEL-FELD
+    pad(0, 11.4, 0.05, 1.5, C.startO);
+    pad(7.3, 8.7, Y2, 1.5, C.finG);
+    // ---- STRASSE, AUTOS, LATERNE, KENNEY-NACHBARHÄUSER
+    car('kk:car_sedan', -9.5, 18.0, Math.PI / 2, 2.0, 4.4, C.cB);
+    car('kk:car_police', 10.5, 18.2, -Math.PI / 2, 2.0, 4.5, C.white);
+    Q('kk:firehydrant', -13.5, 14.2, 0, 0.95, { y: 0.14 });
+    roadLamp(-16, 14.5, 0); roadLamp(6, 14.5, 0); roadLamp(24, 14.5, 0);
+    // Nachbarhäuser (Kenney-Gebäudemodelle)
+    khouse('a', -24, -2, Math.PI / 2, 7.2, 0, C.plas); khouse('d', -24, -14, Math.PI / 2, 7.0, 1, C.brick);
+    khouse('b', 26, -3, -Math.PI / 2, 7.2, 2, C.plasY); khouse('h', 26, -15, -Math.PI / 2, 7.0, 0, C.plasB);
+    khouse('c', -18, 34, 0, 8.2, 1, C.plas, true); khouse('e', 0, 35, 0, 7.5, 2, C.brick, true); khouse('f', 19, 34, 0, 8.0, 0, C.plasY, true);
+    khouse('g', -12, -32, Math.PI, 8.5, 2, C.plasB, true); khouse('i', 10, -33, Math.PI, 8.0, 1, C.brick, true);
+    for (const [k, x, z, s] of [['nt:CommonTree_3', -14.5, 9.5, 5.8], ['nt:BirchTree_1', 21.5, 9.0, 6.2], ['nt:CommonTree_4', -14.5, -13.0, 6.5], ['nt:PineTree_1', 21.0, -14.0, 7.0], ['nt:Bush_1', -4.2, 11.4, 1.0], ['nt:Bush_2', 4.2, 11.4, 1.0], ['nt:Flowers', -3.2, 8.2, 0.5], ['nt:Flowers', 3.2, 8.2, 0.5]])
+      Q(k, x, z, rr(0, 6.3), s, { org: k.includes('Tree') });
+
+    const cqb = {
+      id: 'cqb1', start: [0, 0.06, 11.4], startYaw: 0, finish: [7.3, Y2, 8.7], finishR: 2.2,
+      zones: [
+        { id: 1, x0: -12, x1: 3.5, z0: -10, z1: 7.5, y0: -1, y1: 3.2 },
+        { id: 2, x0: 3.0, x1: 12.2, z0: -10, z1: 7.5, y0: -1, y1: 3.2 },
+        { id: 3, x0: -11, x1: 18.5, z0: -15, z1: 6.5, y0: -1, y1: 3.2, alt: true },
+        { id: 4, x0: -12.5, x1: 3.5, z0: -10.5, z1: 7.5, y0: 3.0, y1: 8 },
+        { id: 5, x0: 3.0, x1: 12.5, z0: -10.5, z1: 11.0, y0: 3.0, y1: 8 }
+      ],
+      targets: [
+        // Zone 0: Vorgarten & Eingang (sofort aktiv)
+        { x: -7.8, y: Y1, z: 5.8, yaw: 0, zone: 0, kind: 'hostile' },
+        { x: 6.8,  y: Y1, z: 5.8, yaw: 0, zone: 0, kind: 'hostile' },
+        // Zone 1: Flur & Wohnzimmer EG
+        { x: -6.4, y: Y1, z: 4.8,  yaw: 0.9,  zone: 1, kind: 'hostile' },
+        { x: -10.2, y: Y1, z: -4.2, yaw: 0.4,  zone: 1, kind: 'hostile' },
+        { x: -5.4, y: Y1, z: -8.2, yaw: 0.1,  zone: 1, kind: 'hostile' },
+        { x: -9.8, y: Y1, z: -8.2, yaw: 0.6,  zone: 1, kind: 'civil' },
+        // Zone 2: Küche & Essbereich EG
+        { x: 9.8,  y: Y1, z: 4.8,  yaw: -0.9, zone: 2, kind: 'hostile' },
+        { x: 5.6,  y: Y1, z: -7.8, yaw: 0.15, zone: 2, kind: 'hostile' },
+        { x: 9.6,  y: Y1, z: -3.4, yaw: -0.6, zone: 2, kind: 'hostile' },
+        { x: 4.4,  y: Y1, z: -2.8, yaw: 0.8,  zone: 2, kind: 'civil' },
+        // Zone 3: Garage & Terrasse (aktiviert sich auch beim Betreten von Zone 2/Terrasse)
+        { x: 15.8, y: Y1, z: -2.6, yaw: -0.6, zone: 2, kind: 'hostile' },
+        { x: -1.5, y: 0.14, z: -12.6, yaw: 0, zone: 1, kind: 'hostile' },
+        // Zone 4: Obergeschoss Flur & Schlafzimmer West
+        { x: -0.2, y: Y2, z: -8.0, yaw: 0.2,  zone: 4, kind: 'hostile' },
+        { x: -6.8, y: Y2, z: -8.2, yaw: 0.5,  zone: 4, kind: 'hostile' },
+        { x: -6.2, y: Y2, z: 3.6,  yaw: -0.7, zone: 4, kind: 'civil' },
+        // Zone 5: Arbeitszimmer Ost & Balkon
+        { x: 10.2, y: Y2, z: -3.2, yaw: -0.9, zone: 5, kind: 'hostile' },
+        { x: 9.8,  y: Y2, z: 4.6,  yaw: -0.5, zone: 5, kind: 'hostile' }
+      ]
+    };
+    const spawns = [[0, 1, 11.4], [-3, 1, 11.4], [3, 1, 11.4]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [-0.45, 0.72, 0.52], sunCol: [3.3, 2.95, 2.45], ambT: [0.32, 0.4, 0.54], ambB: [0.22, 0.21, 0.17], fog: [0.8, 0.85, 0.9], fogD: 0.0055, skyZ: [0.24, 0.48, 0.84], skyH: [0.86, 0.88, 0.9], sunC: [1, 0.92, 0.74], clouds: 0.45 } };
+  }
+
+  // ------------------------------------------------ CQB Level 2: Stadthaus & Ladenzeile (Mittel)
+  function buildCqb2(K) {
+    const { B, D, Q } = K, T = cqbKit(K, 202), { C, M, rr, dk, H, wall, slab, stair, railing, rollDoor, wlamp, roomLamp, mast, crate, barrel, pallets, sandbags, car, acUnit, ext, pic, khouse, pad, sign } = T;
+    const HX = 36, HZ = 30, Y1 = 0.06, H1 = 3.5, Y2 = 3.75, H2 = 3.4, W = { y0: 1.0, y1: 2.2 }, DR = { y0: 0, y1: 2.35 };
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
+    D(-150, -130, 150, 130, -1.2, -0.05, C.asph, M.asphalt);
+    // Straße Süd + Gehweg + Zebrastreifen + Pfützen + Hinterhof
+    B(-HX, 8.2, HX, 13.4, 0, 0.14, C.walk, M.tiles);
+    for (let z = 14.5; z <= 21.5; z += 1.4) D(-2.5, z, 2.5, z + 0.65, 0.02, 0.035, C.mark, M.mark);
+    D(-14, -22, 14, -11, 0, 0.03, C.pad, M.concrete); // Hinterhof
+    for (const [x, z, w, d] of [[-5, 16.5, 2.2, 1.3], [7, -15.5, 2.5, 1.5], [-10, -18, 1.8, 1.1]]) D(x, z, x + w, z + d, 0.03, 0.045, C.pud, M.glass);
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 5.5, C.wall, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 5.5, C.wall, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 5.5, C.wall, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 5.5, C.wall, M.concrete);
+    B(-14, -22, -13.6, -11, 0, 3.2, C.brick2, M.brick); B(13.6, -22, 14, -11, 0, 3.2, C.brick2, M.brick); B(-14, -22.4, 14, -22, 0, 3.2, C.brick2, M.brick);
+
+    // ---- ECKHAUS Erdgeschoss (x -13..13, z -11..8)
+    B(-13, -11, 13, 8, 0, Y1, C.tileF, M.tiles);
+    D(0, -11, 13, 8, Y1, Y1 + 0.01, C.floor, M.concrete); // Lager/Durchgang Ost
+    const t = 0.32, bdB = [{ s: -1, c: C.wall2, h: 0.7, m: M.concrete }, { s: 1, c: C.plasW, h: 1.0 }];
+    // Außenwände EG (Klinker-Ladenfront mit Schaufenstern & Markise)
+    wall('x', 8 - t, 8, -13, 13, 0, H1, [{ a: -11.4, b: -8.6, ...W }, { a: -7.2, b: -5.2, ...DR }, { a: -3.8, b: -1.0, ...W }, { a: 2.2, b: 4.2, ...DR }, { a: 6.2, b: 9.8, ...W }], C.brick, M.brick, { band: [{ s: 1, c: C.wall2, h: 0.6, m: M.concrete }] });
+    wall('x', -11, -11 + t, -13, 13, 0, H1, [{ a: -9.8, b: -7.6, ...DR }, { a: -4.2, b: -1.8, ...W }, { a: 2.6, b: 5.4, y0: 0, y1: 2.8, bare: 1 }, { a: 7.4, b: 9.4, ...DR }], C.brick, M.brick, { band: bdB });
+    wall('z', -13, -13 + t, -11 + t, 8 - t, 0, H1, [{ a: -6.5, b: -4.0, ...W }, { a: 1.5, b: 4.5, ...W }], C.brick, M.brick);
+    wall('z', 13 - t, 13, -11 + t, 8 - t, 0, H1, [{ a: -7.5, b: -5.0, ...W }, { a: 1.0, b: 3.5, ...W }], C.brick, M.brick);
+    // Café-Markise & Schild
+    for (let x = -12.6, k = 0; x < -0.6; x += 0.8, k++) D(x, 8.0, Math.min(-0.6, x + 0.8), 9.4, 2.75, 2.95, k % 2 ? C.red : C.white, M.paint);
+    D(-10.5, 8.0, -2.5, 8.05, 3.05, 3.85, C.dark, M.metal);
+    sign('CAFE', -9.8, 8.06, 3.72, 1, 0, 0, 1, 0.09, C.yel);
+    rollDoor('x', 8, 1, 6.2, 9.8, 0, 0.95);
+    // Rolltor offen zum Hinterhof (x 2.6..5.4, z -11)
+    D(2.4, -11.05, 5.6, -10.5, 2.8, 3.25, C.steel, M.metal);
+    // Innenwände EG: Café (-13..0, z -2..8), Lager Ost (0..13), Hinterzimmer (-13..0, z -11..-2)
+    wall('z', -0.15, 0.15, -11 + t, 8 - t, 0, H1, [{ a: -7.5, b: -5.5, ...DR }, { a: 2.0, b: 4.0, ...DR }], C.plasW, M.plaster);
+    wall('x', -2.15, -1.85, -13 + t, -0.15, 0, H1, [{ a: -8.6, b: -6.6, ...DR }, { a: -4.4, b: -2.2, ...W }], C.plasW, M.plaster);
+    wall('x', -2.15, -1.85, 0.15, 13 - t, 0, H1, [{ a: 2.4, b: 4.8, ...DR }], C.wall, M.concrete);
+    // Zwei Treppen ins 1. OG: Innentreppe Ost (x 10.2..12.5, z -10.4..-5.6) + Außentreppe Hinterhof West (x -12.6..-10.4, z -16.4..-11.2)
+    stair(10.2, -10.4, 12.5, -5.6, Y1, Y2, 'n', 15, C.wall2, M.concrete, { railL: true });
+    stair(-12.6, -16.4, -10.4, -11.2, 0.03, Y2, 's', 15, C.steel, M.metal, { open: true, railL: true, railR: true });
+    B(-12.8, -12.8, -9.8, -11.0, Y2 - 0.2, Y2, C.steel, M.metal); // Oberes Podest Außentreppe
+    // ---- ZWEITES STOCKWERK (y = Y2 = 3.75, H2 = 3.4)
+    slab(-13, -11, 13, 8, H1, Y2, [{ x0: 10.0, z0: -10.6, x1: 12.65, z1: -4.8 }], C.woodF, M.wood);
+    railing('z', 10.0, -10.6, -4.8, Y2, 1.0, C.dark);
+    railing('x', -4.8, 10.0, 12.65, Y2, 1.0, C.dark);
+    // Außenwände OG (warmer Stadthaus-Putz)
+    wall('x', 8 - t, 8, -13, 13, Y2, H2, [{ a: -10.5, b: -8.0, ...W }, { a: -4.5, b: -2.0, ...W }, { a: 2.0, b: 4.5, ...W }, { a: 7.5, b: 10.0, ...W }], C.plasY, M.plaster);
+    wall('x', -11, -11 + t, -13, 13, Y2, H2, [{ a: -12.2, b: -10.2, ...DR }, { a: -6.5, b: -4.0, ...W }, { a: 1.5, b: 3.8, ...W }, { a: 5.5, b: 7.6, ...DR }], C.plasY, M.plaster);
+    wall('z', -13, -13 + t, -11 + t, 8 - t, Y2, H2, [{ a: -5.5, b: -3.0, ...W }, { a: 1.5, b: 4.0, ...W }], C.plasY, M.plaster);
+    wall('z', 13 - t, 13, -11 + t, 8 - t, Y2, H2, [{ a: -3.5, b: -1.0, ...W }, { a: 2.5, b: 5.0, ...W }], C.plasY, M.plaster);
+    // Innenwände OG: Mittel-Flur (z -2.5..0.5), Wohnung West & Ost
+    wall('x', -2.65, -2.35, -13 + t, 9.8, Y2, H2, [{ a: -9.5, b: -7.5, ...DR }, { a: -2.5, b: -0.5, ...DR }, { a: 4.2, b: 6.2, ...DR }], C.plasW, M.plaster);
+    wall('x', 0.4, 0.7, -13 + t, 13 - t, Y2, H2, [{ a: -8.5, b: -6.5, ...DR }, { a: 3.2, b: 5.2, ...DR }], C.plasW, M.plaster);
+    wall('z', -0.15, 0.15, 0.7, 8 - t, Y2, H2, [{ a: 3.2, b: 5.2, ...DR }], C.plasW, M.plaster);
+    wall('z', -0.15, 0.15, -11 + t, -2.65, Y2, H2, [{ a: -8.0, b: -6.0, ...DR }], C.plasW, M.plaster);
+    // Nord-Balkon OG (Zielbereich!)
+    B(4.0, -15.0, 9.5, -11.0, Y2 - 0.25, Y2, C.pad, M.concrete);
+    railing('x', -14.95, 4.0, 9.5, Y2, 1.05, C.dark, true);
+    railing('z', 4.05, -15.0, -11.0, Y2, 1.05, C.dark, true);
+    railing('z', 9.45, -15.0, -11.0, Y2, 1.05, C.dark, true);
+    // Dach mit Attika & Klimageräten
+    const YR = Y2 + H2;
+    B(-13.2, -11.2, 13.2, 8.2, YR, YR + 0.3, C.roof, M.concrete);
+    B(-13.3, -11.3, 13.3, -10.9, YR + 0.3, YR + 0.85, C.trim, M.concrete); B(-13.3, 7.9, 13.3, 8.3, YR + 0.3, YR + 0.85, C.trim, M.concrete);
+    B(-13.3, -10.9, -12.9, 7.9, YR + 0.3, YR + 0.85, C.trim, M.concrete); B(12.9, -10.9, 13.3, 7.9, YR + 0.3, YR + 0.85, C.trim, M.concrete);
+    acUnit(-8, -6, YR + 0.3); acUnit(6, 2, YR + 0.3);
+    // ---- EINRICHTUNG EG & OG + HINTERHOF
+    // Café EG
+    H(-12.2, 0.2, -8.0, 1.2, Y1, Y1 + 1.05, C.woodD, M.wood); Q('fu:kitchenBar', -10.1, 0.7, 0, [4.0, 1.05, 0.8], { y: Y1 });
+    Q('fu:kitchenCoffeeMachine', -11.2, 0.7, 0, 0.5, { y: Y1 + 1.05 });
+    for (const [x, z] of [[-10.2, 4.8], [-5.2, 4.8], [-2.5, 2.2]]) {
+      H(x - 0.55, z - 0.55, x + 0.55, z + 0.55, Y1, Y1 + 0.76, C.wood, M.wood);
+      Q('fu:tableRound', x, z, 0, [1.1, 0.76, 1.1], { y: Y1 }); Q('fu:chair', x + 0.9, z, -Math.PI / 2, 0.88, { y: Y1 });
+    }
+    // Lager Ost EG
+    crate(3.5, 5.2, 1.2, 1.2, 1.2, Y1); crate(3.5, 5.2, 1.0, 1.0, 0.95, Y1 + 1.2, C.woodD);
+    crate(9.8, 3.0, 1.2, 1.2, 1.2, Y1); pallets(7.5, -0.4, 4, true, Y1); barrel(11.4, 5.6, Y1); barrel(11.8, 4.8, Y1);
+    crate(-11.4, -7.8, 1.2, 1.2, 1.2, Y1); pallets(-3.8, -9.6, 5, false, Y1); ext(0.3, 5.8, Y1);
+    // Hinterhof
+    car('zv:Vehicle_Pickup', -3.2, -16.8, Math.PI / 2, 2.1, 4.9, C.cR, 0.03);
+    H(9.5, -20.8, 11.7, -19.5, 0.03, 1.3, C.green, M.metal); Q('kk:dumpster', 10.6, -20.15, 0, [2.1, 1.25, 1.15], { y: 0.03 });
+    sandbags(1.2, -15.2, 4.4, -14.6, 0.03, 0.95); barrel(8.2, -16.8, 0.03);
+    // Wohnungen OG
+    H(-11.5, 4.6, -9.2, 6.8, Y2, Y2 + 0.8, C.cB, M.plain); Q('fu:bedDouble', -10.35, 5.7, Math.PI / 2, [2.1, 0.85, 2.2], { y: Y2 });
+    H(-5.2, 4.4, -3.0, 5.4, Y2, Y2 + 0.85, C.carpet, M.plain); Q('fu:loungeSofa', -4.1, 4.9, Math.PI, [2.1, 0.85, 1.0], { y: Y2 });
+    Q('fu:televisionModern', -4.1, 1.2, 0, [1.5, 0.9, 0.16], { y: Y2 + 0.65 });
+    H(-11.4, -9.8, -8.8, -9.0, Y2, Y2 + 0.95, C.white, M.metal); Q('fu:kitchenStove', -10.6, -9.4, 0, [1.0, 0.95, 0.75], { y: Y2 }); Q('fu:kitchenFridgeLarge', -9.4, -9.4, 0, [1.0, 1.9, 0.85], { y: Y2 });
+    H(6.5, 4.6, 9.0, 5.6, Y2, Y2 + 0.8, C.wood, M.wood); Q('fu:table', 7.75, 5.1, 0, [2.2, 0.8, 1.0], { y: Y2 });
+    Q('fu:computerScreen', 7.8, 5.0, Math.PI, 0.4, { y: Y2 + 0.8 }); Q('fu:bookcaseOpen', 12.1, 1.8, -Math.PI / 2, [1.6, 1.9, 0.5], { y: Y2 });
+    crate(2.2, -7.8, 1.1, 1.1, 1.0, Y2); pic('x', 0.4, -1, -5, -3, Y2 + 1.4, Y2 + 2.3, C.cY);
+    for (const [x, z] of [[-6.5, 3.2], [6.5, 3.2], [-6.5, -6.5], [5.5, -6.5]]) { roomLamp(x, z, H1, 1.2); roomLamp(x, z, Y2 + H2, 1.2); }
+    for (const [x, z, nx, nz] of [[-6.2, 8, 0, 1], [3.2, 8, 0, 1], [-8.5, -11, 0, -1], [4, -11, 0, -1]]) wlamp(x, z, 2.7, nx, nz);
+    // Start & Ziel
+    pad(-9.2, 11.4, 0.14, 1.4, C.startO);
+    pad(6.7, -13.0, Y2, 1.5, C.finG);
+    // Straße, Autos, Ampel, Kenney-Stadthäuser
+    car('kk:car_police', -11.0, 15.8, Math.PI / 2, 2.0, 4.5, C.white);
+    car('kk:car_taxi', 9.5, 16.0, -Math.PI / 2, 2.0, 4.4, C.yel);
+    Q('kk:trafficlight_B', -14.5, 12.8, Math.PI / 2, 4.6, { y: 0.14 });
+    mast(-18, 13.0, 0); mast(16, 13.0, 0);
+    // Kenney-Gebäude rund um den Straßenblock
+    khouse('i', -24, 0, Math.PI / 2, 8.2, 0, C.brick); khouse('f', -24, -14, Math.PI / 2, 8.5, 1, C.plas);
+    khouse('j', 25, 1, -Math.PI / 2, 7.6, 2, C.plasY); khouse('l', 25, -15, -Math.PI / 2, 7.8, 0, C.brick2);
+    khouse('k', -20, 34, 0, 8.5, 1, C.wall, true); khouse('n', 0, 36, 0, 8.0, 2, C.brick, true); khouse('m', 21, 34, 0, 7.6, 0, C.plasB, true);
+    khouse('g', -14, -34, Math.PI, 8.5, 2, C.plas, true); khouse('l', 12, -35, Math.PI, 8.2, 1, C.brick, true);
+
+    const cqb = {
+      id: 'cqb2', start: [-9.2, 0.14, 11.4], startYaw: 0, finish: [6.7, Y2, -13.0], finishR: 2.2,
+      zones: [
+        { id: 1, x0: -13, x1: 0.5, z0: -2.2, z1: 8.5, y0: -1, y1: 3.3 },
+        { id: 2, x0: -0.5, x1: 13.2, z0: -11.5, z1: 8.5, y0: -1, y1: 3.3 },
+        { id: 3, x0: -14, x1: 14, z0: -22, z1: -2.0, y0: -1, y1: 3.3 },
+        { id: 4, x0: -13.5, x1: 1.0, z0: -12, z1: 8.5, y0: 3.2, y1: 8 },
+        { id: 5, x0: 0.0, x1: 13.5, z0: -16, z1: 8.5, y0: 3.2, y1: 8 }
+      ],
+      targets: [
+        // Zone 0: Ladenfront (sofort aktiv)
+        { x: -10.0, y: Y1, z: 6.4, yaw: 0, zone: 0, kind: 'hostile' },
+        { x: -2.4,  y: Y1, z: 6.4, yaw: 0, zone: 0, kind: 'hostile' },
+        { x: 7.8,   y: Y1, z: 6.4, yaw: 0, zone: 0, kind: 'hostile' },
+        // Zone 1: Café
+        { x: -10.0, y: Y1, z: -0.6, yaw: 0, zone: 1, kind: 'hostile', move: { ax: 'x', amp: 1.8, spd: 1.7, ph: 0 } },
+        { x: -1.8,  y: Y1, z: 4.8,  yaw: -0.7, zone: 1, kind: 'hostile' },
+        { x: -6.4,  y: Y1, z: 2.2,  yaw: 0.2,  zone: 1, kind: 'civil' },
+        { x: -11.4, y: Y1, z: 3.2,  yaw: 1.1,  zone: 1, kind: 'hostile' },
+        // Zone 2: Lager Ost
+        { x: 6.2,   y: Y1, z: 4.2,  yaw: -0.4, zone: 2, kind: 'hostile' },
+        { x: 11.0,  y: Y1, z: 0.8,  yaw: -1.2, zone: 2, kind: 'hostile' },
+        { x: 2.0,   y: Y1, z: -6.2, yaw: 0.7,  zone: 2, kind: 'hostile' },
+        { x: 7.4,   y: Y1, z: -7.5, yaw: -0.2, zone: 2, kind: 'civil' },
+        // Zone 3: Hinterzimmer & Hinterhof
+        { x: -5.8,  y: Y1, z: -8.6, yaw: 0.3,  zone: 3, kind: 'hostile' },
+        { x: -10.8, y: Y1, z: -4.8, yaw: 1.0,  zone: 3, kind: 'hostile' },
+        { x: -3.2,  y: 0.03, z: -19.6, yaw: 0, zone: 3, kind: 'hostile', move: { ax: 'x', amp: 2.4, spd: 1.8, ph: 1.2 } },
+        { x: 6.4,   y: 0.03, z: -18.8, yaw: -0.5, zone: 3, kind: 'hostile' },
+        { x: 1.5,   y: 0.03, z: -13.2, yaw: 0.2,  zone: 3, kind: 'civil' },
+        // Zone 4: Wohnung West OG
+        { x: -5.5,  y: Y2, z: -1.0, yaw: 1.57, zone: 4, kind: 'hostile', move: { ax: 'z', amp: 1.0, spd: 1.9, ph: 0.4 } },
+        { x: -10.8, y: Y2, z: -6.4, yaw: 0.9,  zone: 4, kind: 'hostile' },
+        { x: -2.4,  y: Y2, z: -8.8, yaw: -0.3, zone: 4, kind: 'hostile' },
+        { x: -7.6,  y: Y2, z: 6.2,  yaw: 0.1,  zone: 4, kind: 'hostile' },
+        { x: -2.0,  y: Y2, z: 5.8,  yaw: -0.5, zone: 4, kind: 'civil' },
+        // Zone 5: Wohnung Ost OG & Balkon-Zugang
+        { x: 3.6,   y: Y2, z: 5.8,  yaw: 0.4,  zone: 5, kind: 'hostile' },
+        { x: 11.2,  y: Y2, z: 4.8,  yaw: -1.1, zone: 5, kind: 'hostile' },
+        { x: 5.6,   y: Y2, z: -6.8, yaw: 0,    zone: 5, kind: 'hostile', move: { ax: 'x', amp: 1.9, spd: 2.1, ph: 2.0 } },
+        { x: 2.4,   y: Y2, z: -9.2, yaw: 0.6,  zone: 5, kind: 'civil' }
+      ]
+    };
+    const spawns = [[-9.2, 1, 11.4], [-6, 1, 11.4], [0, 1, 11.4]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [0.55, 0.58, 0.48], sunCol: [3.2, 2.75, 2.2], ambT: [0.3, 0.36, 0.48], ambB: [0.21, 0.19, 0.17], fog: [0.76, 0.78, 0.8], fogD: 0.007, skyZ: [0.28, 0.46, 0.78], skyH: [0.85, 0.82, 0.78], sunC: [1, 0.86, 0.64], clouds: 0.55 } };
+  }
+
+  // ------------------------------------------------ CQB Level 3: Bürokomplex (Schwer)
+  function buildCqb3(K) {
+    const { B, D, Q } = K, T = cqbKit(K, 303), { C, M, rr, dk, H, wall, slab, stair, railing, glaze, wlamp, roomLamp, roadLamp, crate, jersey, car, acUnit, ext, serverRack, khouse, pad, sign } = T;
+    const HX = 38, HZ = 32, Y1 = 0.06, H1 = 3.6, Y2 = 3.85, H2 = 3.5, W = { y0: 1.0, y1: 2.2 }, DR = { y0: 0, y1: 2.38 };
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
+    D(-170, -150, 170, 150, -1.2, -0.05, C.asph, M.asphalt);
+    // Vorplatz & Parkplatz Süd
+    D(-20, 10, 20, 26, 0, 0.03, C.pad, M.concrete);
+    for (let x = -16; x <= 16; x += 3.2) if (Math.abs(x) > 4.5) D(x - 0.06, 17.5, x + 0.06, 22.8, 0.03, 0.045, C.mark, M.paint);
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 5.5, C.wall2, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 5.5, C.wall2, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 5.5, C.wall2, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 5.5, C.wall2, M.concrete);
+
+    // ---- BÜROKOMPLEX Erdgeschoss (x -16..16, z -14..10)
+    B(-16, -14, 16, 10, 0, Y1, C.carpet, M.tiles);
+    D(-6, 1, 6, 10, Y1, Y1 + 0.012, C.tileF, M.tiles); // Empfangshalle Marmor/Fliesen
+    const t = 0.32;
+    // Moderne Beton-Glas-Fassade EG
+    wall('x', 10 - t, 10, -16, 16, 0, H1, [{ a: -13.5, b: -10.5, ...W }, { a: -8.5, b: -6.0, ...W }, { a: -2.2, b: 2.2, ...DR }, { a: 6.0, b: 8.5, ...W }, { a: 10.5, b: 13.5, ...W }], C.wall, M.concrete, { fr: C.dark });
+    wall('x', -14, -14 + t, -16, 16, 0, H1, [{ a: -12.5, b: -9.5, ...W }, { a: -4.0, b: -1.5, ...W }, { a: 1.5, b: 4.0, ...W }, { a: 9.5, b: 12.5, ...W }], C.wall, M.concrete, { fr: C.dark });
+    wall('z', -16, -16 + t, -14 + t, 10 - t, 0, H1, [{ a: -10.5, b: -7.5, ...W }, { a: 2.5, b: 5.5, ...W }], C.wall, M.concrete, { fr: C.dark });
+    wall('z', 16 - t, 16, -14 + t, 10 - t, 0, H1, [{ a: -10.5, b: -7.5, ...W }, { a: 2.5, b: 5.5, ...W }], C.wall, M.concrete, { fr: C.dark });
+    // Vordach & Firmenschild
+    D(-5.0, 10.0, 5.0, 13.2, 3.1, 3.45, C.dark, M.metal);
+    B(-4.6, 12.8, -4.3, 13.1, 0, 3.1, C.steel, M.metal); B(4.3, 12.8, 4.6, 13.1, 0, 3.1, C.steel, M.metal);
+    D(-4.6, 13.15, 4.6, 13.25, 3.45, 4.45, C.cB, M.paint);
+    sign('OFFICE', -3.6, 13.26, 4.28, 1, 0, 0, 1, 0.11, C.white);
+    // Innenwände EG: Lobby (-6..6, z 1..10), Großraumbüro West (-16..-4), Konferenz & Kantine Ost (4..16)
+    wall('z', -6.15, -5.85, -14 + t, 10 - t, 0, H1, [{ a: -10.0, b: -7.8, ...DR }, { a: 3.5, b: 6.0, ...DR }], C.plasW, M.plaster);
+    wall('z', 5.85, 6.15, -14 + t, 10 - t, 0, H1, [{ a: -10.0, b: -7.8, ...DR }, { a: 3.5, b: 6.0, ...DR }], C.plasW, M.plaster);
+    wall('x', 0.85, 1.15, -5.85, 5.85, 0, H1, [{ a: -2.0, b: 2.0, ...DR }], C.plasW, M.plaster);
+    wall('x', -5.2, -4.9, 6.15, 16 - t, 0, H1, [{ a: 8.5, b: 11.2, ...DR }], C.plasW, M.plaster); // Konferenz / Kantine
+    // Zwei Treppenhäuser ins OG (West & Ost)
+    stair(-15.5, -5.8, -13.1, -0.6, Y1, Y2, 'n', 16, C.wall2, M.concrete, { railR: true });
+    stair(13.1, -5.8, 15.5, -0.6, Y1, Y2, 'n', 16, C.wall2, M.concrete, { railL: true });
+    // ---- ZWEITES STOCKWERK (y = Y2 = 3.85, H2 = 3.5) mit Treppenlöchern & Atrium-Galerie
+    slab(-16, -14, 16, 10, H1, Y2, [
+      { x0: -15.65, z0: -6.0, x1: -12.95, z1: 0.2 },
+      { x0: 12.95, z0: -6.0, x1: 15.65, z1: 0.2 },
+      { x0: -4.6, z0: 2.4, x1: 4.6, z1: 7.4 } // Lichthof über der Empfangshalle!
+    ], C.carpetB, M.tiles);
+    railing('x', 2.45, -4.6, 4.6, Y2, 1.05, C.steel, true); railing('x', 7.35, -4.6, 4.6, Y2, 1.05, C.steel, true);
+    railing('z', -4.55, 2.4, 7.4, Y2, 1.05, C.steel, true); railing('z', 4.55, 2.4, 7.4, Y2, 1.05, C.steel, true);
+    railing('z', -12.95, -6.0, 0.2, Y2, 1.0, C.dark); railing('z', 12.95, -6.0, 0.2, Y2, 1.0, C.dark);
+    // Außenwände OG mit umlaufendem Fensterband
+    wall('x', 10 - t, 10, -16, 16, Y2, H2, [{ a: -13, b: -9, ...W }, { a: -3, b: 3, ...W }, { a: 9, b: 13, ...W }], C.wall2, M.concrete, { fr: C.dark });
+    wall('x', -14, -14 + t, -16, 16, Y2, H2, [{ a: -13, b: -9.5, ...W }, { a: -2.5, b: 2.5, ...W }, { a: 9.5, b: 13, ...W }], C.wall2, M.concrete, { fr: C.dark });
+    wall('z', -16, -16 + t, -14 + t, 10 - t, Y2, H2, [{ a: -10.5, b: -7.5, ...W }, { a: 2.5, b: 5.5, ...W }], C.wall2, M.concrete, { fr: C.dark });
+    wall('z', 16 - t, 16, -14 + t, 10 - t, Y2, H2, [{ a: -10.5, b: -7.5, ...W }, { a: 2.5, b: 5.5, ...W }], C.wall2, M.concrete, { fr: C.dark });
+    glaze('x', 10, 1, -15.4, 15.4, Y2 + 2.4, Y2 + 3.2); glaze('x', -14, -1, -15.4, 15.4, Y2 + 2.4, Y2 + 3.2);
+    // Innenwände OG: Serverraum Nord-West (-16..0, z -14..-2), Sicherheitsraum Nord-Ost (0..16, z -14..-2), Galerie Süd
+    wall('x', -2.15, -1.85, -12.8, 12.8, Y2, H2, [{ a: -9.5, b: -7.2, ...DR }, { a: -1.4, b: 1.4, ...DR }, { a: 6.5, b: 8.8, ...DR }], C.plasW, M.plaster);
+    wall('z', -0.15, 0.15, -14 + t, -2.15, Y2, H2, [{ a: -9.2, b: -6.8, ...DR }], C.wall, M.concrete);
+    // Dach mit Attika & Haustechnik
+    const YR = Y2 + H2;
+    B(-16.2, -14.2, 16.2, 10.2, YR, YR + 0.32, C.roof, M.concrete);
+    B(-16.3, -14.3, 16.3, -13.9, YR + 0.32, YR + 0.9, C.dark, M.metal); B(-16.3, 9.9, 16.3, 10.3, YR + 0.32, YR + 0.9, C.dark, M.metal);
+    B(-16.3, -13.9, -15.9, 9.9, YR + 0.32, YR + 0.9, C.dark, M.metal); B(15.9, -13.9, 16.3, 9.9, YR + 0.32, YR + 0.9, C.dark, M.metal);
+    acUnit(-10, -8, YR + 0.32); acUnit(-10, -5, YR + 0.32); acUnit(9, 4, YR + 0.32);
+    // ---- EINRICHTUNG EG & OG
+    // Empfangshalle EG
+    B(-3.2, 3.6, 3.2, 4.5, Y1, Y1 + 1.08, C.woodD, M.wood); D(-3.25, 3.55, 3.25, 4.55, Y1 + 1.02, Y1 + 1.1, C.white, M.tiles);
+    Q('fu:computerScreen', -1.2, 4.0, 0, 0.38, { y: Y1 + 1.1 }); Q('fu:computerScreen', 1.2, 4.0, 0, 0.38, { y: Y1 + 1.1 });
+    Q('fu:pottedPlant', -4.8, 8.8, 0, 1.15, { y: Y1 }); Q('fu:pottedPlant', 4.8, 8.8, 0, 1.15, { y: Y1 });
+    // Großraumbüro West (durchschießbare Holztrennwände + Schreibtische)
+    for (const z of [-10.5, -5.8, 2.2]) {
+      B(-12.2, z - 0.08, -7.8, z + 0.08, Y1, Y1 + 1.38, C.wood, M.wood); // Cubicle-Wand (Wallbang!)
+      H(-11.8, z + 0.15, -10.2, z + 1.0, Y1, Y1 + 0.78, C.woodD, M.wood);
+      Q('fu:table', -11.0, z + 0.58, 0, [1.5, 0.78, 0.8], { y: Y1 }); Q('fu:computerScreen', -11.0, z + 0.4, 0, 0.36, { y: Y1 + 0.78 });
+      Q('fu:chair', -11.0, z + 1.35, Math.PI, 0.88, { y: Y1 });
+    }
+    // Konferenzraum & Kantine Ost
+    H(8.4, 2.2, 13.2, 4.2, Y1, Y1 + 0.8, C.woodD, M.wood); Q('fu:table', 10.8, 3.2, 0, [4.6, 0.8, 1.8], { y: Y1 });
+    for (const x of [9.2, 10.8, 12.4]) { Q('fu:chair', x, 1.4, 0, 0.88, { y: Y1 }); Q('fu:chair', x, 5.0, Math.PI, 0.88, { y: Y1 }); }
+    H(8.4, -13.2, 13.4, -12.4, Y1, Y1 + 0.98, C.white, M.metal); Q('fu:kitchenBar', 10.9, -12.8, 0, [4.6, 0.98, 0.75], { y: Y1 });
+    Q('fu:kitchenFridgeLarge', 14.4, -12.6, -Math.PI / 2, [1.0, 1.9, 0.85], { y: Y1 }); Q('fu:kitchenCoffeeMachine', 9.6, -12.8, 0, 0.48, { y: Y1 + 0.98 });
+    // Zentralflur Nord EG
+    H(-3.0, -7.8, 3.0, -6.4, Y1, Y1 + 1.1, C.wall2, M.concrete);
+    ext(-5.5, 1.6, Y1); ext(5.5, 1.6, Y1);
+    // Serverraum Nord-West OG (8 Server-Racks mit grünen/blauen LEDs!)
+    for (const x of [-11.5, -7.8, -4.2]) for (const z of [-10.8, -6.2]) serverRack(x, z, 'x', Y2);
+    serverRack(-14.6, -11.2, 'z', Y2); serverRack(-14.6, -8.4, 'z', Y2);
+    // Archiv & Sicherheitsraum Nord-Ost OG
+    H(2.2, -10.5, 3.2, -6.5, Y2, Y2 + 1.9, C.steel, M.metal);
+    for (const z of [-9.6, -7.4]) Q('fu:bookcaseOpen', 2.7, z, Math.PI / 2, [1.7, 1.9, 0.55], { y: Y2 });
+    crate(6.8, -5.8, 1.2, 1.2, 1.15, Y2); crate(6.8, -7.1, 1.1, 1.1, 1.0, Y2, C.woodD);
+    // Galerie & Chefbüro Süd OG
+    H(-11.2, 5.8, -8.8, 6.8, Y2, Y2 + 0.82, C.woodD, M.wood); Q('fu:table', -10.0, 6.3, 0, [2.2, 0.82, 1.0], { y: Y2 });
+    Q('fu:computerScreen', -10.0, 6.1, 0, 0.42, { y: Y2 + 0.82 }); Q('fu:loungeSofa', 10.5, 7.6, Math.PI, [2.2, 0.85, 1.0], { y: Y2 });
+    for (const [x, z] of [[-10, -8], [-10, 4], [0, -6], [10, -8], [10, 4]]) { roomLamp(x, z, H1, 1.5); roomLamp(x, z, Y2 + H2, 1.5); }
+    for (const x of [-11, 0, 11]) wlamp(x, 10, 3.0, 0, 1);
+    // Start & Ziel
+    pad(0, 17.6, 0.03, 1.6, C.startO);
+    pad(11.6, -10.4, Y2, 1.6, C.finG);
+    // Parkplatz, Polizeiautos, Betonleitwände, Kenney-Hochhäuser
+    jersey(-4.5, 15.2, 3.2, 'x'); jersey(4.5, 15.2, 3.2, 'x');
+    car('kk:car_police', -8.8, 19.8, 0.25, 2.0, 4.5, C.white); car('kk:car_police', 8.8, 19.6, -0.25, 2.0, 4.5, C.white);
+    car('kk:car_sedan', -14.5, 20.2, 0, 2.0, 4.4, C.cB); car('zv:Vehicle_Sports', 14.5, 20.2, Math.PI, 2.1, 4.6, C.cR);
+    roadLamp(-17, 15.5, Math.PI / 2); roadLamp(17, 15.5, -Math.PI / 2);
+    // Hochhaus-Skyline (Kenney Skyscrapers)
+    khouse('skyscraper-a', -28, -4, Math.PI / 2, 9.5, 0, C.wall2); khouse('skyscraper-b', -28, -18, Math.PI / 2, 8.8, 1, C.plasB);
+    khouse('skyscraper-c', 28, -2, -Math.PI / 2, 9.5, 2, C.wall); khouse('skyscraper-e', 28, -18, -Math.PI / 2, 9.0, 0, C.plasB);
+    khouse('skyscraper-d', -22, -38, Math.PI, 9.0, 1, C.wall2, true); khouse('skyscraper-b', 20, -38, Math.PI, 9.5, 2, C.plas, true);
+    khouse('k', -22, 40, 0, 9.0, 0, C.wall, true); khouse('n', 4, 42, 0, 8.8, 1, C.wall2, true); khouse('skyscraper-a', 26, 40, 0, 9.0, 2, C.plasB, true);
+
+    const cqb = {
+      id: 'cqb3', start: [0, 0.04, 17.6], startYaw: 0, finish: [11.6, Y2, -10.4], finishR: 2.3,
+      zones: [
+        { id: 1, x0: -16.5, x1: -5.2, z0: -14.5, z1: 10.5, y0: -1, y1: 3.4 },
+        { id: 2, x0: 5.2, x1: 16.5, z0: -14.5, z1: 10.5, y0: -1, y1: 3.4 },
+        { id: 3, x0: -16.5, x1: 16.5, z0: -2.2, z1: 10.5, y0: 3.3, y1: 8 },
+        { id: 4, x0: -16.5, x1: 0.5, z0: -14.5, z1: -1.5, y0: 3.3, y1: 8 },
+        { id: 5, x0: -0.5, x1: 16.5, z0: -14.5, z1: -1.5, y0: 3.3, y1: 8 }
+      ],
+      targets: [
+        // Zone 0: Vorplatz & Empfangshalle (sofort aktiv)
+        { x: -11.8, y: Y1, z: 8.6, yaw: 0, zone: 0, kind: 'hostile' },
+        { x: 0.0,   y: Y1, z: 2.6, yaw: 0, zone: 0, kind: 'hostile', armor: true },
+        { x: 11.8,  y: Y1, z: 8.6, yaw: 0, zone: 0, kind: 'hostile' },
+        { x: -3.2,  y: Y1, z: 7.4, yaw: 0.4, zone: 0, kind: 'civil' },
+        // Zone 1: Großraumbüro West & Mittelhalle
+        { x: -9.5,  y: Y1, z: 4.5,  yaw: 0,    zone: 1, kind: 'hostile', move: { ax: 'x', amp: 1.8, spd: 1.9, ph: 0 } },
+        { x: -11.6, y: Y1, z: -2.8, yaw: 0.9,  zone: 1, kind: 'hostile', armor: true },
+        { x: -9.6,  y: Y1, z: -8.2, yaw: 0.2,  zone: 1, kind: 'hostile', ttl: 5.0 },
+        { x: -13.8, y: Y1, z: -12.2, yaw: 0.6, zone: 1, kind: 'hostile' },
+        { x: -8.2,  y: Y1, z: -12.4, yaw: -0.3, zone: 1, kind: 'civil' },
+        { x: -1.8,  y: Y1, z: -10.8, yaw: 0.2,  zone: 1, kind: 'hostile', armor: true },
+        // Zone 2: Konferenzraum & Kantine Ost
+        { x: 10.6,  y: Y1, z: 7.2,  yaw: -0.2, zone: 2, kind: 'hostile' },
+        { x: 14.0,  y: Y1, z: 0.2,  yaw: -1.1, zone: 2, kind: 'hostile', ttl: 4.8 },
+        { x: 10.8,  y: Y1, z: -8.6, yaw: 0,    zone: 2, kind: 'hostile', move: { ax: 'x', amp: 2.0, spd: 2.0, ph: 1.0 } },
+        { x: 7.4,   y: Y1, z: -10.8, yaw: 0.5, zone: 2, kind: 'hostile', armor: true },
+        { x: 13.8,  y: Y1, z: -9.6, yaw: -0.8, zone: 2, kind: 'civil' },
+        // Zone 3: Galerie & Chefbüro Süd OG
+        { x: -10.2, y: Y2, z: 8.2,  yaw: 0.2,  zone: 3, kind: 'hostile' },
+        { x: 0.0,   y: Y2, z: 8.6,  yaw: 0,    zone: 3, kind: 'hostile', move: { ax: 'x', amp: 2.6, spd: 2.2, ph: 0.5 } },
+        { x: 11.4,  y: Y2, z: 3.4,  yaw: -0.9, zone: 3, kind: 'hostile', ttl: 4.6 },
+        { x: -6.8,  y: Y2, z: 1.2,  yaw: 0.6,  zone: 3, kind: 'civil' },
+        { x: 7.4,   y: Y2, z: 7.8,  yaw: -0.4, zone: 3, kind: 'civil' },
+        // Zone 4: Serverraum Nord-West OG
+        { x: -11.4, y: Y2, z: -3.6, yaw: 0.8,  zone: 4, kind: 'hostile', armor: true },
+        { x: -9.6,  y: Y2, z: -8.6, yaw: 0,    zone: 4, kind: 'hostile', move: { ax: 'x', amp: 1.4, spd: 2.1, ph: 1.8 } },
+        { x: -5.8,  y: Y2, z: -12.6, yaw: 0.3, zone: 4, kind: 'hostile' },
+        { x: -2.2,  y: Y2, z: -4.2, yaw: -0.7, zone: 4, kind: 'hostile', ttl: 4.8 },
+        { x: -9.6,  y: Y2, z: -12.6, yaw: 0.1, zone: 4, kind: 'civil' },
+        // Zone 5: Archiv & Sicherheitsraum Nord-Ost OG
+        { x: 4.8,   y: Y2, z: -12.2, yaw: 0.4, zone: 5, kind: 'hostile', armor: true },
+        { x: 9.2,   y: Y2, z: -4.8, yaw: 0,    zone: 5, kind: 'hostile', move: { ax: 'x', amp: 2.0, spd: 2.3, ph: 2.4 } },
+        { x: 14.2,  y: Y2, z: -6.6, yaw: -1.1, zone: 5, kind: 'hostile' },
+        { x: 14.0,  y: Y2, z: -12.4, yaw: -0.6, zone: 5, kind: 'hostile' },
+        { x: 9.6,   y: Y2, z: -12.6, yaw: -0.2, zone: 5, kind: 'hostile' },
+        { x: 5.2,   y: Y2, z: -4.2, yaw: 0.5,  zone: 5, kind: 'civil' }
+      ]
+    };
+    const spawns = [[0, 1, 17.6], [-4, 1, 17.6], [4, 1, 17.6]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [-0.38, 0.7, -0.48], sunCol: [3.0, 2.95, 2.75], ambT: [0.34, 0.39, 0.48], ambB: [0.22, 0.22, 0.22], fog: [0.76, 0.79, 0.83], fogD: 0.007, skyZ: [0.34, 0.48, 0.72], skyH: [0.82, 0.84, 0.86], sunC: [0.98, 0.94, 0.84], clouds: 0.68 } };
+  }
+
+  // ------------------------------------------------ CQB Level 4: Industrie-Festung (Experte)
+  function buildCqb4(K) {
+    const { B, D, Q } = K, T = cqbKit(K, 404), { C, M, R, rr, dk, H, oct, wall, slab, stair, railing, glaze, rollDoor, wlamp, roomLamp, mast, crate, barrel, pallets, jersey, sandbags, contM, car, acUnit, ext, serverRack, forklift, rack, khouse, pad, sign } = T;
+    const HX = 40, HZ = 34, Y1 = 0.06, H1 = 3.8, Y2 = 4.05, H2 = 3.6, W = { y0: 1.0, y1: 2.2 }, DR = { y0: 0, y1: 2.4 };
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
+    D(-190, -170, 190, 170, -1.3, -0.05, C.asph, M.asphalt);
+    for (let i = 0; i < 18; i++) { const x = rr(-36, 34), z = rr(-30, 30); D(x, z, x + rr(1.0, 2.4), z + rr(0.7, 1.8), 0, 0.012, C.asph2, M.asphalt); }
+    D(-22, 12, 22, 26, 0, 0.02, C.pad, M.concrete);
+    for (const [x, z, w, d] of [[-9, 17, 2.4, 1.4], [12, 15, 2.0, 1.2], [-24, -4, 2.2, 1.4]]) D(x, z, x + w, z + d, 0.02, 0.032, C.pud, M.glass);
+    for (const [x, z, w, d] of [[3, 14, 1.5, 0.9], [-12, 4, 1.3, 0.8], [9, -8, 1.4, 1.0]]) D(x, z, x + w, z + d, 0.02, 0.028, C.oil, M.asphalt);
+    // Außenmauer (Betonfertigteile mit Stacheldraht wie Werk)
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 6, C.wall, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 6, C.wall, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 6, C.wall, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 6, C.wall, M.concrete);
+    for (let x = -36; x <= 36; x += 6) { D(x - 0.25, -HZ, x + 0.25, -HZ + 0.2, 0, 6.15, C.wall2, M.concrete); D(x - 0.25, HZ - 0.2, x + 0.25, HZ, 0, 6.15, C.wall2, M.concrete); }
+    for (const y of [6.36, 6.56, 6.76]) { D(-HX, -HZ - 0.5, HX, -HZ - 0.48, y, y + 0.02, C.steel, M.metal); D(-HX, HZ + 0.48, HX, HZ + 0.5, y, y + 0.02, C.steel, M.metal); }
+
+    // ---- INDUSTRIE-FESTUNG Erdgeschoss (x -18..18, z -16..12)
+    B(-18, -16, 18, 12, 0, Y1, C.floor, M.concrete);
+    D(-17.4, 2.0, 4.0, 2.12, Y1, Y1 + 0.008, C.yel, M.paint); D(-17.4, -4.0, 4.0, -3.88, Y1, Y1 + 0.008, C.yel, M.paint);
+    const t = 0.35, bdI = [{ s: 1, c: C.paintG, h: 1.2 }, { s: -1, c: C.wall2, h: 0.7, m: M.concrete }];
+    // Außenwände EG (Klinker + Betonsockel, breites offenes Rolltor Süd, Nebeneingänge & Fenster)
+    wall('x', 12 - t, 12, -18, 18, 0, H1, [{ a: -14.8, b: -12.6, ...W }, { a: -9.5, b: -5.2, y0: 0, y1: 3.3, bare: 1 }, { a: 0.2, b: 2.2, ...DR }, { a: 6.5, b: 9.2, ...W }, { a: 12.2, b: 14.4, ...DR }], C.brick, M.brick, { band: [{ s: -1, c: C.paintG, h: 1.2 }, { s: 1, c: C.wall2, h: 0.7, m: M.concrete }] });
+    wall('x', -16, -16 + t, -18, 18, 0, H1, [{ a: -14, b: -11, ...W }, { a: -3, b: 0, ...W }, { a: 9, b: 12, ...W }], C.brick, M.brick, { band: bdI });
+    wall('z', -18, -18 + t, -16 + t, 12 - t, 0, H1, [{ a: -11, b: -8.5, ...W }, { a: 3, b: 6, ...W }], C.brick, M.brick, { band: bdI });
+    wall('z', 18 - t, 18, -16 + t, 12 - t, 0, H1, [{ a: -11, b: -8.5, ...W }, { a: 3, b: 6, ...W }], C.brick, M.brick, { band: [{ s: -1, c: C.paintG, h: 1.2 }] });
+    // Offenes Rolltor mit Wickelkasten, gelb-schwarzem Warnanstrich & Anfahrschutz (wie Werk!)
+    D(-9.7, 11.1, -5.0, 11.65, 3.3, 3.78, C.steel, M.metal);
+    for (const x of [-9.68, -5.2]) for (let y = 0; y < 3.3; y += 0.45) D(x, 11.98, x + 0.18, 12.06, y, y + 0.22, Math.round(y / 0.45) % 2 ? C.blk : C.yel, M.paint);
+    for (const x of [-10.1, -4.6]) { B(x - 0.14, 12.35, x + 0.14, 12.63, 0, 1.15, C.yel, M.paint); D(x - 0.15, 12.34, x + 0.15, 12.64, 0.45, 0.65, C.blk, M.paint); }
+    D(-16, 12.02, -10.5, 12.06, 2.8, 3.65, C.white, M.paint);
+    sign('SEKTOR 4', -15.6, 12.07, 3.52, 1, 0, 0, 1, 0.09, C.red);
+    sign('A>', 3.2, 12.05, 3.2, 1, 0, 0, 1, 0.14, C.yel);
+    // Innenwände EG: Lagerhalle West (-18..4, z -2..12), Maschinenhalle Ost (4..18), Bunkergang Nord-West (-18..4, z -16..-2)
+    wall('z', 3.85, 4.15, -16 + t, 12 - t, 0, H1, [{ a: -11.5, b: -9.2, ...DR }, { a: -0.8, b: 1.6, ...DR }, { a: 6.5, b: 8.8, ...DR }], C.wall, M.concrete);
+    wall('x', -2.15, -1.85, -18 + t, 3.85, 0, H1, [{ a: -13.5, b: -11.2, ...DR }, { a: -5.5, b: -3.2, ...W }, { a: -1.8, b: 0.8, ...DR }], C.wall, M.concrete);
+    wall('z', -7.2, -6.9, -16 + t, -2.15, 0, H1, [{ a: -11.0, b: -8.6, ...DR }], C.wall2, M.concrete);
+    // Zwei Stahltreppen auf die Laufstege (West & Ost)
+    stair(-17.4, -10.6, -15.0, -5.2, Y1, Y2, 'n', 16, C.steel, M.metal, { open: true, railR: true, railCol: C.yel });
+    stair(15.0, -10.6, 17.4, -5.2, Y1, Y2, 'n', 16, C.steel, M.metal, { open: true, railL: true, railCol: C.yel });
+    // ---- ZWEITES STOCKWERK: Stahl-Laufstege + Kommandoraum Nord (y = Y2 = 4.05, H2 = 3.6)
+    // Laufstege entlang West (-17.6..-14.4), Ost (14.4..17.6), Süd (z 8.2..11.6) + Kontrollraum Nord (x -9..10, z -16..-6)
+    slab(-18, -16, 18, 12, H1, Y2, [
+      { x0: -14.4, z0: -6.0, x1: 14.4, z1: 8.2 },  // Großer offener Hallen-Luftraum (vertikaler Kampf!)
+      { x0: -17.6, z0: -10.8, x1: -14.8, z1: -4.4 },
+      { x0: 14.8, z0: -10.8, x1: 17.6, z1: -4.4 },
+      { x0: -14.4, z0: -15.6, x1: -9.0, z1: -6.0 },
+      { x0: 10.0, z0: -15.6, x1: 14.4, z1: -6.0 }
+    ], C.mesh, M.metal);
+    // Stege zum Kontrollraum (West -14.4..-9.0 bei z -13..-10.6, Ost 10.0..14.4 bei z -13..-10.6)
+    B(-14.6, -13.2, -8.8, -10.4, H1, Y2, C.mesh, M.metal);
+    B(9.8, -13.2, 14.6, -10.4, H1, Y2, C.mesh, M.metal);
+    // Gelbe Industriegeländer an allen Laufstegen
+    railing('z', -14.4, -6.0, 8.2, Y2, 1.05, C.yel); railing('z', 14.4, -6.0, 8.2, Y2, 1.05, C.yel);
+    railing('x', 8.2, -14.4, 14.4, Y2, 1.05, C.yel);
+    railing('x', -13.2, -14.4, -9.0, Y2, 1.05, C.yel); railing('x', -10.4, -14.4, -9.0, Y2, 1.05, C.yel);
+    railing('x', -13.2, 10.0, 14.4, Y2, 1.05, C.yel); railing('x', -10.4, 10.0, 14.4, Y2, 1.05, C.yel);
+    // Außenwände OG (Wellblech + hohes Fensterband wie Werk-Halle!)
+    wall('x', 12 - t, 12, -18, 18, Y2, H2, [{ a: -12, b: -8, ...W }, { a: 8, b: 12, ...W }], C.shed, M.roof);
+    wall('x', -16, -16 + t, -18, 18, Y2, H2, [{ a: -6, b: -2, ...W }, { a: 4, b: 8, ...W }], C.shed, M.roof);
+    wall('z', -18, -18 + t, -16 + t, 12 - t, Y2, H2, [{ a: -2, b: 3, ...W }], C.shed, M.roof);
+    wall('z', 18 - t, 18, -16 + t, 12 - t, Y2, H2, [{ a: -2, b: 3, ...W }], C.shed, M.roof);
+    glaze('x', 12, 1, -16, 16, Y2 + 2.2, Y2 + 3.3); glaze('x', -16, -1, -16, 16, Y2 + 2.2, Y2 + 3.3);
+    // Kommandoraum Nord OG (x -9..10, z -16..-6) mit Sichtfenstern in die Halle
+    wall('x', -6.3, -6.0, -9, 10, Y2, H2, [{ a: -6.5, b: -2.0, ...W }, { a: 2.5, b: 7.0, ...W }], C.wall2, M.concrete);
+    wall('z', -9.15, -8.85, -16 + t, -6.0, Y2, H2, [{ a: -12.8, b: -10.6, ...DR }], C.wall2, M.concrete);
+    wall('z', 9.85, 10.15, -16 + t, -6.0, Y2, H2, [{ a: -12.8, b: -10.6, ...DR }], C.wall2, M.concrete);
+    sign('EXIT', -1.8, -6.32, Y2 + 3.25, 1, 0, 0, -1, 0.1, C.finG);
+    // Dach + Lichtband + Brückenkran unter dem Dach!
+    const YR = Y2 + H2;
+    B(-18.2, -16.2, 18.2, 12.2, YR, YR + 0.35, C.roof, M.roof);
+    D(-12, -3.2, 12, -1.4, YR + 0.35, YR + 1.0, C.glassL, M.glass);
+    D(-17.4, 2.2, 17.4, 3.0, YR - 0.9, YR - 0.45, C.yel, M.paint); // Brückenkran-Träger
+    D(-0.5, 1.8, 0.5, 3.4, YR - 1.2, YR - 0.9, C.dark, M.metal);
+    // ---- EINRICHTUNG EG & OG (Werk-Detailgrad!)
+    // Hochregale & Gabelstapler in Lagerhalle West
+    rack(-14.0, -2.0, 5.2, 6.4, Y1, (i, l) => l === 0 ? i !== 1 : R() < 0.72);
+    rack(-14.0, -2.0, -0.4, 0.8, Y1, (i, l) => l === 0 ? i !== 2 : R() < 0.7);
+    forklift(-12.2, 2.8, 'x', 1, true, Y1);
+    crate(-1.2, 8.6, 1.2, 1.2, 1.2, Y1); crate(-1.2, 8.6, 1.0, 1.0, 0.95, Y1 + 1.2, C.woodD);
+    pallets(-15.8, 9.6, 5, true, Y1); barrel(-16.2, 7.6, Y1); barrel(-15.5, 7.2, Y1);
+    // Maschinenhalle Ost: Werkbänke, Drehbank, vertikale Tanks, Rohre
+    B(5.2, 5.2, 8.4, 6.0, Y1, Y1 + 0.92, C.woodD, M.wood); D(5.18, 5.18, 8.42, 6.02, Y1 + 0.86, Y1 + 0.94, C.wood, M.wood);
+    B(10.8, 1.2, 13.8, 2.6, Y1, Y1 + 1.15, C.mach, M.paint); D(11.0, 1.4, 12.2, 2.4, Y1 + 1.15, Y1 + 1.65, C.mach, M.paint);
+    for (const z of [-12.5, -8.5]) for (const [a, b] of oct(1.25)) B(11.4 - a, z - b, 11.4 + a, z + b, Y1, Y1 + 3.5, C.tank, M.metal);
+    crate(6.5, -3.5, 1.2, 1.2, 1.2, Y1); crate(7.8, -3.4, 1.1, 1.1, 0.95, Y1, C.woodD);
+    barrel(16.2, 8.6, Y1); barrel(15.5, 9.2, Y1);
+    // Bunkergang Nord-West EG
+    sandbags(-12.8, -10.8, -9.2, -10.2, Y1, 1.0); sandbags(-3.6, -12.6, -3.0, -9.4, Y1, 1.0);
+    crate(-12.2, -4.4, 1.2, 1.2, 1.2, Y1); crate(-1.2, -6.2, 1.2, 1.2, 1.1, Y1, C.woodD);
+    ext(3.6, 5.6, Y1); ext(-17.4, 1.2, Y1);
+    // Kommandoraum OG
+    for (const x of [-5.2, 6.2]) serverRack(x, -14.8, 'x', Y2);
+    H(-5.2, -7.8, -1.6, -7.0, Y2, Y2 + 0.85, C.steel, M.metal); Q('fu:computerScreen', -4.2, -7.4, 0, 0.4, { y: Y2 + 0.85 }); Q('fu:computerScreen', -2.6, -7.4, 0, 0.4, { y: Y2 + 0.85 });
+    H(3.0, -7.8, 6.6, -7.0, Y2, Y2 + 0.85, C.steel, M.metal); Q('fu:computerScreen', 4.8, -7.4, 0, 0.4, { y: Y2 + 0.85 });
+    sandbags(-2.0, -10.6, 3.8, -10.0, Y2, 0.95);
+    D(-8.6, -6.4, -8.3, -6.1, Y2 + 2.8, Y2 + 3.1, C.lampR, M.lamp); D(9.3, -6.4, 9.6, -6.1, Y2 + 2.8, Y2 + 3.1, C.lampR, M.lamp);
+    for (const [x, z] of [[-10, 4], [10, 4], [-10, -10], [10, -10], [0, -11]]) { roomLamp(x, z, H1, 1.5); roomLamp(x, z, Y2 + H2, 1.5); }
+    for (const x of [-14, 0, 14]) wlamp(x, 12, 3.4, 0, 1);
+    // Start & Ziel
+    pad(0, 21.0, 0.03, 1.7, C.startO);
+    pad(1.0, -13.4, Y2, 1.6, C.finG);
+    // Vorhof, Container, Lkw, Laternen, Industrie-Kulisse + Kenney-Gebäude
+    jersey(-4.2, 18.2, 3.2, 'x'); jersey(4.2, 18.2, 3.2, 'x'); jersey(-11.5, 16.5, 3.2, 'x');
+    contM(-25.5, 16.5, 'x', true); contM(25.5, 16.5, 'x', false); contM(-26, -8, 'z', false); contM(26, -6, 'z', true);
+    car('zv:Vehicle_Truck', 15.5, 21.5, -Math.PI / 2, 2.5, 7.0, C.cW);
+    car('zv:Vehicle_Pickup', -16.5, 22.0, Math.PI / 2, 2.1, 4.9, C.cR);
+    mast(-20, 25, 0); mast(20, 25, 0); mast(-24, -18, Math.PI / 2); mast(24, -18, -Math.PI / 2);
+    Q('zk:WaterTower', -31, -24, 0.4, [2.6, 9.4, 2.7]);
+    Q('zk:TrafficCone_1', -10.8, 14.5, 0.4, 0.68); Q('zk:TrafficCone_2', -3.8, 14.5, 1.1, 0.72);
+    // Industrie-Skyline & Kenney-Gebäude
+    khouse('j', -32, 4, Math.PI / 2, 8.5, 0, C.brick, true); khouse('k', 32, 4, -Math.PI / 2, 8.5, 1, C.wall, true);
+    khouse('l', -26, -44, Math.PI, 9.0, 2, C.brick2, true); khouse('skyscraper-c', 26, -46, Math.PI, 9.2, 0, C.wall2, true);
+    for (const [x, z, h] of [[-46, -28, 32], [-36, -34, 28], [46, -26, 36]]) {
+      D(x - 1.5, z - 1.5, x + 1.5, z + 1.5, 0, h, C.brick2, M.brick);
+      D(x - 1.8, z - 1.8, x + 1.8, z + 1.8, h - 1.2, h - 0.6, C.dark, M.metal);
+    }
+
+    const cqb = {
+      id: 'cqb4', start: [0, 0.04, 21.0], startYaw: 0, finish: [1.0, Y2, -13.4], finishR: 2.3,
+      zones: [
+        { id: 1, x0: -18.5, x1: 4.5, z0: -2.2, z1: 12.5, y0: -1, y1: 3.6 },
+        { id: 2, x0: 3.5, x1: 18.5, z0: -16.5, z1: 12.5, y0: -1, y1: 3.6 },
+        { id: 3, x0: -18.5, x1: 4.5, z0: -16.5, z1: -1.5, y0: -1, y1: 3.6 },
+        { id: 4, x0: -18.5, x1: 18.5, z0: -16.5, z1: 12.5, y0: 3.5, y1: 9.0 },
+        { id: 5, x0: -9.5, x1: 10.5, z0: -16.5, z1: -5.8, y0: 3.5, y1: 9.0 }
+      ],
+      targets: [
+        // Zone 0: Vorhof & Laderampe (sofort aktiv)
+        { x: -7.4,  y: Y1, z: 10.2, yaw: 0,    zone: 0, kind: 'hostile', shooter: true },
+        { x: 7.8,   y: Y1, z: 10.4, yaw: 0,    zone: 0, kind: 'hostile' },
+        { x: -13.6, y: Y1, z: 10.4, yaw: 0,    zone: 0, kind: 'hostile', armor: true },
+        { x: -1.6,  y: Y1, z: 13.6, yaw: 0.2,  zone: 0, kind: 'civil' },
+        // Zone 1: Hochregallager West EG
+        { x: -7.8,  y: Y1, z: 8.6,  yaw: 0,    zone: 1, kind: 'hostile', move: { ax: 'x', amp: 2.2, spd: 2.2, ph: 0 } },
+        { x: -15.6, y: Y1, z: 2.8,  yaw: 1.2,  zone: 1, kind: 'hostile', armor: true },
+        { x: -5.4,  y: Y1, z: 2.8,  yaw: 0.3,  zone: 1, kind: 'hostile', shooter: true },
+        { x: 1.8,   y: Y1, z: 4.2,  yaw: -0.8, zone: 1, kind: 'hostile' },
+        { x: -9.2,  y: Y1, z: -1.2, yaw: 0.1,  zone: 1, kind: 'hostile', armor: true },
+        { x: 1.2,   y: Y1, z: 8.4,  yaw: -0.4, zone: 1, kind: 'civil' },
+        { x: -14.6, y: Y1, z: 6.8,  yaw: 0.7,  zone: 1, kind: 'civil' },
+        // Zone 2: Maschinenhalle Ost EG
+        { x: 9.8,   y: Y1, z: 8.2,  yaw: -0.3, zone: 2, kind: 'hostile', shooter: true },
+        { x: 15.8,  y: Y1, z: 4.2,  yaw: -1.1, zone: 2, kind: 'hostile', armor: true },
+        { x: 9.5,   y: Y1, z: -0.8, yaw: 0,    zone: 2, kind: 'hostile', move: { ax: 'x', amp: 2.1, spd: 2.3, ph: 1.1 } },
+        { x: 6.2,   y: Y1, z: -9.6, yaw: 0.6,  zone: 2, kind: 'hostile', shooter: true },
+        { x: 15.4,  y: Y1, z: -13.6, yaw: -0.8, zone: 2, kind: 'hostile' },
+        { x: 6.6,   y: Y1, z: 2.6,  yaw: 0.4,  zone: 2, kind: 'civil' },
+        { x: 14.2,  y: Y1, z: -2.6, yaw: -0.9, zone: 2, kind: 'civil' },
+        // Zone 3: Bunkergang Nord-West EG
+        { x: -10.8, y: Y1, z: -12.6, yaw: 0.2, zone: 3, kind: 'hostile', armor: true, shooter: true },
+        { x: -15.4, y: Y1, z: -13.8, yaw: 0.8, zone: 3, kind: 'hostile' },
+        { x: -4.2,  y: Y1, z: -14.2, yaw: 0,   zone: 3, kind: 'hostile', move: { ax: 'x', amp: 1.8, spd: 2.2, ph: 2.0 } },
+        { x: -1.4,  y: Y1, z: -11.2, yaw: -0.5, zone: 3, kind: 'hostile', armor: true },
+        { x: -8.6,  y: Y1, z: -6.2,  yaw: 0.5, zone: 3, kind: 'civil' },
+        // Zone 4: Stahl-Laufstege OG
+        { x: -15.8, y: Y2, z: 4.2,  yaw: 1.2,  zone: 4, kind: 'hostile', shooter: true },
+        { x: -15.8, y: Y2, z: -2.2, yaw: 1.3,  zone: 4, kind: 'hostile', armor: true },
+        { x: 0.0,   y: Y2, z: 9.8,  yaw: 0,    zone: 4, kind: 'hostile', move: { ax: 'x', amp: 4.5, spd: 2.4, ph: 0.6 } },
+        { x: 15.8,  y: Y2, z: 3.6,  yaw: -1.2, zone: 4, kind: 'hostile', shooter: true },
+        { x: 15.8,  y: Y2, z: -2.8, yaw: -1.3, zone: 4, kind: 'hostile' },
+        { x: -7.8,  y: Y2, z: 9.8,  yaw: 0.1,  zone: 4, kind: 'civil' },
+        // Zone 5: Kommandoraum Nord OG
+        { x: -6.4,  y: Y2, z: -9.8, yaw: 0.7,  zone: 5, kind: 'hostile', armor: true },
+        { x: 0.8,   y: Y2, z: -8.6, yaw: 0,    zone: 5, kind: 'hostile', move: { ax: 'x', amp: 2.4, spd: 2.5, ph: 1.6 } },
+        { x: 7.4,   y: Y2, z: -9.8, yaw: -0.7, zone: 5, kind: 'hostile', shooter: true },
+        { x: -1.8,  y: Y2, z: -14.2, yaw: 0.3, zone: 5, kind: 'hostile', armor: true },
+        { x: 4.2,   y: Y2, z: -14.2, yaw: -0.3, zone: 5, kind: 'hostile' },
+        { x: 1.0,   y: Y2, z: -11.4, yaw: 0,   zone: 5, kind: 'hostile', move: { ax: 'x', amp: 1.8, spd: 2.1, ph: 0.2 } },
+        { x: 8.2,   y: Y2, z: -14.2, yaw: -0.6, zone: 5, kind: 'civil' }
+      ]
+    };
+    const spawns = [[0, 1, 21.0], [-4, 1, 21.0], [4, 1, 21.0]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [0.62, 0.54, -0.45], sunCol: [3.25, 2.7, 2.15], ambT: [0.28, 0.33, 0.44], ambB: [0.2, 0.18, 0.16], fog: [0.74, 0.72, 0.7], fogD: 0.008, skyZ: [0.28, 0.42, 0.68], skyH: [0.86, 0.78, 0.7], sunC: [1, 0.82, 0.56], clouds: 0.58 } };
+  }
+
   const MAPS = {
     stadt:  { n: 'Altstadt', d: 'Große Stadtkarte mit Häusern, Straßen und Platz', build: buildStadt },
     wueste: { n: 'Wüstendorf', d: 'Kleine, schnelle Karte', build: buildWueste },
     werk:   { n: 'Werk', d: 'Industriegelände im CS-Stil: drei Wege, zwei Bombenplätze', build: buildWerk },
     land:   { n: 'Küstenland', d: 'Große Karte mit Hügeln, Dorf, zwei Stützpunkten, Bahnhof und Hafen – fünf Eroberungspunkte', build: buildLand },
     range:  { n: 'Schießstand', d: 'Übungsplatz mit Zielscheiben', build: buildRange, hidden: true },
-    tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true }
+    tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true },
+    cqb1:   { n: 'Häuserkampf 1: Vorstadthaus', d: 'Leicht · Zweistöckiges Einfamilienhaus mit Vorgarten und Garage', build: buildCqb1, hidden: true, cqb: true },
+    cqb2:   { n: 'Häuserkampf 2: Stadthaus', d: 'Mittel · Eckhaus mit Café, Hinterhof und zwei Wohnungen', build: buildCqb2, hidden: true, cqb: true },
+    cqb3:   { n: 'Häuserkampf 3: Bürokomplex', d: 'Schwer · Bürogebäude mit Empfang, Großraum, Galerie und Serverraum', build: buildCqb3, hidden: true, cqb: true },
+    cqb4:   { n: 'Häuserkampf 4: Industrie-Festung', d: 'Experte · Lagerhalle, Maschinenhalle, Laufstege und Kommandoraum', build: buildCqb4, hidden: true, cqb: true }
   };
   // --------------------------------------------------------- Gelände
   // Höhenfeld (optional je Karte): Gitter mit Zellgröße cs ab (x0, z0); jede Zelle besteht aus zwei Dreiecken
@@ -2857,7 +3878,7 @@
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const v = R.h(R.x0 + i * R.cs, R.z0 + j * R.cs); h[j * nx + i] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
       terr = { x0: R.x0, z0: R.z0, cs: R.cs, nx, nz, h, min: mn, max: mx, paint: R.paint, inner: R.inner };
       MAP.terrain = terr;
-    } MAP.range = res.range || null; MAP.zspawns = res.zspawns || null; MAP.zbars = res.zbars || null; MAP.zbox = res.zbox || null;
+    } MAP.range = res.range || null; MAP.cqb = res.cqb || null; MAP.zspawns = res.zspawns || null; MAP.zbars = res.zbars || null; MAP.zbox = res.zbox || null;
     const env = res.env, l = Math.hypot(env.sun[0], env.sun[1], env.sun[2]);
     env.sun = env.sun.map(v => v / l);
     MAP.env = env;
@@ -3103,6 +4124,6 @@
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,
     rayBoxes, rayPlayer, losClear, segSphere, collide, pointSolid, stepNade, falloff, zoneMult,
-    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace, VERSION
+    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace, VERSION, CQB_LEVELS, ACHIEVEMENTS
   };
 });
