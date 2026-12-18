@@ -2,15 +2,15 @@
 
 Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pages** liegt das Spiel unter einer festen Adresse im Netz: Einer klickt auf **Spiel erstellen**, schickt den Link herum, alle anderen klicken nur noch auf **Beitreten** – keine Installation, kein Server, kein Account.
 
-- **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, Messer-Kill auf der letzten Stufe gewinnt), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
+- **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, auf der letzten Stufe gewinnt ein Tomahawk-Kill), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
 - **Karten:** **Werk** (Industriegelände im CS-Stil: A-Lang, begehbare Lagerhalle mit Hochregalen, Mitte mit Pförtnerhaus, Gleis B mit begehbarem Güterwagen, Werkstätten mit Fenstern), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius, Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
-- **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen** und **Langschwert**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
+- **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen**, **Langschwert** und **Tomahawk**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
 - **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
 - **Spielerfiguren:** Soldaten aus runden Formen mit Tarnmuster in der Spielerfarbe, Plattenträger mit Magazintaschen, Rucksack, Armbinde, Helm mit Schutzbrille; Arme greifen per IK an die Waffe, Beine laufen mit Kniegelenken, eigene Posen für Ducken, Springen und Rutschen
 - **Grafik:** Low-Poly-Stil mit flächigen Materialien, Echtzeit-Schatten, spiegelnde Fenster, Himmel mit Wolken, drei Qualitätsstufen (Standard: Mittel)
 - **Utility:** HE-, Blend- und Rauchgranate, Medipacks
-- **News im Hauptmenü:** Neben dem Menü stehen die Neuerungen der letzten zwei Updates (Daten in `NEWS` in game.js – bei jedem Update oben einen Eintrag einfügen, der älteste fällt weg)
+- **News im Hauptmenü:** Neben dem Menü stehen die Neuerungen der letzten zwei Updates. Updates vom selben Tag werden dabei zu einem Eintrag zusammengefasst (Daten in `NEWS` in game.js – bei jedem Update oben einen Eintrag einfügen; `NEWS_BUNDLE_DAYS` legt fest, wie viele Tage Abstand noch gebündelt werden, 0 = gleicher Tag)
 - **Werkzeug-Slot (Taste T):** Claymore, Panzermine (beide können angeschossen und gesprengt werden), Raketenwerfer, Molotow, Alarm-Sensor, Schutzschild oder Enterhaken – im Loadout wählbar
 - **Wallbang:** Kugeln gehen durch dünne Wände, Holzkisten und Autos – mit weniger Schaden, je nach Waffe und Material
 - **Killcam & Zuschauen:** Nach dem Tod zeigt die Killcam die letzten Sekunden aus Sicht des Gegners – mit seiner Waffe in der Hand, Rückstoß, Mündungsfeuer und Zielfernrohr; in Rundenmodi schaust du danach Mitspielern über die Schulter
@@ -21,7 +21,7 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Belohnung:** Wer eine Runde gewinnt, öffnet ein Glückspaket mit einem zufälligen Waffen-Skin
 - **Lobby:** Nach dem Erstellen landet ihr in einer Lobby mit Spiel-Code, Spielerliste, Modus, Karte, Anzahl und Stärke der Bots – erst der Host startet das Spiel. Nach jeder Runde geht es dorthin zurück.
 - **Zombies:** Koop-Modus auf der eigenen Karte „Tankstelle“ (Dämmerung): Welle um Welle von Zombies, Coins für Kills, Shop mit Waffen, Munition, Granaten, Medipacks, Schutzweste und Geschütztürmen
-- **Häuserkampf (4 Levels, Leicht bis Experte):** Vier voll ausgebaute Gebäude im Detailgrad der Karte Werk (**Vorstadthaus**, **Stadthaus & Ladenzeile**, **Bürokomplex**, **Industrie-Festung**) mit begehbaren Stockwerken, Treppenhäusern, Möbeln, steigenden Ziel-Mechaniken (beweglich, gepanzert, zeitbegrenzt, aktives Gegenfeuer + Blendgranaten-/HE-Taktik), Bestzeiten und Medaillen (Gold/Silber/Bronze)
+- **Häuserkampf (4 Levels, Leicht bis Experte):** Vier geführte Einsätze im Detailgrad der Karte Werk – **Vorstadthaus** (Vorgarten → Flur → Wohn-/Esszimmer → Küche → Hauswirtschaftsraum → Treppe → Kinderzimmer, Bad, Schlafzimmer → Balkon), **Stadthaus & Ladenzeile** (Café → Küche → Lager → Hinterhof → Außentreppe → Laubengang → Wohnung → Dach), **Bürokomplex** (Empfang → Sicherheitsschleuse → Archiv → Großraumbüro → Konferenzraum → Teeküche → Treppenhaus → Serverraum → Sicherheitszentrale → Galerie → Chefbüro) und **Industrie-Festung** (Kontrollposten → Containerhof → Laderampe → drei Hochregalgänge → Werkstatt → Maschinenhalle → Laufsteg → Kontrollraum → Leitstand). Jeder Raum kommt in fester Reihenfolge, Abkürzungen sind verschlossen (Türen, Glasfenster, Absperrungen), ein **Wegpfeil** zeigt den nächsten Raum (Name oben in der Leiste), Pfeile am Boden die Laufrichtung, und „Raum geräumt ✓“ meldet jeden geräumten Abschnitt. Dazu steigende Ziel-Mechaniken (beweglich, gepanzert, zeitbegrenzt, Ziele hinter Glas, aktives Gegenfeuer + Blendgranaten-/HE-Taktik), Bestzeiten und Medaillen (Gold/Silber/Bronze). Den Enterhaken gibt es im Häuserkampf nicht
 - **Erfolge (28 Achievements):** Dauerhaft im Browser gespeicherter Fortschritt in den Kategorien Kampf, Häuserkampf, Modi und Bewegung – mit Übersichtsdialog, Fortschrittsbalken und Toast-Benachrichtigungen beim Freischalten
 - **Verbesserter Netcode:** Dual-Channel-WebRTC (unzuverlässiger Fast-Channel für 30-Hz-Snapshots ohne Head-of-Line-Blocking), adaptiver Jitter-Puffer mit Extrapolation, geduckter Hitbox-Lag-Ausgleich mit Server-Zeitsynchronisation und Live-Telemetrie (Ping, Jitter, Verlust, 2CH)
 - **Schießstand:** Alle Waffen mit allen Aufsätzen ausprobieren, Scheiben auf 10/25/50 m, 45-Sekunden-Challenge sowie ein eigener **Hüpf-Parkour & Häuserkampf-Parcours (House Clearing)** mit 4 Räumen und interaktiven Klappzielen (Rekorde werden gespeichert)
@@ -83,7 +83,7 @@ Gut zu wissen:
 |---|---|
 | W A S D | Laufen |
 | Maus | Zielen, Linksklick schießen |
-| Rechtsklick | Über das Visier zielen (Halten oder Umschalten, einstellbar) |
+| Rechtsklick | Über das Visier zielen (Halten oder Umschalten, einstellbar) · mit dem **Tomahawk**: werfen |
 | Leertaste | Springen · vor einer Kante (bis gut 2 m): **hochziehen** · vor einem niedrigen Hindernis: **drüber flanken** · vor einem Fenster: **hindurchhechten** · in der Luft nahe einer Wand: **Wandsprung** (bis zu zweimal pro Sprung) |
 | Shift | Sprinten (nur vorwärts; beim Sprinten kein Schießen und Zielen) |
 | Strg oder C | Ducken (genauer) |
@@ -216,11 +216,12 @@ Etwa 230 × 190 m mit echtem Gelände (Hügel, Senken, Sandstrand, Meer) und Qua
 - **Spawn:** Blau startet im Lager im Osten, Rot im Westen. Sobald dein Team Punkte hält, spawnst du auch in deren Nähe (nicht, solange dort gekämpft wird).
 - Deathmatch und Gun Game gehen auf der Karte auch – dann wird überall gespawnt.
 
-## Bogen und Schwert
+## Bogen, Schwert und Tomahawk
 
 - **Jagdbogen** (Primärwaffe): Maus halten spannt den Bogen und legt ihn an – er kommt aus der lockeren Haltung an der Seite hoch vors Gesicht, die Pfeilspitze sitzt knapp neben dem Fadenkreuz (gut eine halbe Sekunde bis voll gespannt), loslassen schießt. Je stärker gespannt, desto schneller und genauer fliegt der Pfeil und desto mehr Schaden macht er (bis 80, Kopftreffer doppelt). Pfeile fliegen sichtbar mit Fallkurve – auf Entfernung etwas höher zielen. Lautlos, nach jedem Schuss wird automatisch ein neuer Pfeil eingelegt. Rechtsklick zoomt leicht.
 - **Langschwert** (Sekundärwaffe): weiter, breiter Hieb (3 m), 75 Schaden – zwei Treffer reichen.
-- Beide haben keine Aufsätze, Skins aus dem Glückspaket passen aber. Für das Langschwert gibt es zusätzlich vier **Laserschwert**-Skins (Blau, Grün, Rot, Violett), die jeder sofort im Loadout unter „Skin“ wählen kann – mit leuchtender Klinge und eigenem Summ-Klang beim Ziehen und Schlagen.
+- **Tomahawk** (Sekundärwaffe, letzte Stufe im Gun Game): Linksklick = Hieb (2,5 m, 65 Schaden, Kopf ×1,4), **Rechtsklick = Werfen** – der Tomahawk fliegt sichtbar mit Fallkurve und tötet bei einem Treffer sofort. Danach steckt er in der Wand bzw. liegt beim Getroffenen auf dem Boden (gelber Ring): drüberlaufen hebt ihn auf, sonst ist er nach 9 Sekunden von selbst wieder da. Ohne Tomahawk in der Hand wechselt das Spiel zur Hauptwaffe. Bots werfen ihn auch.
+- Alle drei haben keine Aufsätze, Skins aus dem Glückspaket passen aber. Für das Langschwert gibt es zusätzlich vier **Laserschwert**-Skins (Blau, Grün, Rot, Violett), die jeder sofort im Loadout unter „Skin“ wählen kann – mit leuchtender Klinge und eigenem Summ-Klang beim Ziehen und Schlagen.
 
 ## Glückspaket und Skins
 
@@ -251,7 +252,7 @@ In der Lobby **Zombies** wählen – die Karte „Tankstelle“ wird automatisch
 
 | Kategorie | Angebot |
 |---|---|
-| Waffen | Revolver 200 · Langschwert 250 · Viper SMG 400 · Jagdbogen 450 (30 Pfeile) · Breacher 500 · Scout 600 · M4 750 · AR-47 800 · Longbow 1000 · Brute LMG 1200 |
+| Waffen | Revolver 200 · Langschwert 250 · Tomahawk 300 · Viper SMG 400 · Jagdbogen 450 (30 Pfeile) · Breacher 500 · Scout 600 · M4 750 · AR-47 800 · Longbow 1000 · Brute LMG 1200 |
 | Ausrüstung | Munition 150 · HE-Granate 150 · Blendgranate 100 (betäubt Zombies) · Medipack 200 · Schutzweste 300 (halbiert Schaden) |
 | Stationär | MG-Geschützturm 900 (75 s, 24 m) · Schweres Geschütz 1500 (90 s, 45 m) – werden vor dir aufgestellt, max. 2 pro Spieler |
 
@@ -287,7 +288,7 @@ Schnelle Runden mit nur einem Leben: Jede Runde bekommen **alle dieselbe Zufalls
 
 ## Regeln im Detail
 
-- **Gun Game:** Zwei Kills mit der Stufenwaffe oder HE-Granate = +1 Stufe. Ein Messer-Kill bringt sofort +1 Stufe und klaut dem Opfer eine Stufe. Selbstmord kostet den Fortschritt bzw. eine Stufe. Ein Messer-Kill auf der letzten Stufe gewinnt.
+- **Gun Game:** Zwei Kills mit der Stufenwaffe oder HE-Granate = +1 Stufe. Ein Messer-Kill (Taste V) bringt sofort +1 Stufe und klaut dem Opfer eine Stufe. Selbstmord kostet den Fortschritt bzw. eine Stufe. Die letzte Stufe ist der **Tomahawk**: ein Tomahawk-Kill (Hieb oder Wurf) gewinnt.
 - **Deathmatch:** Wer zuerst 40 Kills hat, gewinnt. Selbstmord kostet einen Kill.
 - **Bogenschützen:** Jeder gegen jeden, nur auf **Altstadt** und **Wüstendorf**. Alle tragen nur den **Jagdbogen** und das **Langschwert** – keine Granaten, kein Werkzeug, kein Messer, keine Killserien. Wer zuerst 25 Kills hat, gewinnt. Taste **V** wechselt schnell zwischen Bogen und Schwert. Bots schießen echte Pfeile mit Flugbahn und Vorhalt und ziehen aus der Nähe das Schwert.
   - **Spezialpfeile:** Auf der Karte liegen schwebende Pfeilbündel mit Leuchtsäule (Altstadt 6, Wüstendorf 4). Drüberlaufen hebt sie auf – die nächsten **3 Pfeile** sind dann Spezialpfeile (Anzeige unter dem Waffennamen). Nach 16 s liegt dort ein neues Bündel, die Sorte wird jedes Mal ausgelost. Beim Tod sind übrige Spezialpfeile weg. Bots heben sie auch auf und benutzen sie.

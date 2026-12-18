@@ -788,6 +788,7 @@ const GUN = {
   sword: { parts: [[0, 0, -0.42, 0.012, 0.22, 1.05, K.steel]], grip: [0, 0] },
   knife: { parts: [[0, 0.03, -0.17, 0.008, 0.042, 0.2, K.gold], [0, 0.005, -0.03, 0.026, 0.03, 0.1, K.dark], [0, 0.01, -0.085, 0.012, 0.07, 0.014, K.gold]],
     grip: [0.005, -0.03] },
+  tomahawk: { parts: [[0, 0, -0.14, 0.034, 0.034, 0.5, K.wood], [0, 0.07, -0.37, 0.014, 0.14, 0.08, K.steel]], grip: [0, 0.03] }, // Modell: drawTomahawkModel
   he: { parts: [[0, 0, -0.04, 0.075, 0.09, 0.075, K.green], [0, 0.06, -0.04, 0.035, 0.03, 0.035, K.steel]], grip: [-0.02, -0.04] },
   flash: { parts: [[0, 0, -0.04, 0.06, 0.11, 0.06, K.gray], [0, 0.07, -0.04, 0.035, 0.03, 0.035, K.steel], [0, 0.0, -0.04, 0.064, 0.02, 0.064, [0.3, 0.5, 0.9]]], grip: [-0.02, -0.04] },
   smoke: { parts: [[0, 0, -0.04, 0.065, 0.13, 0.065, K.olive], [0, 0.08, -0.04, 0.035, 0.03, 0.035, K.steel], [0, 0.02, -0.04, 0.069, 0.02, 0.069, K.gray]], grip: [-0.02, -0.04] },
@@ -871,6 +872,7 @@ function drawWeapon(P, key, att, an, emis, lenses, skin) {
   if (key === 'bow') { drawBowModel(P, an.draw || 0, an.arrow !== false, emis, F, an.vm); return; }
   if (G.tool) { drawToolModel(P, key, an, emis); return; }
   if (key === 'sword') { drawSwordModel(P, emis, F); return; }
+  if (key === 'tomahawk') { if (an.toma !== 'hide') drawTomahawkModel(P, emis, F); return; }
   const mesh = !!MD.guns[key];
   let optic = att && att.sight && att.sight !== 'iron' ? att.sight : null;
   if (mesh && !att && MD.guns[key].scope) optic = 'scope';
@@ -1189,7 +1191,7 @@ function resetMe(p, yaw, lvl, lo, t) {
   me.lo = S.sanitizeLoadout(lo || savedLo);
   me.p = [p[0], p[1], p[2]]; me.v = [0, 0, 0]; me.yaw = yaw; me.pitch = 0; me.onGround = true; me.crouch = false; me.slide = false; me.slideK = 0; me.slideCd = 0; me.emote = null; me.jugg = false; me.missile = null; me.draw = 0; me.drawing = false;
   me.alive = true; me.everSpawned = true; me.hp = 100; me.climb = null; me.hook = null; me.wjN = 0; me.visY = p[1]; me.eyeH = PLAYER.EYE; me.nades = { he: 1, flash: 1, smoke: 1 };
-  me.recoilAcc = 0; me.flashUntil = 0; me.shake = 0; me.protUntil = t + 1.8; me.loAt = 0; me.adsWant = false; me.ads = 0; me.sa = null; me.cyc = null;
+  me.recoilAcc = 0; me.flashUntil = 0; me.shake = 0; me.protUntil = t + 1.8; me.loAt = 0; me.adsWant = false; me.ads = 0; me.sa = null; me.cyc = null; me.tomaOut = 0;
   me.lastSlot = mode !== 'gungame' ? 1 : 2;
   const k1 = curKey(1);
   me.ammo[1] = k1 ? stOf(k1).mag : 0;
@@ -1947,7 +1949,8 @@ const NET = {
     const p = players.get(m.id); if (!p || !p.alive) return;
     p.fireT = t; p.protUntil = 0; if (!m.s) p.loudT = t;
     const ks = p.kshots || (p.kshots = []); ks.push({ t, w: m.w, s: m.s, e: Array.isArray(m.e) ? m.e.slice(0, 9) : [] }); while (ks.length && t - ks[0].t > 6) ks.shift();
-    if (WEAPONS[m.w] && WEAPONS[m.w].melee) { if (m.w === 'sword') { const F = p.lo && p.lo.skin && S.FINISHES[p.lo.skin.sword]; if (F && F.laser) Snd.saber(p.pos); else Snd.sword(p.pos); } else Snd.knife(p.pos); return; }
+    if (m.a && m.a.tk && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { addArrow(m.a.o, m.a.v, false, 0, p.id, '', 'toma'); Snd.sword(m.a.o); return; } // geworfener Tomahawk
+    if (WEAPONS[m.w] && WEAPONS[m.w].melee) { if (m.w === 'sword') { const F = p.lo && p.lo.skin && S.FINISHES[p.lo.skin.sword]; if (F && F.laser) Snd.saber(p.pos); else Snd.sword(p.pos); } else if (m.w === 'tomahawk') Snd.sword(p.pos); else Snd.knife(p.pos); return; }
     if (m.a && m.a.rk && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { rockets.push({ id: 0, p: m.a.o.slice(), v: m.a.v.slice(), mine: false, t0: t, owner: p.id }); Snd.rocket(m.a.o); setFlash(m.a.o, t, 2); return; }
     const rd = RIDE.get(p.id);
     if (m.w === 'vmg' && rd && rd.v.k === 'mquad') { const o = M.pt(turretM(rd.v), 0, 0.03, -0.95); rd.v.fireT = t; for (const e of m.e) { addTracer(o, e); impactFx(e, null); } Snd.shot('lmg', o, false); setFlash(o, t, 0.7); return; }
@@ -2083,13 +2086,13 @@ const NET = {
       achAdd('kills', 1);
       if (m.hs) achAdd('hs', 1);
       if (m.wb) achAdd('wallbang', 1);
-      if (m.w === 'knife' || m.w === 'sword') achAdd('melee', 1);
+      if (m.w === 'knife' || m.w === 'sword' || m.w === 'tomahawk') achAdd('melee', 1);
       if (m.w === 'bow') achAdd('bow', 1);
       if (m.w === 'he' || m.w === 'claymore' || m.w === 'mine' || m.w === 'molotov' || m.w === 'rpg') achAdd('expl', 1);
       if (mode === 'gungame' && m.kl > me.lvl) {
         setLevel(m.kl, t); Snd.level();
         const last = m.kl === LADDER.length - 1;
-        announce(last ? 'Letzte Stufe!' : 'Stufe ' + (m.kl + 1), last ? 'Ein Messer-Kill zum Sieg' : WEAPONS[LADDER[m.kl]].name, 2.2);
+        announce(last ? 'Letzte Stufe!' : 'Stufe ' + (m.kl + 1), last ? 'Ein Tomahawk-Kill zum Sieg (Hieb oder Wurf)' : WEAPONS[LADDER[m.kl]].name, 2.2);
       } else if (v) announce('Kill', v.name + (roundMode() ? (sdMode() ? '  ·  +$' + S.SD.kill : '') : MODES[mode].ffa ? '  ·  ' + m.kk + '/' + dmLimit : mode === 'gungame' && m.kl < LADDER.length - 1 ? '  ·  noch ' + (KPL - (m.kp || 0)) + ' bis Stufe ' + (m.kl + 2) : ''), 1.4);
     }
   },
@@ -2171,7 +2174,7 @@ const NET = {
     const h1 = mk('h1', '', m.team !== undefined ? (myWin ? 'Dein Team gewinnt!' : m.name + ' gewinnt!') : (myWin ? 'Du gewinnst!' : m.name + ' gewinnt!'), el);
     if (m.team !== undefined) h1.style.color = TEAMS[m.team].css;
     if (Array.isArray(m.rw)) for (const [id, n] of m.rw) RDc.rw.set(id, n);
-    mk('p', '', m.mode === 'sd' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – Runden gewonnen' : m.mode === 'duel' ? (RDc.rw.get(m.id) || S.DUEL.win) + ' Runden gewonnen – Duell beendet' : m.mode === 'ctp' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – ' + (MAP.points.length > 1 ? 'Punkte gehalten' : 'Punkt gehalten') : MODES[m.mode] && MODES[m.mode].ffa ? dmLimit + ' Kills – Runde beendet' : 'Messer-Kill – Runde beendet', el);
+    mk('p', '', m.mode === 'sd' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – Runden gewonnen' : m.mode === 'duel' ? (RDc.rw.get(m.id) || S.DUEL.win) + ' Runden gewonnen – Duell beendet' : m.mode === 'ctp' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – ' + (MAP.points.length > 1 ? 'Punkte gehalten' : 'Punkt gehalten') : MODES[m.mode] && MODES[m.mode].ffa ? dmLimit + ' Kills – Runde beendet' : 'Tomahawk-Kill – Runde beendet', el);
     const ol = mk('ol', '', '', el);
     const rows2 = m.mode === 'duel' ? [...players.values()].sort((a, b) => (RDc.rw.get(b.id) || 0) - (RDc.rw.get(a.id) || 0) || b.kills - a.kills).slice(0, 3) : rows;
     rows2.forEach((p, i) => mk('li', '', (i + 1) + '.  ' + p.name + '  ·  ' + (m.mode === 'duel' ? (RDc.rw.get(p.id) || 0) + ' Runden  ·  ' : mode !== 'gungame' ? '' : 'Stufe ' + (p.lvl + 1) + '  ·  ') + p.kills + ' Kills', ol));
@@ -2339,7 +2342,7 @@ function knifeAttack(t, w) {
   me.nextFire = t + 60 / w.rpm; me.swingT = t; me.protUntil = 0;
   const sword = w.cls === 'sword';
   const saber = sword && me.lo && me.lo.skin && S.FINISHES[me.lo.skin.sword] && S.FINISHES[me.lo.skin.sword].laser;
-  if (saber) Snd.saber(); else if (sword) Snd.sword(); else Snd.knife();
+  if (saber) Snd.saber(); else if (sword || w.cls === 'axe') Snd.sword(); else Snd.knife();
   const eye = eyePos(); let best = null, thBest = null;
   for (const off of sword ? [0, -0.16, 0.16, -0.32, 0.32, -0.48, 0.48] : [0, -0.14, 0.14, -0.28, 0.28]) {
     const b = basis(me.yaw + off, me.pitch);
@@ -2373,10 +2376,38 @@ function knifeAttack(t, w) {
 // trifft er, meldet der Schütze den Treffer ('ahit'), der Host prüft ihn gegen die gemerkte Flugbahn.
 const BOW = { BRACE: 0.15, PULL: 0.42 };
 let arrows = [], arrowSeq = 0;
-function addArrow(o, v, mine, id, owner, sk) {
+function addArrow(o, v, mine, id, owner, sk, kind) {
   if (arrows.length > 60) arrows.shift();
-  const sp = Math.hypot(v[0], v[1], v[2]) || 1;
-  arrows.push({ p: o.slice(), v: v.slice(), d: [v[0] / sp, v[1] / sp, v[2] / sp], t0: now(), mine, id, owner, stuck: 0, sk: sk || '' });
+  const sp = Math.hypot(v[0], v[1], v[2]) || 1, toma = kind === 'toma';
+  arrows.push({ p: o.slice(), v: v.slice(), d: [v[0] / sp, v[1] / sp, v[2] / sp], t0: now(), mine, id, owner, stuck: 0, sk: sk || '', toma, g: toma ? WEAPONS.tomahawk.throwG : S.ARROW_G });
+}
+// ------------------------------------------------------- Tomahawk werfen und aufheben
+// Rechtsklick wirft (Flugbahn wie ein Pfeil, eigene Schwerkraft); der Tomahawk steckt dann in Wand/Boden bzw. fällt beim Opfer herunter.
+// Drüberlaufen hebt ihn auf, nach throwBack Sekunden ist er ohnehin wieder da. Solange er fehlt, gibt es mit ihm keinen Hieb.
+function throwToma(t, w) {
+  const eye = eyePos(), b = basis(me.yaw, me.pitch), sp = w.throwV;
+  let dx = b.f[0], dy = b.f[1] + 0.05, dz = b.f[2]; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+  const v = [dx * sp, dy * sp, dz * sp].map(x => Math.round(x * 100) / 100), id = ++arrowSeq;
+  me.tomaOut = t; me.tomaThrowT = t; me.nextFire = t + 0.5; me.protUntil = 0;
+  addArrow(eye, v, true, id, myId, '', 'toma');
+  if (RG.st === 'run') RG.shots++;
+  if (RG.pk.st === 'run') RG.pk.shots++;
+  Snd.sword();
+  netFlush(t);
+  send({ t: 'shot', w: me.slot, o: eye, e: [], hits: [], a: { id, v }, idly: netIdly() });
+  if (me.slot !== 0 && curKey(0) && curKey(0) !== 'tomahawk') { me.lastSlot = 0; me.autoBack = t + 0.45; } // zurück zur Hauptwaffe
+}
+function tomaTick(t) {
+  if (!me.tomaOut) return;
+  const A = arrows.find(a => a.toma && a.mine && a.stuck);
+  const near = A && me.alive && Math.hypot(A.p[0] - me.p[0], A.p[2] - me.p[2]) < 1.6 && Math.abs(A.p[1] - (me.p[1] + 0.6)) < 1.9;
+  const back = t - me.tomaOut > WEAPONS.tomahawk.throwBack;
+  if (!near && !back) return;
+  me.tomaOut = 0;
+  for (let i = arrows.length - 1; i >= 0; i--) if (arrows[i].toma && arrows[i].mine) arrows.splice(i, 1);
+  send({ t: 'tpick' });
+  if (curKey() === 'tomahawk') me.switchT = t;
+  if (near) { Snd.tink(A.p); $('dmgnum').textContent = 'Tomahawk aufgehoben'; fx.dmgNum = 1; }
 }
 function bowTick(t, dt, key, w, st, edge) {
   // Anlegen: beim Spannen kommt der Bogen hoch vors Auge (ohne Zoom – der kommt nur mit Rechtsklick), nach dem Schuss kurz oben bleiben
@@ -2427,9 +2458,9 @@ function shootArrow(t, key, w, st) {
 function stepArrows(t, dt) {
   for (let i = arrows.length - 1; i >= 0; i--) {
     const A = arrows[i];
-    if (A.stuck) { if (t - A.stuck > 8) arrows.splice(i, 1); continue; }
+    if (A.stuck) { if (t - A.stuck > (A.toma ? 12 : 8)) arrows.splice(i, 1); continue; }
     if (t - A.t0 > 6 || A.p[1] < -5) { arrows.splice(i, 1); continue; }
-    A.v[1] -= S.ARROW_G * dt;
+    A.v[1] -= (A.g || S.ARROW_G) * dt;
     const sp = Math.hypot(A.v[0], A.v[1], A.v[2]), step = sp * dt, d = [A.v[0] / sp, A.v[1] / sp, A.v[2] / sp], o = A.p;
     A.d = d;
     const mh = S.rayBoxes(o[0], o[1], o[2], d[0], d[1], d[2], step);
@@ -2451,6 +2482,12 @@ function stepArrows(t, dt) {
     const th = A.mine ? rangeRay(o, d[0], d[1], d[2], best) : null;
     if (th) { best = th.t; hit = null; zh = null; gh = null; }
     const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
+    if (A.toma && (gh || hit || zh)) { // Tomahawk fällt beim Getroffenen herunter (zum Aufheben)
+      if (gh) { impactFx(end, null); Snd.tink(end); } else bloodFx(end);
+      A.p = [end[0], S.groundAt(end[0], end[1], end[2]) + 0.03, end[2]]; A.stuck = t; A.drop = 1;
+      if (A.mine) send({ t: 'ahit', a: A.id, hits: [gh ? { gid: gh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) } : hit ? { id: hit.id, z: zone, p: end.map(v => Math.round(v * 100) / 100) } : { zid: zh.z.id, z: zh.zone, p: end.map(v => Math.round(v * 100) / 100) }], idly: netIdly() });
+      continue;
+    }
     if (gh) {
       impactFx(end, null); Snd.tink(end); arrows.splice(i, 1);
       if (A.mine) send({ t: 'ahit', a: A.id, hits: [{ gid: gh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }], idly: netIdly() });
@@ -2469,6 +2506,7 @@ function stepArrows(t, dt) {
     }
     if (th || mh) { // steckt in Wand oder Scheibe
       A.p = end; A.stuck = t;
+      if (A.toma) { A.p = [end[0] - d[0] * 0.04, end[1] - d[1] * 0.04, end[2] - d[2] * 0.04]; if (mh && mh.ax === 1 && mh.sg > 0) A.drop = 1; } // auf dem Boden: flach liegend
       if (th) rangeHit(th, t); else impactFx(end, null);
       Snd.thunk(end);
       continue;
@@ -2480,6 +2518,7 @@ function drawArrows() {
   const t = now();
   for (const A of arrows) {
     if (!A.stuck && t - A.t0 < 0.04 && A.mine) continue; // nicht direkt vor der eigenen Linse
+    if (A.toma) { drawTomaArrow(A, t); continue; }
     const d = A.d, tip = A.p, tail = [tip[0] - d[0] * 0.75, tip[1] - d[1] * 0.75, tip[2] - d[2] * 0.75];
     drawPrim(limbM(tail, tip, 0.006), PRIM.cyl, [0.62, 0.5, 0.33], 0, 30);
     drawPrim(limbM([tip[0] - d[0] * 0.03, tip[1] - d[1] * 0.03, tip[2] - d[2] * 0.03], [tip[0] + d[0] * 0.04, tip[1] + d[1] * 0.04, tip[2] + d[2] * 0.04], 0.012), PRIM.rbox, K.steel2, 0, 14);
@@ -2487,6 +2526,22 @@ function drawArrows() {
     drawPrim(limbM([tail[0] + d[0] * 0.02, tail[1] + d[1] * 0.02, tail[2] + d[2] * 0.02], [tail[0] + d[0] * 0.13, tail[1] + d[1] * 0.13, tail[2] + d[2] * 0.13], 0.016), PRIM.rbox, SA ? SA.col : [0.8, 0.16, 0.1], 0, 30);
     if (A.sk === 'boom') drawPrim(limbM([tip[0] - d[0] * 0.16, tip[1] - d[1] * 0.16, tip[2] - d[2] * 0.16], [tip[0] - d[0] * 0.05, tip[1] - d[1] * 0.05, tip[2] - d[2] * 0.05], 0.03), PRIM.cyl, [0.55, 0.12, 0.08], (t * 4 % 1) < 0.5 ? 0.9 : 0.1, 14);
     else if (A.sk === 'fire') drawPrim(limbM([tip[0] - d[0] * 0.14, tip[1] - d[1] * 0.14, tip[2] - d[2] * 0.14], [tip[0] - d[0] * 0.05, tip[1] - d[1] * 0.05, tip[2] - d[2] * 0.05], 0.022), PRIM.cyl, [1, 0.5, 0.12], 0.9, 0);
+  }
+}
+// Geworfener Tomahawk: im Flug überschlagend, in der Wand mit der Schneide voran, am Boden flach; eigener mit Aufheb-Ring
+function drawTomaArrow(A, t) {
+  const d = A.d, yaw = Math.atan2(-d[0], -d[2]);
+  let m = M.mul(M.trans(A.p[0], A.p[1], A.p[2]), M.rotY(yaw));
+  const SC = 1.45; // im Spiel etwas größer, damit man ihn wiederfindet
+  if (!A.stuck) m = M.mul(M.box(M.mul(m, M.rotX(-(t - A.t0) * 17)), 0, 0, 0, SC, SC, SC), M.trans(0, -0.03, 0.15));
+  else if (A.drop) m = M.mul(M.box(M.mul(m, M.rotZ(Math.PI / 2)), 0, 0.02, 0, SC, SC, SC), M.trans(0.0, 0.0, 0.15));
+  else m = M.mul(M.box(M.mul(m, M.rotX(-Math.PI / 2)), 0, 0, 0, SC, SC, SC), M.trans(0, -0.12, 0.37));
+  drawTomahawkModel(m, 0, null);
+  if (A.stuck && A.mine) {
+    const rx = A.drop ? A.p[0] : A.p[0] - d[0] * 0.35, rz = A.drop ? A.p[2] : A.p[2] - d[2] * 0.35, g = S.groundAt(rx, A.p[1] + 0.3, rz), pulse = 0.5 + 0.35 * Math.sin(t * 5);
+    for (const [w, h] of [[0.9, 0.05], [0.05, 0.9]]) drawBox(M.box(M.trans(rx, g + 0.03, rz), 0, 0, 0, w, 0.02, h, TMP), [1, 0.78, 0.25], pulse);
+    const bm = M.mul(M.trans(A.p[0], A.p[1] + 0.55 + Math.sin(t * 3) * 0.06, A.p[2]), M.rotY(t * 2)); // schwebender Hinweis über dem Tomahawk
+    drawBox(M.box(bm, 0, 0, 0, 0.12, 0.12, 0.12, TMP), [1, 0.78, 0.25], 0.9);
   }
 }
 // Spezialpfeile: Funken-/Flammenspur im Flug, Brandflächen am Boden
@@ -2571,6 +2626,21 @@ function drawSwordModel(P, emis, F) {
   drawPrim(M.box(P, 0, 0, -0.1, 0.036, 0.22, 0.032, TMP), PRIM.rbox, gold, emis, 14);
   drawPrim(M.box(M.mul(P, M.rotX(Math.PI / 2)), 0, 0.0, 0, 0.034, 0.17, 0.034, TMP), PRIM.cyl, [0.2, 0.12, 0.07], emis, 33);
   drawPrim(M.box(P, 0, 0, 0.1, 0.05, 0.05, 0.05, TMP), PRIM.sph, gold, emis, 14);
+}
+// Tomahawk: Holzstiel mit Lederwicklung, Stahlkopf mit Schneide (+y) und Dorn (−y), rotes Band; Kopf bei z ≈ −0,37
+function drawTomahawkModel(P, emis, F) {
+  const sc = Math.hypot(P[0], P[1], P[2]), pt = z => M.pt(P, 0, 0, z);
+  const steel = F ? F.c : [0.62, 0.64, 0.68], edge = F ? F.c2 || [0.9, 0.92, 0.95] : [0.88, 0.9, 0.94], sm = F ? F.m : 14, wood = [0.58, 0.39, 0.2], leather = [0.3, 0.17, 0.09];
+  drawPrim(limbM(pt(0.1), pt(-0.4), 0.016 * sc), PRIM.cyl, wood, emis, 33);
+  for (const z of [0.07, 0.035, 0.0, -0.035]) drawPrim(limbM(pt(z + 0.014), pt(z - 0.014), 0.019 * sc), PRIM.cyl, leather, emis, 33);
+  drawPrim(M.box(P, 0, 0, 0.11, 0.036, 0.036, 0.036, TMP), PRIM.sph, leather, emis, 33);
+  drawPrim(M.box(P, 0, 0.005, -0.37, 0.032, 0.05, 0.07, TMP), PRIM.rbox, [steel[0] * 0.7, steel[1] * 0.7, steel[2] * 0.72], emis, sm);
+  drawPrim(M.box(P, 0, 0.07, -0.37, 0.012, 0.09, 0.06, TMP), PRIM.rbox, steel, emis, sm);
+  drawPrim(M.box(P, 0, 0.125, -0.37, 0.009, 0.04, 0.115, TMP), PRIM.rbox, edge, emis, sm);
+  drawPrim(M.box(P, 0, -0.055, -0.37, 0.016, 0.065, 0.026, TMP), PRIM.rbox, [steel[0] * 0.8, steel[1] * 0.8, steel[2] * 0.82], emis, sm);
+  drawPrim(M.box(P, 0, -0.095, -0.37, 0.01, 0.025, 0.014, TMP), PRIM.rbox, steel, emis, sm);
+  drawPrim(M.box(P, 0.019, -0.01, -0.31, 0.006, 0.06, 0.016, TMP), PRIM.rbox, [0.72, 0.12, 0.1], emis, 33);
+  drawPrim(M.box(P, 0.019, -0.05, -0.305, 0.005, 0.04, 0.012, TMP), PRIM.rbox, [0.9, 0.85, 0.75], emis, 33);
 }
 // Laserschwert: Metallgriff mit Rillen, leuchtende Klinge (farbiger Mantel, heller Kern), leichtes Flackern
 function drawSaberModel(P, F) {
@@ -2942,6 +3012,10 @@ function weaponTick(t, dt) {
   if (me.sprintT > 0.3) return; // aus dem Sprint heraus kurz nicht feuern
   if (!w) { if (me.slot === 6) { if (edge && !me.autoBack) placeGadget(t, toolKey()); return; } if (edge && t >= me.nextFire && !me.autoBack) throwNade(t, NADE_KEYS[me.slot - 3]); return; }
   if (t < me.nextFire) return;
+  if (key === 'tomahawk') { // Rechtsklick (bzw. Zielen-Knopf) wirft, ohne Tomahawk in der Hand kein Hieb
+    if (me.tomaOut) { me.adsWant = false; if (edge) Snd.dry(); return; }
+    if (me.adsWant) { me.adsWant = false; throwToma(t, w); return; }
+  }
   if (w.melee) { if (mouseDown) knifeAttack(t, w); return; }
   if (w.cls === 'bow') { bowTick(t, dt, key, w, st, edge); return; }
   if (w.cls === 'launcher') {
@@ -3176,6 +3250,7 @@ function hookLedge(h, p, n) {
 }
 function fireHook(t) {
   if (me.toolN <= 0 || t < me.nextFire || me.veh || me.hook || me.climb) return;
+  if (mode === 'cqb') { me.nextFire = t + 0.5; Snd.dry(); announce('Kein Enterhaken', 'Im Häuserkampf geht es nur durch das Gebäude', 1.0); return; }
   const e = eyePos(), b = basis(me.yaw, me.pitch), R = S.GAD.hook.range;
   const h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], R);
   me.nextFire = t + 0.35;
@@ -3951,7 +4026,7 @@ function rangeReset() {
   RG.st = 'idle'; RG.tg = []; RG.score = 0; RG.shots = 0; RG.hits = 0;
   RG.fixed = MAP.range ? MAP.range.targets.map(([x, z]) => { const d = MAP.range.line - z; return { x, y: 1.45, z, r: d > 40 ? 0.75 : d > 20 ? 0.55 : 0.42, fixed: true, d }; }) : [];
   const pk = RG.pk;
-  pk.st = 'idle'; pk.t0 = 0; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0; pk.hitsTaken = 0;
+  pk.st = 'idle'; pk.t0 = 0; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0; pk.hitsTaken = 0; pk.wp = 0;
   pk.best = mode === 'cqb' ? cqbBest(mapId) : (+store.get('parkourBest', 0) || 0);
   pk.tg = courseMakeTargets(true);
   pk.total = pk.tg.filter(g => g.kind === 'hostile').length;
@@ -3960,7 +4035,7 @@ function courseStart(t) {
   const cs = courseSpec(); if (!cs) return;
   RG.st = 'idle'; RG.tg = [];
   const pk = RG.pk;
-  pk.st = 'count'; pk.t0 = t; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0; pk.hitsTaken = 0;
+  pk.st = 'count'; pk.t0 = t; pk.time = 0; pk.zones = new Set(); pk.hits = 0; pk.hs = 0; pk.civ = 0; pk.shots = 0; pk.hitsTaken = 0; pk.wp = 0;
   pk.best = mode === 'cqb' ? cqbBest(mapId) : (+store.get('parkourBest', 0) || 0);
   pk.tg = courseMakeTargets(false);
   pk.total = pk.tg.filter(g => g.kind === 'hostile').length;
@@ -4060,6 +4135,13 @@ function rangeTick(t, dt) {
   if (pk.st === 'run') {
     pk.time = t - pk.t0;
     const x = me.p[0], y = me.p[1], z = me.p[2];
+    // Geführte Route: nächster Wegpunkt (auch wenn einer übersprungen wurde)
+    if (Array.isArray(cs.route)) {
+      for (let k = cs.route.length - 1; k >= (pk.wp || 0); k--) {
+        const w = cs.route[k];
+        if (Math.hypot(x - w[0], z - w[2]) < 1.5 && Math.abs(y - w[1]) < 1.7) { pk.wp = k + 1; break; }
+      }
+    }
     if (Array.isArray(cs.zones)) {
       for (const Z of cs.zones) {
         if (x >= Z.x0 && x <= Z.x1 && z >= Z.z0 && z <= Z.z1 && y >= Z.y0 && y <= Z.y1) courseActivateZone(Z.id, t);
@@ -4209,7 +4291,12 @@ function rangeHit(h, t) {
       $('hit').className = 'hud' + (h.hs ? ' hs' : '');
       $('dmgnum').textContent = h.hs ? (RG.pk.st === 'run' ? 'Kopftreffer −0,5 s' : 'Kopftreffer!') : h.blast ? 'Ziel gesprengt!' : 'Ziel getroffen';
       Snd.hit(h.hs);
-      if (RG.pk.st === 'run') { RG.pk.hits++; if (h.hs) RG.pk.hs++; }
+      if (RG.pk.st === 'run') {
+        RG.pk.hits++; if (h.hs) RG.pk.hs++;
+        // Abschnitt geräumt? (alle feindlichen Ziele der Zone getroffen)
+        const cs = courseSpec(), zn = cs && Array.isArray(cs.zones) && g.zone ? cs.zones.find(Z => Z.id === g.zone) : null;
+        if (zn && zn.n && !RG.pk.tg.some(o => o.zone === g.zone && o.kind !== 'civil' && !o.hitT && !o.expired)) { $('dmgnum').textContent = zn.n + ' geräumt ✓'; fx.dmgNum = 1.4; }
+      }
     }
     return;
   }
@@ -4295,6 +4382,17 @@ function drawCourseMarkers(t) {
   drawBox(M.box(sm, 0, 0, 0, 0.36, 0.36, 0.36, TMP), [1, 0.65, 0.12], 0.9);
   const fm = M.mul(M.trans(cs.finish[0], cs.finish[1] + 2.3 + bob, cs.finish[2]), M.mul(M.rotY(-t * 1.6), M.rotZ(0.785)));
   drawBox(M.box(fm, 0, 0, 0, 0.42, 0.42, 0.42, TMP), [0.22, 0.95, 0.35], 0.95);
+  // Nächster Wegpunkt der Route: schwebender Pfeil nach unten + Bodenring (Cyan)
+  const pk = RG.pk, wp = pk.st === 'run' && Array.isArray(cs.route) ? cs.route[pk.wp || 0] : null;
+  if (wp) {
+    const y = wp[1] + 1.75 + bob * 0.8, wm = M.mul(M.trans(wp[0], y, wp[2]), M.rotY(t * 2.2));
+    drawBox(M.box(wm, 0, 0.16, 0, 0.1, 0.32, 0.1, TMP), [0.3, 0.9, 1], 0.95);
+    drawBox(M.box(wm, 0, -0.04, 0, 0.36, 0.08, 0.08, TMP), [0.3, 0.9, 1], 0.95);
+    drawBox(M.box(wm, 0, -0.12, 0, 0.2, 0.08, 0.08, TMP), [0.3, 0.9, 1], 0.95);
+    drawBox(M.box(wm, 0, -0.2, 0, 0.07, 0.08, 0.08, TMP), [0.3, 0.9, 1], 0.95);
+    const rm = M.trans(wp[0], wp[1] + 0.03, wp[2]), pulse = 0.55 + 0.25 * Math.sin(t * 5);
+    for (const [ox, oz, sx, sz] of [[0, -0.5, 1.0, 0.06], [0, 0.5, 1.0, 0.06], [-0.5, 0, 0.06, 1.0], [0.5, 0, 0.06, 1.0]]) drawBox(M.box(rm, ox, 0, oz, sx, 0.02, sz, TMP), [0.3, 0.9, 1], pulse);
+  }
 }
 
 // ================================================== Häuserkampf-Auswahl & Erfolge (Native Dialogs + Popover-Toasts)
@@ -4706,7 +4804,7 @@ function buildLadder() {
 function renderSB() {
   const el = $('sb'); el.textContent = '';
   const h = mk('h2', '', MODES[mode].n.toUpperCase(), el);
-  mk('span', '', players.size + ' Spieler · ' + MAPS[mapId].n + ' · ' + (mode === 'sd' ? 'Runde ' + RDc.round + ' · wer zuerst ' + S.SD.win + ' Runden gewinnt' : mode === 'duel' ? 'Runde ' + RDc.round + ' · wer zuerst ' + S.DUEL.win + ' Runden gewinnt' : mode === 'zombies' ? 'Welle ' + ZB.wave + ' · gemeinsam überleben' : mode === 'range' ? 'Übung' : mode === 'ctp' ? 'Ziel: ' + dmLimit + ' Punkte' : MODES[mode].ffa ? 'Ziel: ' + dmLimit + ' Kills' : 'Ziel: Stufe ' + LADDER.length + ' + Messer-Kill (' + KPL + ' Kills je Stufe)'), h);
+  mk('span', '', players.size + ' Spieler · ' + MAPS[mapId].n + ' · ' + (mode === 'sd' ? 'Runde ' + RDc.round + ' · wer zuerst ' + S.SD.win + ' Runden gewinnt' : mode === 'duel' ? 'Runde ' + RDc.round + ' · wer zuerst ' + S.DUEL.win + ' Runden gewinnt' : mode === 'zombies' ? 'Welle ' + ZB.wave + ' · gemeinsam überleben' : mode === 'range' ? 'Übung' : mode === 'ctp' ? 'Ziel: ' + dmLimit + ' Punkte' : MODES[mode].ffa ? 'Ziel: ' + dmLimit + ' Kills' : 'Ziel: Stufe ' + LADDER.length + ' + Tomahawk-Kill (' + KPL + ' Kills je Stufe)'), h);
   if (teamMode()) { // zwei Tabellen, eine pro Team
     [0, 1].forEach(tm => {
       const hd = mk('h3', 'sbteam', 'Team ' + TEAMS[tm].n + '  ·  ' + (sdMode() ? RDc.score[tm] + ' Runden  ·  ' + (tm === RDc.att ? 'Angriff' : 'Verteidigung') : CP.score[tm] + ' Punkte' + (MAP.points.length > 1 ? '  ·  hält ' + CP.pts.filter(q => q.owner === tm).length + ' Punkte' : cpPt(0).owner === tm ? '  ·  hält den Punkt' : '')), el); hd.style.color = TEAMS[tm].css;
@@ -4749,7 +4847,7 @@ function hud(t, dt) {
   if (mode === 'zombies') { setTxt('zcoins', String(ZB.coins)); setTxt('zcur', 'Coins'); setTxt('zarmor', me.armor > 0 ? 'Weste ' + me.armor : ''); }
   if (mode === 'sd') { setTxt('zcoins', '$' + RDc.money); setTxt('zcur', ''); setTxt('zarmor', (me.armor > 0 ? 'Weste ' + me.armor : '') + (RDc.kit ? (me.armor > 0 ? ' · ' : '') + 'Entschärfer-Set' : '') + (RDc.bs === 1 && RDc.carrier === myId ? (me.armor > 0 || RDc.kit ? ' · ' : '') + 'BOMBE' : '')); }
   setTxt('wname', vk === 'gun' ? WEAPONS.vmg.name : vk === 'drive' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
-  setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
+  setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : key === 'tomahawk' ? (me.tomaOut ? 'Geworfen – aufheben oder ' + Math.max(0, Math.ceil(WEAPONS.tomahawk.throwBack - (t - me.tomaOut))) + ' s warten' : 'Linksklick = Hieb · Rechtsklick = Werfen') : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
   const ns = me.slot + ':' + me.nades.he + me.nades.flash + me.nades.smoke;
   if (hc.ns !== ns) { hc.ns = ns; [...$('nades').children].forEach((el, i) => { el.className = (me.slot === i + 3 ? 'sel ' : '') + (me.nades[NADE_KEYS[i]] > 0 ? '' : 'empty'); }); }
   setDisp('reload', me.reload && me.alive && me.reload.kind !== 'arrow' ? 'block' : 'none');
@@ -4810,7 +4908,7 @@ function hud(t, dt) {
     const pk = RG.pk, lv = cqbLevel(), pkAct = pk.st !== 'idle', pkRun = pk.st === 'run', pkCnt = pk.st === 'count';
     const title = lv ? 'Level ' + lv.num + ': ' + lv.n + ' (' + lv.diffN + ')' : 'Häuserkampf';
     setTxt('topbar', pkCnt ? title + '   ·   Start in ' + Math.ceil(pk.t0 + 1.5 - t) + ' …'
-      : pkRun ? title + '   ·   Rot = treffen, Blau = Zivilist   ·   E = Neustart   ·   Esc = Level wechseln'
+      : pkRun ? title + (MAP.cqb && MAP.cqb.route ? '   ·   ➜ ' + ((MAP.cqb.route[pk.wp || 0] || [0, 0, 0, 'Ziel'])[3]) : '') + '   ·   Rot = treffen, Blau = Zivilist   ·   E = Neustart'
       : pk.st === 'done' ? title + ' beendet   ·   E = nochmal   ·   B = Loadout   ·   Esc = Level wechseln'
       : title + '   ·   E = Zeitlauf starten   ·   B = Loadout   ·   Esc = Level wechseln');
     setDisp('rangehud', 'flex');
@@ -5437,12 +5535,12 @@ function drawPlayer(p, t, seat) {
   let am = M.mul(M.mul(base, M.trans(0, sh[1] - 0.1, sh[2])), M.rotX(pitch));
   if (p.rl > 0.01) am = M.mul(M.mul(am, M.rotZ(0.5 * p.rl)), M.rotX(-0.35 * p.rl + Math.sin(t * 9) * 0.05 * p.rl));
   if (w && w.melee) { // Hieb: Arm schwingt quer und nach unten
-    const k = (t - p.fireT) / (key === 'sword' ? 0.42 : 0.28);
-    if (k >= 0 && k < 1) { const sw = Math.sin(k * Math.PI); am = M.mul(M.mul(am, M.rotY(sw * 0.9)), M.rotX(-sw * (key === 'sword' ? 1.3 : 0.6))); }
+    const k = (t - p.fireT) / (key === 'sword' ? 0.42 : key === 'tomahawk' ? 0.34 : 0.28);
+    if (k >= 0 && k < 1) { const sw = Math.sin(k * Math.PI); am = M.mul(M.mul(am, M.rotY(sw * (key === 'tomahawk' ? 0.4 : 0.9))), M.rotX(-sw * (key === 'sword' ? 1.3 : key === 'tomahawk' ? 1.5 : 0.6))); }
   }
   const pistol = w && w.cls === 'pistol', bow = key === 'bow';
   let WP = M.mul(am, M.trans(bow ? -0.06 : pistol ? 0.04 : 0.11, bow ? 0.04 : pistol ? 0.08 : -0.02, (bow ? -0.5 : pistol ? -0.44 : long ? -0.3 : -0.32) + rec));
-  if (bow) WP = M.mul(WP, M.rotZ(0.25)); else if (key === 'sword') WP = M.mul(WP, M.rotX(0.75));
+  if (bow) WP = M.mul(WP, M.rotZ(0.25)); else if (key === 'sword') WP = M.mul(WP, M.rotX(0.75)); else if (key === 'tomahawk') WP = M.mul(WP, M.rotX(0.6));
   const G = key ? GUN[key] : null;
   let gripR = G && G.grip ? P3(WP, 0, G.grip[0], G.grip[1]) : P3(C, 0.17, 0.3, -0.18);
   const hp = key ? handPos(key, p.lo && p.lo.att[key]) : null;
@@ -5570,6 +5668,15 @@ function vmPose(t) {
     const k = (t - me.swingT) / 0.42; hand = null;
     P.x += 0.09; P.y -= 0.08; P.z += 0.02; P.rx += 0.55; P.rz -= 0.35;
     if (k >= 0 && k < 1) { const s = Math.sin(k * Math.PI), u = smooth(k); P.rx -= 1.6 * s; P.ry += 0.5 * s + 0.4 * u * (1 - u); P.x -= 0.28 * s; P.z -= 0.14 * s; P.rz -= 0.7 * s; }
+  }
+  if (key === 'tomahawk') { // schräg nach oben gehalten, Hieb von oben nach unten; Wurf holt aus und lässt los
+    hand = null;
+    P.x += 0.05; P.y -= 0.03; P.z += 0.04; P.rx += 0.55; P.rz -= 0.18;
+    const k = (t - me.swingT) / 0.34;
+    if (k >= 0 && k < 1) { const s = Math.sin(k * Math.PI), u = smooth(k); P.rx -= 1.5 * s; P.y -= 0.05 * s; P.z -= 0.16 * s; P.x -= 0.1 * s * u; P.rz += 0.3 * s; }
+    const q = (t - (me.tomaThrowT || -9)) / 0.32;
+    if (q >= 0 && q < 1) { const wind = Math.sin(clamp(q / 0.4, 0, 1) * Math.PI / 2), rel = smooth(seg(q, 0.4, 1)); P.rx += 0.9 * wind - 2.2 * rel; P.y += 0.06 * wind - 0.1 * rel; P.z += 0.08 * wind - 0.25 * rel; }
+    if (me.tomaOut && q >= 0.45) { gripHide = true; an.toma = 'hide'; }
   }
   if (key === 'knife') {
     const k = (t - me.swingT) / 0.28; hand = null;
@@ -5720,7 +5827,7 @@ function frame() {
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } p.v[1] -= p.g * dt; p.p[0] += p.v[0] * dt; p.p[1] += p.v[1] * dt; p.p[2] += p.v[2] * dt; }
   if (parts.length > 500) parts.splice(0, parts.length - 500);
   stepObjs(dt);
-  stepArrows(t, dt); arrowFx(t, dt);
+  stepArrows(t, dt); arrowFx(t, dt); tomaTick(t);
   stepRockets(t, dt);
   missileTick(t, dt); airTick(t);
   DRONES = DRONES.filter(d => t < d.until);
@@ -6005,11 +6112,22 @@ applyCfg('stadt', 'gungame', 25);
 setupShadow();
 loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // Testzugriff für die Konsole
-// News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
+// News-Feed im Hauptmenü. NEWS enthält jedes Update einzeln (neueste zuerst, bei jedem Update oben einfügen).
+// Angezeigt werden Bündel: Updates, die höchstens NEWS_BUNDLE_DAYS Tage auseinanderliegen (0 = am selben Tag),
+// erscheinen als ein gemeinsames Update. Gezeigt werden die letzten NEWS_SHOW Bündel; ältere Einträge dürfen bleiben.
 // k: n = Neu, v = Verbessert, f = Behoben
+const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Tomahawk & geführte Häuserkampf-Routen', d: '18.12.2026', items: [
+    ['v', 'Alle vier Häuserkampf-Levels neu gebaut: Jedes Level ist jetzt ein geführter Einsatz mit fester Raumfolge – ein Eingang, verschlossene Türen und Glasfenster statt Abkürzungen, Absperrungen außen herum.'],
+    ['n', 'Wegmarkierung im Häuserkampf: Ein Pfeil zeigt den nächsten Raum, oben steht sein Name, Pfeile am Boden zeigen die Laufrichtung. „Raum geräumt ✓“, sobald alle Gegner darin getroffen sind.'],
+    ['v', 'Viel mehr Details wie im Werk: Fußleisten, Lampen, Heizkörper, Vorhänge, Fensterläden, Küchen, Bäder, Regale, Serverräume, Hochregallager, Maschinen, Laufstege und belebte Straßen.'],
+    ['n', 'Neue Zweitwaffe Tomahawk: Linksklick = Hieb, Rechtsklick = Werfen (tödlich). Der geworfene Tomahawk bleibt stecken – drüberlaufen hebt ihn auf, sonst ist er nach 9 Sekunden zurück.'],
+    ['v', 'Gun Game: Die letzte Stufe ist jetzt der Tomahawk statt des Messers – ein Tomahawk-Kill (Hieb oder Wurf) gewinnt. Ein Messer-Kill klaut weiterhin eine Stufe.'],
+    ['v', 'Neuigkeiten fassen Updates vom selben Tag zu einem Eintrag zusammen.']
+  ] },
   { t: 'Häuserkampf-Levels, Netcode-Upgrade & Erfolge', d: '18.12.2026', items: [
-    ['n', 'Vier Häuserkampf-Levels im Werk-Detailgrad (Leicht bis Experte): Vorstadthaus, Stadthaus & Ladenzeile, Bürokomplex und Industrie-Festung – begehbare Stockwerke, Treppenhäuser, Möbel, Fahrzeuge, Bestzeiten und Medaillen (Gold/Silber/Bronze).'],
+    ['n', 'Vier Häuserkampf-Levels (Leicht bis Experte): Vorstadthaus, Stadthaus & Ladenzeile, Bürokomplex und Industrie-Festung – mit Bestzeiten und Medaillen (Gold/Silber/Bronze).'],
     ['n', 'Steigende CQB-Mechaniken: bewegliche Schienenziele ab Level 2, gepanzerte Ziele (2 Körpertreffer oder 1 Kopfschuss) & Zeit-Ziele ab Level 3 sowie zurückschießende Gegner in Level 4 (Blendgranate betäubt, HE räumt Räume).'],
     ['v', 'Netcode deutlich verbessert: Dual-Channel-WebRTC (schneller, unzuverlässiger Kanal für 30-Hz-Snapshots ohne Head-of-Line-Blocking), adaptiver Jitter-Puffer mit Extrapolation, geduckter Hitbox-Lag-Ausgleich und Live-Telemetrie im HUD.'],
     ['n', 'Erfolge-System (28 Erfolge): Fortschritt in Kampf, Häuserkampf, Modi und Bewegung wird dauerhaft gespeichert – mit Übersichtsdialog, Fortschrittsbalken und Toast-Benachrichtigungen beim Freischalten.']
@@ -6021,18 +6139,42 @@ const NEWS = [
     ['v', 'Enterhaken überarbeitet: eigener Werfer mit Kralle und Seiltrommel, sichtbares Seil, hochziehen an Kanten, an Wänden hängen (Springen = abstoßen, C = loslassen). Molotow, Sensor und Schild sieht man jetzt in der Hand.'],
     ['n', 'Die Killcam zeigt die Waffe des Gegners in seiner Hand – mit Rückstoß, Mündungsfeuer, Zielfernrohr und Schussspuren.'],
     ['v', 'Karte Werk komplett überarbeitet: begehbare Lagerhalle mit Hochregalen und Kran, Werkstätten und Pförtnerhaus mit Fenstern, Güterzug mit begehbarem Waggon, Tanklager, Wasserturm, Portalkran, Lkw, Container und Wegweiser zu A und B.']
+  ] },
+  { t: 'Suchen & Zerstören, Duell & Killcam', d: '17.12.2026', items: [
+    ['n', 'Neuer Modus Suchen & Zerstören: Bombe legen oder entschärfen, Kaufmenü mit Geld, ein Leben pro Runde, Seitenwechsel nach 6 Runden.'],
+    ['n', 'Neuer Modus Duell: alle mit derselben Zufallswaffe, ein Leben, wer zuerst 5 Runden gewinnt.'],
+    ['n', 'Karte Werk, Killcam & Zuschauen, Minikarte und Kartenabstimmung am Rundenende.'],
+    ['n', 'Kugeln gehen durch dünne Wände (Wallbang). Neue Werkzeuge: Molotow, Alarm-Sensor, Schutzschild und Enterhaken.'],
+    ['v', 'Einstellungen für Fadenkreuz, Empfindlichkeit beim Zielen und freie Tastenbelegung; Lag-Ausgleich für Treffer.']
+  ] },
+  { t: 'Schießstand-Parcours', d: '12.12.2026', items: [
+    ['n', 'Schießstand mit Hüpf-Parkour und Übungshaus (Klappziele rot/blau, Zeit, Kopftreffer-Bonus, Rekord).'],
+    ['v', 'Claymores und Panzerminen lassen sich anschießen (Kettenreaktionen).']
   ] }
 ];
+function newsDay(d) { const q = String(d).split('.').map(Number); return Date.UTC(q[2], q[1] - 1, q[0]) / 864e5; }
+function newsBundles() {
+  const out = [];
+  for (const u of NEWS) { // NEWS ist nach Datum absteigend sortiert
+    const day = newsDay(u.d), B = out[out.length - 1];
+    if (B && B.from - day <= NEWS_BUNDLE_DAYS) { B.list.push(u); B.from = day; B.d0 = u.d; }
+    else out.push({ list: [u], from: day, d0: u.d, d1: u.d });
+  }
+  return out;
+}
 function renderNews() {
   const el = $('news'); if (!el) return;
   el.textContent = '';
   mk('h2', '', 'Neuigkeiten', el);
-  NEWS.slice(0, 2).forEach((u, i) => {
+  newsBundles().slice(0, NEWS_SHOW).forEach((B, i) => {
     const box = mk('div', 'upd', '', el), h = mk('div', 'uhead', '', box);
-    mk('b', '', u.t, h); if (i === 0) mk('span', 'new', 'NEU', h);
-    mk('div', 'date', 'Update vom ' + u.d, box);
+    mk('b', '', B.list.map(u => u.t).join(' · '), h); // Titel des Bündels: Einzeltitel, neuestes zuerst if (i === 0) mk('span', 'new', 'NEU', h);
+    mk('div', 'date', (B.d0 === B.d1 ? 'Update vom ' + B.d1 : 'Updates vom ' + B.d0.slice(0, 6) + ' bis ' + B.d1) + (B.list.length > 1 ? ' · ' + B.list.length + ' Updates zusammengefasst' : ''), box);
     const ul = mk('ul', '', '', box);
-    for (const [k, txt] of u.items) { const li = mk('li', '', '', ul); mk('i', k, k === 'n' ? 'Neu' : k === 'v' ? 'Besser' : 'Behoben', li); mk('span', '', txt, li); }
+    // Einträge nach Art sortiert (Neu, Besser, Behoben), innerhalb einer Art das neueste Update zuerst
+    const items = [];
+    for (const k of ['n', 'v', 'f']) for (const u of B.list) for (const it of u.items) if (it[0] === k) items.push(it);
+    for (const [k, txt] of items) { const li = mk('li', '', '', ul); mk('i', k, k === 'n' ? 'Neu' : k === 'v' ? 'Besser' : 'Behoben', li); mk('span', '', txt, li); }
   });
 }
 renderNews();

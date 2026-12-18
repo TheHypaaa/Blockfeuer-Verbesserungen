@@ -120,7 +120,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     else if (p.loNext) p.lo = p.loNext;
     p.p = [s[0], s[1], s[2]];
     p.yaw = Math.atan2(s[0], s[2]); p.pitch = 0; p.fl = 0; p.slot = 0;
-    p.hp = 100; p.maxHp = 100; p.jugg = false; p.missile = null; p.alive = true; p.ready = false; p.protUntil = now() + PROTECT_MS; p.hist = []; p.sa = null; p.sSeq = 0;
+    p.hp = 100; p.maxHp = 100; p.jugg = false; p.missile = null; p.alive = true; p.ready = false; p.protUntil = now() + PROTECT_MS; p.hist = []; p.sa = null; p.sSeq = 0; p.tomaOut = 0;
     if (!zMode() || !p.zNades) p.nades = S.MODES[mode].arch ? { he: 0, flash: 0, smoke: 0 } : mode === 'cqb' ? { he: 2, flash: 2, smoke: 1 } : { he: 1, flash: 1, smoke: zMode() ? 0 : 1 };
     if (zMode()) p.zNades = true;
     const tk = S.toolOf(mode, p.lo); p.toolN = tk ? S.TOOLS[tk].count : 0; if (p.veh) leaveVeh(p); p.veh = null;
@@ -167,8 +167,9 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
       attacker.kills++;
       if (mode === 'gungame') {
         const fin = attacker.lvl >= FINAL;
-        if (wkey === 'knife') {
-          if (fin) win = true; else { attacker.lvl++; attacker.prog = 0; }
+        if (fin && wkey === LADDER[FINAL]) win = true; // letzte Stufe: Tomahawk-Kill (Hieb oder Wurf) gewinnt
+        else if (wkey === 'knife') {
+          if (!fin) { attacker.lvl++; attacker.prog = 0; }
           if (victim.lvl > 0) victim.lvl--;            // Messer-Kill klaut dem Opfer eine Stufe
           victim.prog = 0;
         } else if (!fin && ++attacker.prog >= KPL) { attacker.lvl++; attacker.prog = 0; }
@@ -348,6 +349,20 @@ function voteOpts() {
           broadcast({ t: 'shot', id: pl.id, e: [], w: key, s: 0, a: { o: o.map(r2), v, rk: 1 } }, pl);
           return;
         }
+        if (key === 'tomahawk') { // Tomahawk: Wurf wie ein Pfeil (Treffer per 'ahit'), danach erst nach Aufheben oder throwBack s wieder verfügbar
+          const out = pl.tomaOut && t - pl.tomaOut < w.throwBack * 1000;
+          if (m.a) {
+            if (out || !vec(m.a.v)) return;
+            const v = m.a.v.map(r2), sp = Math.hypot(v[0], v[1], v[2]);
+            if (sp > w.throwV * 1.05 || sp < 5) return;
+            pl.tomaOut = t;
+            pl.arrows = pl.arrows || new Map(); pl.arrows.set(m.a.id | 0, { t, o: o.map(r2), v, k: 1, sk: '', toma: 1 });
+            while (pl.arrows.size > 16) pl.arrows.delete(pl.arrows.keys().next().value);
+            broadcast({ t: 'shot', id: pl.id, e: [], w: key, s: 0, a: { o: o.map(r2), v, tk: 1 } }, pl);
+            return;
+          }
+          if (out) return; // ohne Tomahawk in der Hand kein Hieb
+        }
         if (w.cls === 'bow') { // Pfeil: Abschuss merken, Treffer kommen später per 'ahit' (Spezialpfeile: Einschlag per 'aland')
           if (!m.a || !vec(m.a.v)) return;
           const v = m.a.v.map(r2), sp = Math.hypot(v[0], v[1], v[2]);
@@ -437,13 +452,13 @@ function voteOpts() {
         const A = pl.arrows.get(m.a | 0); if (!A) return;
         pl.arrows.delete(m.a | 0);
         const age = (t - A.t) / 1000; if (age > 6) return;
-        const w = WEAPONS.bow, h = m.hits[0];
+        const w = A.toma ? WEAPONS.tomahawk : WEAPONS.bow, h = m.hits[0], wk = A.toma ? 'tomahawk' : 'bow';
         if (!h || !vec(h.p)) return;
         const vh = Math.hypot(A.v[0], A.v[2]) || 1e-3, hd = Math.hypot(h.p[0] - A.o[0], h.p[2] - A.o[2]), tau = hd / vh;
         if (tau > age + 0.6) return;
-        const ey = A.o[1] + A.v[1] * tau - 0.5 * S.ARROW_G * tau * tau;
+        const ey = A.o[1] + A.v[1] * tau - 0.5 * (A.toma ? w.throwG : S.ARROW_G) * tau * tau;
         if (Math.abs(ey - h.p[1]) > 1.6) return;
-        const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1, dmg = w.dmg * (0.3 + 0.7 * A.k) * S.zoneMult(w, zone) * (A.mul || 1);
+        const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1, dmg = A.toma ? w.throwDmg * S.zoneMult(w, zone) : w.dmg * (0.3 + 0.7 * A.k) * S.zoneMult(w, zone) * (A.mul || 1);
         if (A.sk === 'boom') { arrowBoom(pl, h.p); return; } // Volltreffer mit Explosivpfeil: Explosion am Ziel
         if (A.sk === 'fire') arrowFire(pl, h.p);
         if (h.gid) {
@@ -462,9 +477,10 @@ function voteOpts() {
         if (!tg || !tg.alive || tg === pl) return;
         const idly = num(m.idly) ? Math.max(40, Math.min(200, m.idly)) : 90;
         if (!hitPlausible(tg, h.p, t - Math.min(420, (pl.ping || 50) / 2 + idly), pl.ping || 50)) return;
-        applyDamage(tg, pl, dmg, 'bow', zone, A.o);
+        applyDamage(tg, pl, dmg, wk, zone, A.o);
         break;
       }
+      case 'tpick': pl.tomaOut = 0; break; // Tomahawk aufgehoben
       case 'kuse': { // Belohnung einsetzen
         if (!pl.alive || state !== 'play' || !pl.ks || !pl.ks.length) return;
         const k = String(m.k || ''), i = pl.ks.lastIndexOf(k); if (i < 0) return;
@@ -1249,7 +1265,14 @@ function voteOpts() {
       if (S.MODES[mode].arch) b.slot = sword ? 1 : 0;
       b.bact = 0; // im Gefecht wird nicht gelegt/entschärft
       if (w.melee || sword) {
-        const mk = sword ? 'sword' : 'knife', mw = WEAPONS[mk], reach = sword ? 2.6 : 1.9;
+        const mk = sword ? 'sword' : key === 'tomahawk' ? 'tomahawk' : 'knife', mw = WEAPONS[mk], reach = sword ? 2.6 : mk === 'tomahawk' ? 2.2 : 1.9;
+        if (mk === 'tomahawk' && d > 4 && d < 17 && t >= ai.nextFire && !(b.tomaOut && t - b.tomaOut < 4500) && off < 0.25 && S.losClear([b.p[0], b.p[1] + PLAYER.EYE, b.p[2]], [tg.p[0], tg.p[1] + 1.1, tg.p[2]])) {
+          // Wurf: sichtbare Flugbahn für alle, Treffer nach Bot-Stärke
+          b.tomaOut = t; ai.nextFire = t + 900; b.protUntil = 0;
+          const o = [b.p[0], b.p[1] + PLAYER.EYE, b.p[2]], sp = mw.throwV * 0.9, tau = d / sp, vy = ((tg.p[1] + 1.1) - o[1] + 0.5 * mw.throwG * tau * tau) / tau;
+          broadcast({ t: 'shot', id: b.id, e: [], w: mk, s: 0, a: { o: o.map(r2), v: [r2(dx / d * sp), r2(vy), r2(dz / d * sp)], tk: 1 } });
+          if (Math.random() < 0.3 + 0.15 * botSkill) applyDamage(tg, b, mw.throwDmg, mk, 1, o);
+        }
         if (d > reach - 0.4) { if (!botMove(b, tg.p[0], tg.p[2], speed, dt)) chase(b, tg, t, speed, dt, true); }
         if (d < reach && Math.abs(tg.p[1] - b.p[1]) < 1.6 && t >= ai.nextFire) {
           ai.nextFire = t + 60000 / mw.rpm * rnd(1.1, 1.5);
