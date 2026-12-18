@@ -6118,6 +6118,12 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Zwei neue Häuserkampf-Levels: Hotel & Frachtschiff', d: '18.12.2026', items: [
+    ['n', 'Häuserkampf Level 5 „Hotel Imperial“ (Experte): Vorfahrt mit Portier, Marmor-Lobby, Hotelbar, Restaurant, Hotelküche, Personaltreppe, Hotelflur mit Verbindungstür zwischen den Zimmern, Präsidentensuite und Dachterrasse.'],
+    ['n', 'Häuserkampf Level 6 „Frachtschiff Nordstern“ (neue Stufe Elite ★★★★★): Über die Gangway aufs Vorschiff, durch die Ladeluke in den Laderaum, durchs Schott in den Maschinenraum und über Kombüse, Messe und Kabinendeck bis auf die Brücke.'],
+    ['n', 'Neue Erfolge „Zimmerservice“ und „Enterkommando“; „Elite-Einheit“ verlangt jetzt Gold in allen sechs Levels.'],
+    ['f', 'Bürokomplex: Ein Ziel hinter der Kantinenscheibe war nicht zu treffen – es steht jetzt im Flur.']
+  ] },
   { t: 'Tomahawk & geführte Häuserkampf-Routen', d: '18.12.2026', items: [
     ['v', 'Alle vier Häuserkampf-Levels neu gebaut: Jedes Level ist jetzt ein geführter Einsatz mit fester Raumfolge – ein Eingang, verschlossene Türen und Glasfenster statt Abkürzungen, Absperrungen außen herum.'],
     ['n', 'Wegmarkierung im Häuserkampf: Ein Pfeil zeigt den nächsten Raum, oben steht sein Name, Pfeile am Boden zeigen die Laufrichtung. „Raum geräumt ✓“, sobald alle Gegner darin getroffen sind.'],

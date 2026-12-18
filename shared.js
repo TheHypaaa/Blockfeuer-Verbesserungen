@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.18-2';
+  const VERSION = '2026.12.18-3';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -231,7 +231,7 @@
     bogen:   { n: 'Bogenschützen', d: 'Jeder gegen jeden, nur mit Jagdbogen und Langschwert – keine Granaten, keine Werkzeuge, keine Killserien. Bogen spannen = anlegen, Rechtsklick zoomt. Wer zuerst 25 Kills hat, gewinnt. Nur auf Altstadt und Wüstendorf.', limit: 25, ffa: true, arch: true, maps: ['stadt', 'wueste'] },
     zombies: { n: 'Zombies', d: 'Gemeinsam gegen Wellen von Zombies auf der Tankstelle. Kills bringen Coins – damit kauft ihr Waffen, Munition, Granaten, Medipacks und Geschütztürme (Taste B).', coop: true, map: 'tanke' },
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
-    cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in vier detaillierten Gebäuden mit steigendem Schwierigkeitsgrad.', practice: true },
+    cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
     ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
@@ -251,7 +251,15 @@
     { id: 'cqb4', num: 4, n: 'Industrie-Festung', diff: 'experte', diffN: 'Experte', stars: 4,
       d: 'Kontrollposten, Containerhof, Laderampe, Lagerhalle mit drei Hochregalgängen, Werkstatt, Maschinenhalle, Laufsteg, Kontrollraum und Leitstand.',
       features: ['33 Ziele · 9 Zivilisten', 'Gepanzert, beweglich, Zeit-Ziele', 'Gegenfeuer-Ziele (Blendgranate betäubt!)'],
-      par: { gold: 80, silver: 110, bronze: 150 } }
+      par: { gold: 80, silver: 110, bronze: 150 } },
+    { id: 'cqb5', num: 5, n: 'Hotel Imperial', diff: 'experte', diffN: 'Experte', stars: 4,
+      d: 'Vorfahrt mit Portier, Marmor-Lobby, Hotelbar, Restaurant, Hotelküche, Personalgang und Personaltreppe, Hotelflur mit Verbindungszimmern, Präsidentensuite und Dachterrasse.',
+      features: ['38 Ziele · 11 Zivilisten', 'Verbindungstür statt Flur (Brandschutztür zu)', 'Gegenfeuer in Bar, Küche und Suite'],
+      par: { gold: 88, silver: 120, bronze: 165 } },
+    { id: 'cqb6', num: 6, n: 'Frachtschiff Nordstern', diff: 'elite', diffN: 'Elite', stars: 5,
+      d: 'Über die Gangway aufs Vorschiff, durch die Ladeluke in den Laderaum, durchs Schott in den Maschinenraum und über drei Decks im Aufbau – Kombüse, Messe, Kabinen – bis auf die Brücke.',
+      features: ['32 Ziele · 8 Zivilisten', 'Vier Ebenen, steile Schiffstreppen', 'Enge Gänge, viele Gegenfeuer-Ziele'],
+      par: { gold: 85, silver: 116, bronze: 160 } }
   ];
 
   // Erfolge (Achievements): dauerhaft im Browser gespeichert, mit Fortschrittsanzeige
@@ -272,9 +280,11 @@
     { id: 'cqb_2',         cat: 'cqb',   n: 'Straßenkampf',         d: 'Schließe Häuserkampf Level 2 (Stadthaus & Ladenzeile) ab.',              icon: '🏙️', goal: 1,   stat: 'cqb2' },
     { id: 'cqb_3',         cat: 'cqb',   n: 'Büro-Einsatz',         d: 'Schließe Häuserkampf Level 3 (Bürokomplex) ab.',                         icon: '🏢', goal: 1,   stat: 'cqb3' },
     { id: 'cqb_4',         cat: 'cqb',   n: 'Sturmkommando',        d: 'Schließe Häuserkampf Level 4 (Industrie-Festung) auf Experte ab.',       icon: '🏭', goal: 1,   stat: 'cqb4' },
+    { id: 'cqb_5',         cat: 'cqb',   n: 'Zimmerservice',        d: 'Schließe Häuserkampf Level 5 (Hotel Imperial) ab.',                      icon: '🏨', goal: 1,   stat: 'cqb5' },
+    { id: 'cqb_6',         cat: 'cqb',   n: 'Enterkommando',        d: 'Schließe Häuserkampf Level 6 (Frachtschiff Nordstern) auf Elite ab.',    icon: '🚢', goal: 1,   stat: 'cqb6' },
     { id: 'cqb_clean',     cat: 'cqb',   n: 'Kein Kollateralschaden', d: 'Schließe ein Häuserkampf-Level mit 100 % Feindtreffern und 0 Zivilisten ab.', icon: '🎖️', goal: 1, stat: 'cqbClean' },
     { id: 'cqb_gold',      cat: 'cqb',   n: 'Goldstandard',         d: 'Erreiche eine Gold-Medaille in einem Häuserkampf-Level.',                icon: '🥇', goal: 1,   stat: 'cqbGold' },
-    { id: 'cqb_all_gold',  cat: 'cqb',   n: 'Elite-Einheit',        d: 'Erreiche Gold in allen vier Häuserkampf-Levels.',                        icon: '🏆', goal: 4,   stat: 'cqbGoldSet' },
+    { id: 'cqb_all_gold',  cat: 'cqb',   n: 'Elite-Einheit',        d: 'Erreiche Gold in allen sechs Häuserkampf-Levels.',                       icon: '🏆', goal: 6,   stat: 'cqbGoldSet' },
     { id: 'range_ace',     cat: 'cqb',   n: 'Stand-Ass',            d: 'Erreiche mindestens 1.500 Punkte in der Schießstand-Challenge.',         icon: '🎯', goal: 1500, stat: 'rangeBest' },
     { id: 'first_win',     cat: 'modi',  n: 'Sieger',               d: 'Gewinne eine Runde in einem beliebigen Spielmodus.',                     icon: '🏅', goal: 1,   stat: 'wins' },
     { id: 'sd_plant',      cat: 'modi',  n: 'Bombenleger',          d: 'Lege eine Bombe in Suchen & Zerstören.',                                 icon: '💣', goal: 1,   stat: 'plants' },
@@ -4335,7 +4345,7 @@
         // Teeküche
         tg(-13.1, Y1, -1.6, 7, 'h', -7.9, -4), tg(-10.0, Y1, -1.6, 7, 'c', -7.9, -4),
         // Flur West + Kantine hinter Glas
-        tg(-4.6, Y1, 0.0, 8, 'h', -6.7, -1), tg(-6.2, Y1, 2.1, 8, 'h', -6.7, -0.6), tg(-13.1, Y1, 0.0, 8, 'h', -6.7, 0),
+        tg(-4.6, Y1, 0.0, 8, 'h', -6.7, -1), tg(-8.4, Y1, 0.55, 8, 'h', -4.6, -0.6), tg(-13.1, Y1, 0.0, 8, 'h', -6.7, 0),
         // Treppenhaus
         tg(-12.6, YM, 7.2, 9, 'h', -10.1, 2.0, { ttl: 5.5 }),
         // OG-Flur
@@ -4611,6 +4621,519 @@
       env: { sun: [0.62, 0.54, -0.45], sunCol: [3.25, 2.7, 2.15], ambT: [0.32, 0.36, 0.46], ambB: [0.22, 0.2, 0.18], fog: [0.74, 0.72, 0.7], fogD: 0.008, skyZ: [0.28, 0.42, 0.68], skyH: [0.86, 0.78, 0.7], sunC: [1, 0.82, 0.56], clouds: 0.58 } };
   }
 
+  // ------------------------------------------------ CQB Level 5: Hotel Imperial (Experte)
+  // Route: Vorfahrt → Lobby → Hotelbar → Restaurant → Hotelküche → Personalgang → Personaltreppe (zweiläufig) → Hotelflur Ost
+  //        → Zimmer 205 → Zimmer 202 → Verbindungstür → Zimmer 203 → Hotelflur West (Brandschutztür zu) → Suite → Schlafzimmer → Terrasse (Ziel)
+  function buildCqb5(K) {
+    const { B, D, Q } = K, T = cqbKit(K, 505);
+    const { C, M, rr, dk, N, H, W, fq, pick, plaque, wall, slab, stair, railing, glaze, fakeWin, fakeDoor, blockBld, room, cab, books, shelfW, clut, pic, clock, ext, wtile, pipe, vpipe, arrow, tape,
+      hedge, barrier, tapeLine, bin, bench, bollard, planter, manhole, curb, rollDoor, wlamp, roadLamp, mast, crate, boxes3, car, acUnit, khouse, tree, pad, tg } = T;
+    const HX = 34, HZ = 30, Y1 = 0.06, H1 = 3.8, Y2 = 4.1, H2 = 3.0, YR = Y2 + H2, YM = (Y1 + Y2) / 2, SW = 0.14;
+    const WI = { y0: 0.9, y1: 2.3, gl: 1 }, DR = { y0: 0, y1: 2.25 };
+    const marble = [0.86, 0.84, 0.8], marbleD = [0.66, 0.6, 0.55], gold = [0.82, 0.64, 0.26], wine = [0.42, 0.12, 0.14], cream = [0.9, 0.85, 0.74], navy = [0.16, 0.2, 0.32];
+
+    // ================================================================ Boden, Straße, Nachbarn, Absperrung
+    B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, C.asph, M.asphalt);
+    D(-170, -150, 170, 150, -1.2, -0.05, C.asph, M.asphalt);
+    B(-HX - 1, -HZ - 1, HX + 1, -HZ, 0, 6, C.wall2, M.concrete); B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 6, C.wall2, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, 0, 6, C.wall2, M.concrete); B(HX, -HZ, HX + 1, HZ, 0, 6, C.wall2, M.concrete);
+    B(-HX, 8, HX, 11.6, 0, SW, C.walk, M.tiles);
+    for (let x = -HX + 0.6; x < HX; x += 0.6) D(x - 0.008, 8, x + 0.008, 11.6, SW, SW + 0.004, dk(C.walk, 0.84), M.tiles);
+    curb('x', 11.6, -HX, HX, SW, -1);
+    for (let x = -HX + 1; x < HX; x += 4.5) D(x, 14.9, x + 2.2, 15.1, 0, 0.014, C.mark, M.mark);
+    B(-HX, 18.4, HX, 21, 0, SW, C.walk, M.tiles); curb('x', 18.4, -HX, HX, SW, 1);
+    manhole(-4, 13.6, 0); manhole(9, 16.2, 0);
+    blockBld(-30, -14, -16.2, 8, 13.6, C.plasR, { faces: ['s', 'e'], gf: 1, shop: true, fh: 3.4, lit: 0.2, shu: C.woodD });
+    blockBld(16.2, -14, 30, 8, 10.2, C.plasB, { faces: ['s', 'w'], gf: 1, shop: true, fh: 3.4, lit: 0.15 });
+    blockBld(-30, 21, 30, 29, 13.6, C.plasY, { faces: ['n'], gf: 1, shop: true, fh: 3.4, lit: 0.22, box: true });
+    barrier('z', -15.8, 8.1, 18.3, 10); barrier('z', 15.8, 8.1, 18.3, 10); barrier('x', 18.3, -15.8, 15.8, 10);
+    W(-HX, 8, -15.9, 21, 0, 10); W(15.9, 8, HX, 21, 0, 10);
+    car('kk:car_police', -19.5, 14.6, Math.PI / 2 + 0.3, 2.0, 4.5, C.white); car('kk:car_police', 19.6, 14.8, -Math.PI / 2 - 0.2, 2.0, 4.5, C.white);
+    car('kk:car_taxi', 8.6, 13.4, -Math.PI / 2, 2.0, 4.4, C.yel); car('kk:car_sedan', -8.6, 13.4, Math.PI / 2, 2.0, 4.4, C.dark);
+    mast(-12, 11.3, 0); mast(12, 11.3, 0); mast(0, 18.7, Math.PI);
+    for (const x of [-14.6, -13.2, 13.2, 14.6]) bollard(x, 11.2);
+    // Vordach mit Säulen, roter Teppich, Messingpfosten, Portierpult, Gepäckwagen, Fahnen
+    D(-3.6, 8, 3.6, 12.3, 3.3, 3.5, navy, M.metal); D(-3.62, 12.25, 3.62, 12.35, 3.0, 3.55, gold, M.metal);
+    for (let x = -3.3; x <= 3.31; x += 1.1) D(x - 0.05, 8.0, x + 0.05, 12.3, 3.24, 3.3, C.lamp, M.lamp);
+    for (const x of [-3.35, 3.15]) B(x, 11.95, x + 0.2, 12.15, SW, 3.3, gold, M.metal);
+    D(-1.2, 8.0, 1.2, 11.6, SW, SW + 0.012, wine, M.plain);
+    for (const z of [8.8, 10.0, 11.2]) for (const x of [-1.5, 1.5]) { D(x - 0.04, z - 0.04, x + 0.04, z + 0.04, SW, SW + 0.95, gold, M.metal); D(x - 0.07, z - 0.07, x + 0.07, z + 0.07, SW + 0.95, SW + 1.02, gold, M.metal); }
+    for (const x of [-1.5, 1.5]) for (const [z0, z1] of [[8.8, 10.0], [10.0, 11.2]]) D(x - 0.02, z0, x + 0.02, z1, SW + 0.82, SW + 0.86, wine, M.plain);
+    B(2.4, 9.0, 3.0, 9.5, SW, SW + 1.15, C.woodD, M.wood); D(2.35, 8.95, 3.05, 9.55, SW + 1.15, SW + 1.2, gold, M.metal);
+    D(-3.0, 9.2, -2.2, 10.4, SW + 0.25, SW + 0.3, gold, M.metal); for (const x of [-2.95, -2.25]) D(x - 0.02, 9.2, x + 0.02, 9.24, SW, SW + 1.7, gold, M.metal);
+    for (const [x, c] of [[-2.8, C.cB], [-2.45, C.dark], [-2.6, C.cR]]) D(x - 0.15, 9.4, x + 0.15, 10.1, SW + 0.3, SW + 0.75, c, M.plain);
+    for (const x of [-7, -5.8, 5.8, 7]) { D(x - 0.04, 8.0, x + 0.04, 8.9, 5.6, 5.68, C.steel, M.metal); D(x - 0.02, 8.86, x + 0.02, 8.9, 4.0, 5.68, C.steel, M.metal); D(x - 0.02, 8.9, x + 0.02, 9.0, 4.2, 5.6, pick([C.red, C.cB, C.white, gold]), M.paint); }
+    for (const [x0, x1] of [[-14.8, -9.6], [9.6, 14.8]]) planter(x0, 8.3, x1, 9.1, 0.6, 'nt:Bush_1');
+
+    // ================================================================ Hotel (x −16..16, z −10..8)
+    B(-16, -10, 16, 8, 0, Y1, marble, M.tiles);
+    const ex = { fr: C.dark, dc: gold, dl: C.woodD, ins: -1, cur: wine, band: [{ s: 1, c: marbleD, h: 0.7, m: M.concrete }] };
+    // Erdgeschoss außen
+    wall('x', 7.7, 8, -16, 16, 0, H1, [{ a: -14.6, b: -12.4, y0: 0.6, y1: 3.1, gl: 1 }, { a: -10.4, b: -8.2, y0: 0.6, y1: 3.1, gl: 1 }, { a: -5.2, b: -2.0, y0: 0.4, y1: 3.2, gl: 1 },
+      { a: -1.1, b: -0.02, y0: 0, y1: 2.7, lf: { h: 0, s: -1 } }, { a: 0.02, b: 1.1, y0: 0, y1: 2.7, lf: { h: 1, s: -1 } }, { a: 2.0, b: 5.2, y0: 0.4, y1: 3.2, gl: 1 }, { a: 8.2, b: 10.4, y0: 0.6, y1: 3.1, gl: 1 }, { a: 12.4, b: 14.6, y0: 0.6, y1: 3.1, gl: 1 }],
+      marbleD, M.concrete, ex);
+    wall('x', -10, -9.7, -16, 16, 0, H1, [{ a: -14.0, b: -11.0, ...WI }, { a: -8.0, b: -5.0, ...WI }, { a: 1.0, b: 3.4, y0: 1.2, y1: 2.3, gl: 1 }, { a: 11.0, b: 13.0, y0: 1.3, y1: 2.3, gl: 1 }], marbleD, M.concrete, { fr: C.dark, ins: 1 });
+    wall('z', -16, -15.7, -9.7, 7.7, 0, H1, [], marbleD, M.concrete); wall('z', 15.7, 16, -9.7, 7.7, 0, H1, [], marbleD, M.concrete);
+    // Erdgeschoss innen
+    wall('z', -6.08, -5.92, -0.92, 7.7, 0, H1, [{ a: 2.0, b: 5.0, y0: 0, y1: 2.9 }], cream, M.plaster, { dc: gold });                 // Lobby | Bar (Bogen)
+    wall('z', 5.92, 6.08, -0.92, 7.7, 0, H1, [], cream, M.plaster);
+    fakeDoor('z', 5.92, -1, 4.6, 5.6, Y1, 2.25, C.woodD); plaque('GEPAECK', 'z', 5.92, -1, 5.1, Y1 + 2.65, 0.035, C.dark, gold);
+    wall('x', -1.08, -0.92, -15.7, 15.7, 0, H1, [{ a: -11.8, b: -10.6, ...DR, lf: { h: 0, s: -1 } }, { a: 12.0, b: 13.0, ...DR, lf: { h: 1, s: 1 } }], cream, M.plaster, { dc: gold });
+    wall('z', -2.08, -1.92, -9.7, -1.08, 0, H1, [{ a: -7.2, b: -6.0, ...DR, lf: { h: 0, s: 1 } }], C.tileW, M.tiles);                 // Restaurant | Küche
+    wall('z', 8.92, 9.08, -9.7, -1.08, 0, H1, [{ a: -3.0, b: -2.0, ...DR, lf: { h: 1, s: 1 } }], C.tileW, M.tiles);                    // Küche | Personalgang
+    wall('x', -6.58, -6.42, 5.5, 8.92, 0, H1, [], C.steel, M.metal); wall('z', 5.42, 5.58, -9.7, -6.5, 0, H1, [{ a: -8.4, b: -7.4, ...DR, shut: 1, lk: 1 }], C.steel, M.metal, { dl: C.steel }); // Kühlraum
+    wall('z', 10.92, 11.08, -0.92, 7.7, 0, H1, [], C.wall, M.concrete);                                                                 // Gepäckraum | Treppenhaus
+    // Personaltreppe (zweiläufig)
+    stair(13.6, 1.2, 15.7, 5.2, Y1, YM, 's', 8, C.wall2, M.concrete, { railL: true, nose: C.yel });
+    B(11.08, 5.2, 15.7, 7.7, Y1, YM, C.wall2, M.concrete);
+    stair(11.08, 1.2, 13.3, 5.2, YM, Y2, 'n', 8, C.wall2, M.concrete, { railR: true, nose: C.yel });
+    B(13.3, 1.2, 13.6, 5.2, Y1, Y2 + 1.0, C.wall, M.concrete);
+    // Decke EG
+    slab(-16, -10, 16, 8, H1, Y2, [{ x0: 11.08, z0: 1.2, x1: 15.7, z1: 7.7 }], cream, M.plaster);
+    railing('x', 1.2, 13.6, 15.7, Y2, 1.05, C.dark);
+    // Obergeschoss außen
+    const ex2 = { fr: C.white, ins: -1, cur: wine, shu: navy };
+    wall('x', 7.7, 8, -16, 16, Y2, H2, [{ a: -15.0, b: -13.8, ...WI }, { a: -12.6, b: -11.4, ...DR, lf: { h: 0, s: -1 } }, { a: -9.6, b: -8.4, ...WI }, { a: -5.2, b: -3.4, ...WI }, { a: 1.2, b: 2.6, ...WI }, { a: 6.8, b: 8.2, ...WI }, { a: 13.4, b: 14.6, ...WI }], cream, M.plaster, ex2);
+    wall('x', -10, -9.7, -16, 16, Y2, H2, [{ a: -14.6, b: -13.2, ...WI }, { a: -8.4, b: -7.6, y0: 1.4, y1: 2.3, gl: 1 }, { a: -4.6, b: -3.2, ...WI }, { a: 1.2, b: 2.6, ...WI }, { a: 7.2, b: 8.6, ...WI }], cream, M.plaster, { ins: 1, cur: wine, shu: navy });
+    wall('z', -16, -15.7, -9.7, 7.7, Y2, H2, [{ a: -6.0, b: -4.6, ...WI }, { a: 3.0, b: 4.4, ...WI }], cream, M.plaster, { ins: 1, cur: wine });
+    wall('z', 15.7, 16, -9.7, 7.7, Y2, H2, [{ a: -6.0, b: -4.6, ...WI }], cream, M.plaster, { ins: -1 });
+    // Obergeschoss innen: Flur (z −0,92..0,92), Zimmer nördlich und südlich, Brandschutztür bei x = −1, Suite im Westen
+    wall('x', -1.08, -0.92, -7.08, 11.08, Y2, H2, [{ a: 2.6, b: 3.5, ...DR, lf: { h: 0, s: -1 } }, { a: -4.6, b: -3.7, ...DR, lf: { h: 1, s: -1 } }, { a: 7.6, b: 8.5, ...DR, shut: 1 }], cream, M.plaster, { dc: C.white });
+    wall('x', 0.92, 1.08, -7.08, 11.08, Y2, H2, [{ a: 2.6, b: 3.5, ...DR, lf: { h: 1, s: 1 } }, { a: -4.6, b: -3.7, ...DR, shut: 1 }, { a: 7.6, b: 8.5, ...DR, shut: 1 }], cream, M.plaster, { dc: C.white });
+    wall('z', -1.08, -0.92, -9.7, 7.7, Y2, H2, [{ a: -3.2, b: -2.3, ...DR, lf: { h: 1, s: -1 } }, { a: -0.75, b: 0.75, y0: 0, y1: 2.3, shut: 1, gl0: 1 }], cream, M.plaster, { dl: C.red }); // Verbindungstür 202|203, Brandschutztür
+    wall('z', 4.92, 5.08, -9.7, -1.08, Y2, H2, [], cream, M.plaster); wall('z', 4.92, 5.08, 1.08, 7.7, Y2, H2, [], cream, M.plaster);
+    wall('z', 10.92, 11.08, -9.7, -0.92, Y2, H2, [], cream, M.plaster); wall('z', 10.92, 11.08, 1.2, 7.7, Y2, H2, [], C.wall, M.concrete);
+    wall('z', -7.08, -6.92, -9.7, 7.7, Y2, H2, [{ a: -0.5, b: 0.5, ...DR, lf: { h: 0, s: -1 } }], cream, M.plaster, { dl: C.woodD, dc: gold });   // Suite-Eingang
+    wall('x', -2.08, -1.92, -15.7, -7.08, Y2, H2, [{ a: -11.4, b: -10.4, ...DR, lf: { h: 0, s: -1 } }], cream, M.plaster);                    // Suite | Schlafzimmer
+    wall('z', -9.08, -8.92, -9.7, -2.08, Y2, H2, [{ a: -4.4, b: -3.5, ...DR, lf: { h: 1, s: 1 } }], cream, M.plaster);                     // Schlafzimmer | Bad
+    // Dach, Attika, Haustechnik, Leuchtschrift
+    slab(-16, -10, 16, 8, YR, YR + 0.3, [], C.roof, M.concrete);
+    B(-16.2, 7.8, 16.2, 8.2, YR + 0.3, YR + 1.0, cream, M.plaster); B(-16.2, -10.2, 16.2, -9.8, YR + 0.3, YR + 1.0, cream, M.plaster);
+    B(-16.2, -9.8, -15.8, 7.8, YR + 0.3, YR + 1.0, cream, M.plaster); B(15.8, -9.8, 16.2, 7.8, YR + 0.3, YR + 1.0, cream, M.plaster);
+    for (const [x, z] of [[-10, -6], [-6, -6], [6, -6], [10, -6], [8, 3]]) acUnit(x, z, YR + 0.3);
+    D(-6.4, 7.6, 6.4, 7.8, YR + 1.0, YR + 2.2, C.dark, M.metal); plaque('HOTEL IMPERIAL', 'x', 7.8, 1, 0, YR + 2.0, 0.11, null, gold);
+    // Fassade: Gesimse, Lisenen, Wandlampen, Balkonbrüstungen vor den OG-Fenstern
+    D(-16.1, 8.0, 16.1, 8.22, H1 - 0.1, Y2 + 0.12, gold, M.metal); D(-16.1, 8.0, 16.1, 8.25, YR - 0.15, YR + 0.3, C.trim, M.concrete);
+    for (const x of [-15.9, -11.0, -6.6, 6.6, 11.0, 15.9]) D(x - 0.18, 8.0, x + 0.18, 8.18, 0, YR + 0.3, marbleD, M.concrete);
+    for (const [a, b] of [[-15.0, -13.8], [-9.6, -8.4], [-5.2, -3.4], [1.2, 2.6], [6.8, 8.2], [13.4, 14.6]]) { D(a - 0.25, 8.0, b + 0.25, 8.55, Y2 - 0.08, Y2, cream, M.concrete); for (let x = a - 0.2; x <= b + 0.21; x += 0.12) D(x - 0.012, 8.48, x + 0.012, 8.52, Y2, Y2 + 0.9, C.dark, M.metal); D(a - 0.25, 8.46, b + 0.25, 8.54, Y2 + 0.88, Y2 + 0.94, C.dark, M.metal); }
+    for (const x of [-6.0, 6.0]) wlamp(x, 8.0, 2.6, 0, 1);
+    // Suite-Terrasse (Ziel) über der Bar
+    B(-15.5, 8.0, -8.5, 10.6, Y2 - 0.25, Y2, C.pad2, M.concrete); D(-15.55, 8.0, -8.45, 10.65, Y2 - 0.35, Y2 - 0.25, C.trim, M.concrete);
+    for (let x = -15.3; x < -8.5; x += 0.5) D(x, 8.0, x + 0.012, 10.6, Y2, Y2 + 0.004, dk(C.pad2, 0.8), M.concrete);
+    railing('x', 10.55, -15.5, -8.5, Y2, 1.05, gold, true); railing('z', -15.45, 8.0, 10.6, Y2, 1.05, gold, true); railing('z', -8.55, 8.0, 10.6, Y2, 1.05, gold, true);
+    W(-15.6, 10.5, -8.4, 10.7, Y2, Y2 + 4); W(-15.6, 8.0, -15.4, 10.7, Y2, Y2 + 4); W(-8.6, 8.0, -8.4, 10.7, Y2, Y2 + 4);
+    for (const x of [-15.3, -8.7]) B(x - 0.1, 10.3, x + 0.1, 10.5, 0, Y2 - 0.25, marbleD, M.concrete);
+
+    // ================================================================ Einrichtung Erdgeschoss
+    // --- Lobby (Zone 1)
+    room(-5.92, -0.92, 5.92, 7.7, Y1, H1 - Y1, { fl: 'tile', flc: marble, ts: 1.0, gap: { s: [[-1.1, 1.1]], w: [[2.0, 5.0]] }, lampK: 'hang', lampC: gold, lamps: [[-2.6, 3.4], [2.6, 3.4]], sk: marbleD, corc: gold });
+    for (let x = -5.4; x < 5.9; x += 1.0) for (let z = -0.42; z < 7.7; z += 1.0) if ((Math.round(x + 5.4) + Math.round(z + 0.42)) % 2) D(x, z, x + 1.0, z + 1.0, Y1 + 0.005, Y1 + 0.007, marbleD, M.tiles);
+    D(-1.4, 0.6, 1.4, 7.6, Y1 + 0.009, Y1 + 0.016, wine, M.plain); D(-1.3, 0.7, 1.3, 7.5, Y1 + 0.016, Y1 + 0.018, gold, M.plain); D(-1.2, 0.8, 1.2, 7.4, Y1 + 0.018, Y1 + 0.02, wine, M.plain);
+    for (const [x, z] of [[-3.6, 2.2], [3.6, 2.2], [-3.6, 5.4], [3.6, 5.4]]) { B(x - 0.28, z - 0.28, x + 0.28, z + 0.28, Y1, H1, marble, M.tiles); D(x - 0.36, z - 0.36, x + 0.36, z + 0.36, Y1, Y1 + 0.3, marbleD, M.tiles); D(x - 0.36, z - 0.36, x + 0.36, z + 0.36, H1 - 0.3, H1, gold, M.metal); }
+    D(-0.7, 2.7, 0.7, 4.1, H1 - 1.2, H1 - 0.2, gold, M.metal); D(-0.6, 2.8, 0.6, 4.0, H1 - 1.25, H1 - 1.2, C.lamp, M.lamp);   // Kronleuchter
+    B(3.9, 0.0, 5.6, 0.7, Y1, Y1 + 1.15, C.woodD, M.wood); B(3.9, 0.7, 4.6, 3.6, Y1, Y1 + 1.15, C.woodD, M.wood); D(3.85, -0.05, 5.65, 3.65, Y1 + 1.15, Y1 + 1.2, marble, M.tiles);
+    D(3.86, 0.7, 3.9, 3.6, Y1 + 0.2, Y1 + 0.95, gold, M.metal); Q('fu:computerScreen', 4.25, 1.4, -Math.PI / 2, 0.34, { y: Y1 + 1.2 }); D(4.2, 2.6, 4.4, 2.8, Y1 + 1.2, Y1 + 1.3, gold, M.metal);
+    fq('z', 5.92, -1, 0.2, 3.4, 0, 0.12, Y1 + 1.5, Y1 + 2.9, C.woodD, M.wood); for (let z = 0.3; z < 3.3; z += 0.2) for (let y = 1.6; y < 2.8; y += 0.3) fq('z', 5.8, -1, z, z + 0.14, 0, 0.02, Y1 + y, Y1 + y + 0.2, C.dark, M.wood); // Schlüsselfächer
+    for (const x of [-3.2, 3.2]) { fq('x', -0.92, 1, x - 0.6, x + 0.6, 0, 0.03, Y1, Y1 + 2.4, gold, M.metal); fq('x', -0.92, 1, x - 0.01, x + 0.01, 0.03, 0.035, Y1, Y1 + 2.4, C.dark, M.metal); fq('x', -0.92, 1, x - 0.12, x + 0.12, 0, 0.04, Y1 + 2.5, Y1 + 2.65, C.ledG, M.lamp); }
+    for (const [x, z, r] of [[-4.8, 3.8, Math.PI / 2], [-4.8, 6.0, Math.PI / 2]]) { H(x - 0.5, z - 0.8, x + 0.5, z + 0.8, Y1, Y1 + 0.8, navy, M.plain); Q('fu:loungeSofa', x, z, r, [1.6, 0.8, 0.95], { y: Y1 }); }
+    H(-3.6, 4.4, -2.8, 5.4, Y1, Y1 + 0.42, C.woodD, M.wood); Q('fu:tableCoffee', -3.2, 4.9, 0, [0.8, 0.42, 1.0], { y: Y1 }); clut(-3.5, 4.5, -2.9, 5.3, Y1 + 0.43, 3);
+    for (const [x, z] of [[-5.4, 0.0], [5.4, 7.2], [-5.4, 7.2], [2.0, 7.2]]) Q('fu:pottedPlant', x, z, 0, 1.4, { y: Y1 });
+    H(1.8, 5.8, 2.6, 6.8, Y1, Y1 + 1.6, gold, M.metal); D(1.8, 5.8, 2.6, 6.8, Y1 + 0.2, Y1 + 0.26, gold, M.metal); for (const x of [1.85, 2.55]) D(x - 0.02, 5.8, x + 0.02, 5.84, Y1, Y1 + 1.6, gold, M.metal); D(1.9, 6.0, 2.5, 6.6, Y1 + 0.26, Y1 + 0.8, C.cB, M.plain); // Gepäckwagen
+    pic('x', -0.92, 1, -5.6, -4.4, Y1 + 1.4, Y1 + 2.4, C.cY); pic('z', -5.92, 1, 0.0, 1.6, Y1 + 1.4, Y1 + 2.5, C.cB);
+    // --- Hotelbar (Zone 2)
+    room(-15.7, -0.92, -6.08, 7.7, Y1, H1 - Y1, { fl: 'parq', flc: C.woodF2, gap: { e: [[2.0, 5.0]], n: [[-11.8, -10.6]] }, lampK: 'hang', lampC: gold, lamps: [[-14.0, 2.5], [-14.0, 5.0], [-10, 3.5], [-8, 6]], corc: gold });
+    cab('z', 1, -14.05, 4.0, 5.0, 0.7, 1.1, Y1, C.woodD, { n: 6, noH: true, top: C.dark });
+    D(-13.71, 1.5, -13.68, 6.5, Y1 + 0.15, Y1 + 0.2, gold, M.metal);
+    for (const y of [1.3, 1.75, 2.2]) { fq('z', -15.7, 1, 1.0, 7.0, 0, 0.3, Y1 + y, Y1 + y + 0.03, C.glassL, M.glass); for (let z = 1.1; z < 6.9; z += 0.13) if (rr(0, 1) < 0.85) fq('z', -15.7, 1, z, z + 0.07, 0.06, 0.14, Y1 + y + 0.03, Y1 + y + rr(0.2, 0.34), pick([C.green, C.cO, C.glassL, C.white, wine, gold]), M.glass); }
+    fq('z', -15.7, 1, 1.0, 7.0, 0, 0.02, Y1 + 1.25, Y1 + 2.6, C.glassL, M.glass);
+    for (let z = 1.8; z < 6.4; z += 0.9) { D(-13.25, z - 0.2, -12.85, z + 0.2, Y1 + 0.72, Y1 + 0.78, wine, M.plain); D(-13.07, z - 0.03, -13.03, z + 0.03, Y1, Y1 + 0.72, gold, M.metal); }
+    for (const [x, z] of [[-9.4, 5.6], [-7.4, 6.6], [-11.2, 6.4]]) { H(x - 0.45, z - 0.45, x + 0.45, z + 0.45, Y1, Y1 + 0.76, C.woodD, M.wood); Q('fu:tableRound', x, z, 0, [0.9, 0.76, 0.9], { y: Y1 }); Q('fu:chairCushion', x - 0.8, z, Math.PI / 2, 0.82, { y: Y1 }); Q('fu:chairCushion', x + 0.8, z, -Math.PI / 2, 0.82, { y: Y1 }); clut(x - 0.3, z - 0.3, x + 0.3, z + 0.3, Y1 + 0.76, 2); }
+    B(-8.6, 0.0, -6.6, 1.5, Y1, Y1 + 1.0, C.blk, M.wood); D(-8.6, 0.0, -6.6, 0.25, Y1 + 1.0, Y1 + 1.35, C.blk, M.wood); for (let x = -8.5; x < -6.7; x += 0.08) D(x, 1.45, x + 0.05, 1.52, Y1 + 0.75, Y1 + 0.8, C.white, M.paint); // Flügel
+    pic('x', 7.7, -1, -13.8, -12.6, Y1 + 1.4, Y1 + 2.4); clock('x', -0.92, 1, -8.4, Y1 + 2.5);
+    plaque('BAR', 'x', -0.92, 1, -14.0, Y1 + 3.1, 0.09, null, gold);
+    // --- Restaurant (Zone 3)
+    room(-15.7, -9.7, -2.08, -1.08, Y1, H1 - Y1, { fl: 'parqx', flc: C.woodF, gap: { s: [[-11.8, -10.6]], e: [[-7.2, -6.0]] }, lampK: 'hang', lampC: C.white, lamps: [[-13, -4], [-9, -4], [-5, -4], [-13, -7.5], [-9, -7.5], [-5, -7.5]], corc: gold });
+    for (const x of [-13.0, -9.0, -5.0]) for (const z of [-3.8, -7.2]) {
+      H(x - 0.6, z - 0.45, x + 0.6, z + 0.45, Y1, Y1 + 0.76, C.white, M.plain); Q('fu:table', x, z, 0, [1.2, 0.76, 0.9], { y: Y1 }); D(x - 0.62, z - 0.47, x + 0.62, z + 0.47, Y1 + 0.76, Y1 + 0.77, C.white, M.plain);
+      for (const s of [-1, 1]) Q('fu:chairCushion', x, z + s * 0.75, s > 0 ? Math.PI : 0, 0.82, { y: Y1 });
+      clut(x - 0.5, z - 0.35, x + 0.5, z + 0.35, Y1 + 0.77, 4); D(x - 0.04, z - 0.04, x + 0.04, z + 0.04, Y1 + 0.77, Y1 + 1.0, C.lamp, M.lamp);
+    }
+    cab('x', 1, -10.0, -9.38, 5.0, 0.62, 0.92, Y1, C.woodD, { n: 6, top: marble }); for (let x = -12.2; x < -7.9; x += 0.6) { D(x, -9.5, x + 0.45, -9.2, Y1 + 0.96, Y1 + 1.06, C.steel, M.metal); }
+    for (const [x, z] of [[-15.2, -1.5], [-2.6, -9.2], [-15.2, -9.2]]) Q('fu:pottedPlant', x, z, 0, 1.2, { y: Y1 });
+    for (const a of [-14.6, -10.6]) pic('x', -1.08, -1, a, a + 1.4, Y1 + 1.4, Y1 + 2.4);
+    // --- Hotelküche (Zone 4)
+    room(-1.92, -9.7, 8.92, -1.08, Y1, H1 - Y1, { fl: 'tile', flc: C.cR, ts: 0.3, gap: { w: [[-7.2, -6.0]], e: [[-3.0, -2.0]] }, lampK: 'tube', lamps: [[1, -4.4], [4, -4.4], [1, -8], [4, -3]], vent: true });
+    wtile('x', -9.7, 1, -1.92, 5.42, Y1, 1.9, C.tileW); wtile('x', -1.08, -1, -1.92, 8.92, Y1, 1.9, C.tileW);
+    for (const [x, k] of [[-1.4, 0], [-0.3, 1], [0.9, 1], [2.1, 2], [3.2, 0], [4.4, 0]]) {
+      if (k === 1) { cab('x', 1, x, -9.35, 1.1, 0.7, 0.9, Y1, C.dark, { n: 1, noH: true, top: C.dark, m: M.metal }); for (const ox of [-0.25, 0.25]) for (const oz of [-9.5, -9.15]) D(x + ox - 0.11, oz - 0.11, x + ox + 0.11, oz + 0.11, Y1 + 0.94, Y1 + 0.95, C.blk, M.metal); }
+      else if (k === 2) { cab('x', 1, x, -9.35, 1.1, 0.7, 0.9, Y1, C.steel, { n: 2, top: C.steel, m: M.metal }); D(x - 0.35, -9.55, x + 0.35, -9.1, Y1 + 0.9, Y1 + 0.93, C.metal, M.metal); }
+      else cab('x', 1, x, -9.35, 1.1, 0.7, 0.9, Y1, C.steel, { n: 2, dr: 0.18, top: C.steel, m: M.metal });
+    }
+    D(-0.9, -9.7, 1.5, -8.9, Y1 + 1.95, Y1 + 2.4, C.steel, M.metal); D(-0.7, -9.6, 1.3, -9.0, Y1 + 2.4, H1, C.steel, M.metal);
+    cab('x', 1, 2.0, -5.0, 4.4, 1.2, 0.92, Y1, C.steel, { n: 6, top: C.steel, m: M.metal }); clut(0.0, -5.5, 4.0, -4.5, Y1 + 0.96, 9);
+    for (let x = 0.2; x < 4.0; x += 0.45) { D(x, -5.05, x + 0.02, -4.95, Y1 + 1.9, H1, C.dark, M.metal); D(x - 0.12, -5.12, x + 0.16, -4.88, Y1 + 1.6, Y1 + 1.9, pick([C.steel, C.metal, C.dark]), M.metal); }
+    cab('z', -1, 8.57, -4.4, 1.6, 0.7, 2.1, Y1, C.steel, { n: 2, m: M.metal }); cab('z', 1, -1.57, -3.2, 1.2, 0.7, 0.9, Y1, C.steel, { n: 2, top: C.steel, m: M.metal });
+    for (const [x, z] of [[7.8, -1.6], [8.4, -1.6]]) { D(x - 0.22, z - 0.22, x + 0.22, z + 0.22, Y1, Y1 + 0.6, C.steel, M.metal); }
+    plaque('KUEHLRAUM', 'z', 5.42, -1, -7.9, Y1 + 2.65, 0.035, C.dark, C.ledC);
+    // --- Personalgang (Zone 5)
+    room(9.08, -9.7, 15.7, -1.08, Y1, H1 - Y1, { fl: 'conc', flc: C.floor, gap: { w: [[-3.0, -2.0]], s: [[12.0, 13.0]] }, lampK: 'tube', lamps: [[12.4, -3], [12.4, -7.5]], noSmoke: true });
+    for (const [z0, z1] of [[-9.6, -7.6], [-6.8, -4.8]]) { cab('z', -1, 15.4, (z0 + z1) / 2, z1 - z0, 0.55, 2.2, Y1, C.steel, { n: 3, m: M.metal }); }
+    for (const [x, z] of [[10.2, -8.6], [11.6, -8.6]]) { B(x - 0.45, z - 0.3, x + 0.45, z + 0.3, Y1 + 0.15, Y1 + 0.95, C.white, M.plain); D(x - 0.47, z - 0.32, x + 0.47, z + 0.32, Y1 + 0.95, Y1 + 1.05, C.steel, M.metal); for (const s of [-1, 1]) D(x + s * 0.35 - 0.04, z - 0.04, x + s * 0.35 + 0.04, z + 0.04, Y1, Y1 + 0.15, C.dark, M.metal); } // Wäschewagen
+    boxes3(14.9, -2.0, Y1, 3); boxes3(14.2, -2.0, Y1, 2); vpipe(9.3, -9.5, Y1, H1, 0.05, C.cR); pipe('z', -9.7, -1.1, 9.3, H1 - 0.3, 0.06, C.steel);
+    plaque('NUR PERSONAL', 'x', -1.08, -1, 12.5, Y1 + 2.65, 0.035, C.red, C.white);
+    // --- Personaltreppe (Zone 6)
+    room(11.08, -0.92, 15.7, 7.7, Y1, H1 - Y1, { gap: { n: [[12.0, 13.0]] }, lampK: 'tube', lamps: [[13.4, 6.6]], noOut: true, sk: C.wallD });
+    plaque('1. OG', 'z', 11.08, 1, 0.2, Y2 + 2.0, 0.06, C.green, C.white); ext(15.4, -0.6, Y1);
+
+    // ================================================================ Einrichtung Obergeschoss
+    // --- Hotelflur Ost (Zone 7) & West (Zone 11)
+    room(-0.92, -0.92, 15.7, 0.92, Y2, H2, { fl: 'carpet', flc: wine, gap: { n: [[2.6, 3.5], [7.6, 8.5]], s: [[2.6, 3.5], [7.6, 8.5], [11.08, 15.7]], w: [[-0.75, 0.75]] }, lampK: 'panel', lamps: [[1.5, 0], [6, 0], [10, 0]] });
+    room(-6.92, -0.92, -1.08, 0.92, Y2, H2, { fl: 'carpet', flc: wine, gap: { n: [[-4.6, -3.7]], s: [[-4.6, -3.7]], e: [[-0.75, 0.75]], w: [[-0.5, 0.5]] }, lampK: 'panel', lamps: [[-4, 0]] });
+    for (let x = -6.6; x < 15.5; x += 0.8) D(x, -0.2, x + 0.4, 0.2, Y2 + 0.009, Y2 + 0.011, gold, M.plain);
+    for (const [a, n, s] of [[3.05, '202', -1], [3.05, '205', 1], [8.05, '201', -1], [8.05, '204', 1], [-4.15, '203', -1], [-4.15, '206', 1]]) plaque(n, 'x', s < 0 ? -0.92 : 0.92, s < 0 ? 1 : -1, a + (s < 0 ? 0.75 : -0.75), Y2 + 1.75, 0.035, gold, C.dark);
+    D(5.4, -0.85, 6.6, -0.3, Y2, Y2 + 1.0, C.white, M.plain); D(5.35, -0.9, 6.65, -0.25, Y2 + 1.0, Y2 + 1.06, C.steel, M.metal); for (const [x, c] of [[5.6, C.cB], [6.0, C.white], [6.4, C.cY]]) D(x - 0.12, -0.6, x + 0.12, -0.3, Y2 + 1.06, Y2 + 1.3, c, M.plain); // Zimmermädchenwagen
+    for (const a of [5.4, 9.6]) pic('x', 0.92, -1, a, a + 1.0, Y2 + 1.3, Y2 + 2.0); ext(10.7, 0.7, Y2);
+    plaque('BRANDSCHUTZ', 'z', -0.92, 1, 0, Y2 + 2.6, 0.035, C.red, C.white);
+    plaque('SUITE', 'z', -6.92, 1, 0, Y2 + 2.5, 0.05, gold, C.dark);
+    // Hotelzimmer: Doppelbett, Nachttische, Schrank, Schreibtisch, TV, Koffer, Bad-Kabine
+    const hroom = (x0, x1, z0, z1, door, s, bedSide) => {
+      room(x0, z0, x1, z1, Y2, H2, { fl: 'carpet', flc: s < 0 ? C.carpetB : C.carpet, gap: door, lamps: [[(x0 + x1) / 2, (z0 + z1) / 2]] });
+      const zb = s < 0 ? z0 + 1.15 : z1 - 1.15, xb = bedSide < 0 ? x0 + 1.2 : x1 - 1.2;
+      H(xb - 1.0, zb - 1.1, xb + 1.0, zb + 1.1, Y2, Y2 + 0.65, C.white, M.plain); Q('fu:bedDouble', xb, zb, s < 0 ? 0 : Math.PI, [2.0, 0.65, 2.2], { y: Y2 });
+      for (const dx of [-1.35, 1.35]) { cab('x', -s, xb + dx, s < 0 ? z0 + 0.25 : z1 - 0.25, 0.5, 0.45, 0.55, Y2, C.woodD, { n: 1, dr: 0.18 }); D(xb + dx - 0.1, (s < 0 ? z0 + 0.25 : z1 - 0.25) - 0.1, xb + dx + 0.1, (s < 0 ? z0 + 0.25 : z1 - 0.25) + 0.1, Y2 + 0.55, Y2 + 0.85, C.lamp, M.lamp); }
+      const xo = bedSide < 0 ? x1 - 0.32 : x0 + 0.32;
+      cab('z', bedSide < 0 ? -1 : 1, xo, (z0 + z1) / 2 + s * 0.4, 1.6, 0.6, 0.76, Y2, C.woodD, { n: 2, top: C.woodD }); Q('fu:televisionModern', xo, (z0 + z1) / 2 + s * 0.4, bedSide < 0 ? -Math.PI / 2 : Math.PI / 2, [1.0, 0.6, 0.1], { y: Y2 + 0.76 });
+      D(xb - 0.3, zb + (s < 0 ? 1.4 : -1.9), xb + 0.3, zb + (s < 0 ? 1.9 : -1.4), Y2, Y2 + 0.25, pick([C.cB, C.dark, wine]), M.plain);
+      pic('x', s < 0 ? z0 : z1, -s, xb - 0.6, xb + 0.6, Y2 + 1.2, Y2 + 1.9);
+    };
+    hroom(-0.92, 4.92, -9.7, -1.08, { s: [[2.6, 3.5]], w: [[-3.2, -2.3]] }, -1, 1);      // 202
+    hroom(-6.92, -1.08, -9.7, -1.08, { s: [[-4.6, -3.7]], e: [[-3.2, -2.3]] }, -1, -1);  // 203
+    hroom(-0.92, 4.92, 1.08, 7.7, { n: [[2.6, 3.5]] }, 1, 1);                            // 205
+    // --- Suite (Zonen 12–13)
+    room(-15.7, -1.92, -7.08, 7.7, Y2, H2, { fl: 'parq', flc: C.woodF2, gap: { e: [[-0.5, 0.5]], s: [[-12.6, -11.4]], n: [[-11.4, -10.4]] }, lampK: 'hang', lampC: gold, lamps: [[-11, 2], [-11, 5.5]], corc: gold });
+    room(-15.7, -9.7, -9.08, -2.08, Y2, H2, { fl: 'carpet', flc: C.carpetR, gap: { s: [[-11.4, -10.4]], e: [[-4.4, -3.5]] }, lamps: [[-12.4, -6]] });
+    room(-8.92, -9.7, -7.08, -2.08, Y2, H2, { fl: 'tile', flc: marble, ts: 0.4, gap: { w: [[-4.4, -3.5]] }, lampK: 'panel', noOut: true });
+    wtile('z', -7.08, -1, -9.7, -2.08, Y2, 1.6, marbleD); B(-8.9, -9.68, -7.1, -8.4, Y2, Y2 + 0.55, C.white, M.tiles); D(-8.75, -9.55, -7.25, -8.55, Y2 + 0.55, Y2 + 0.556, C.tileB, M.glass);
+    B(-7.6, -6.2, -7.1, -5.4, Y2 + 0.75, Y2 + 0.9, marble, M.tiles); fq('z', -7.08, -1, -6.3, -5.3, 0, 0.02, Y2 + 1.15, Y2 + 1.95, C.glassL, M.glass);
+    for (const [x, z, r] of [[-14.8, 3.6, Math.PI / 2], [-9.6, 6.8, Math.PI]]) { H(x - 0.9, z - 0.9, x + 0.9, z + 0.9, Y2, Y2 + 0.82, cream, M.plain); Q('fu:loungeSofa', x, z, r, [2.2, 0.82, 1.0], { y: Y2 }); }
+    H(-13.0, 3.0, -12.0, 4.4, Y2, Y2 + 0.42, C.glassL, M.glass); Q('fu:tableCoffee', -12.5, 3.7, 0, [1.0, 0.42, 1.4], { y: Y2 }); clut(-12.9, 3.1, -12.1, 4.3, Y2 + 0.43, 4);
+    Q('fu:rugRectangle', -12.6, 4.0, 0, [3.6, 0.03, 3.2], { y: Y2 });
+    H(-9.4, -1.6, -7.4, -0.8, Y2, Y2 + 0.78, C.woodD, M.wood); Q('fu:table', -8.4, -1.2, 0, [2.0, 0.78, 0.8], { y: Y2 }); clut(-9.2, -1.5, -7.6, -0.9, Y2 + 0.78, 4);
+    cab('x', 1, -14.4, -1.62, 2.4, 0.5, 1.0, Y2, C.woodD, { n: 3, top: marble }); for (let x = -15.3; x < -13.5; x += 0.2) D(x, -1.7, x + 0.08, -1.62, Y2 + 1.0, Y2 + 1.3, pick([C.green, C.cO, C.glassL, gold]), M.glass);
+    D(-8.6, 6.6, -7.3, 7.6, Y2, Y2 + 1.0, C.blk, M.wood); Q('fu:pottedPlant', -15.2, 7.2, 0, 1.3, { y: Y2 }); Q('fu:lampSquareFloor', -15.3, 1.0, 0, 1.6, { y: Y2 });
+    pic('z', -15.7, 1, 4.6, 6.6, Y2 + 1.1, Y2 + 2.3, C.cY); clock('x', -1.92, 1, -9.0, Y2 + 2.3);
+    H(-15.7, -7.3, -13.5, -4.5, Y2, Y2 + 0.7, cream, M.plain); Q('fu:bedDouble', -14.6, -5.9, Math.PI / 2, [2.8, 0.7, 2.2], { y: Y2 });
+    cab('x', 1, -11.4, -9.38, 2.8, 0.62, 2.2, Y2, C.woodD, { n: 4 }); cab('z', -1, -9.38, -6.0, 1.4, 0.48, 0.9, Y2, C.woodD, { n: 2, dr: [0.25, 0.5], top: marble });
+    D(-13.0, -3.0, -12.2, -2.4, Y2, Y2 + 0.6, wine, M.plain); D(-12.0, -3.1, -11.5, -2.4, Y2, Y2 + 0.35, C.dark, M.plain);
+    // Terrasse: Liegen, Pflanzkübel, Sonnenschirm
+    for (const x of [-14.4, -12.8]) { D(x - 0.35, 9.0, x + 0.35, 10.3, Y2, Y2 + 0.32, C.white, M.plain); D(x - 0.35, 9.0, x + 0.35, 9.3, Y2 + 0.32, Y2 + 0.75, C.white, M.plain); }
+    D(-10.85, 9.35, -10.75, 9.45, Y2, Y2 + 2.3, C.steel, M.metal); D(-12.0, 8.2, -9.6, 10.6, Y2 + 2.3, Y2 + 2.4, wine, M.plain);
+    Q('fu:pottedPlant', -9.0, 8.4, 0, 1.2, { y: Y2 }); Q('fu:pottedPlant', -15.0, 8.4, 0, 1.2, { y: Y2 });
+
+    // ================================================================ Wegpfeile
+    arrow(0, 10.4, SW, 'n'); arrow(-3.0, 3.5, Y1, 'w'); arrow(-11.2, 1.0, Y1, 'n'); arrow(-6.0, -6.6, Y1, 'e'); arrow(6.0, -2.5, Y1, 'e'); arrow(12.5, -2.6, Y1, 's');
+    arrow(14.6, 0.4, Y1, 's'); arrow(12.4, 0.3, Y2, 'w'); arrow(3.05, -0.0, Y2, 'n'); arrow(1.2, -2.75, Y2, 'w'); arrow(-4.15, -2.0, Y2, 's'); arrow(-6.0, 0, Y2, 'w');
+    arrow(-11.0, 0.6, Y2, 'n'); arrow(-12.0, 6.6, Y2, 's');
+
+    pad(0, 10.8, SW, 1.2, C.startO);
+    pad(-12.0, 9.6, Y2, 0.9, C.finG);
+    const Z = (id, n, x0, x1, z0, z1, y0, y1) => ({ id, n, x0, x1, z0, z1, y0, y1 });
+    const cqb = {
+      id: 'cqb5', start: [0, SW, 10.8], startYaw: 0, finish: [-12.0, Y2, 9.6], finishR: 1.4,
+      zones: [
+        Z(1, 'Lobby', -5.92, 5.92, -0.92, 7.8, -1, 3.2), Z(2, 'Hotelbar', -15.7, -6.08, -0.92, 7.7, -1, 3.2), Z(3, 'Restaurant', -15.7, -2.08, -9.7, -1.08, -1, 3.2),
+        Z(4, 'Hotelküche', -1.92, 8.92, -9.7, -1.08, -1, 3.2), Z(5, 'Personalgang', 9.08, 15.7, -9.7, -1.08, -1, 3.2), Z(6, 'Personaltreppe', 11.08, 15.7, -0.92, 7.7, -1, 3.4),
+        Z(7, 'Hotelflur', -0.92, 15.7, -0.92, 1.2, 3.4, 7), Z(8, 'Zimmer 205', -0.92, 4.92, 1.08, 7.7, 3.4, 7), Z(9, 'Zimmer 202', -0.92, 4.92, -9.7, -1.08, 3.4, 7),
+        Z(10, 'Zimmer 203', -6.92, -1.08, -9.7, -1.08, 3.4, 7), Z(11, 'Hotelflur West', -6.92, -1.08, -0.92, 0.92, 3.4, 7), Z(12, 'Suite', -15.7, -7.08, -1.92, 7.7, 3.4, 7),
+        Z(13, 'Schlafzimmer', -15.7, -7.08, -9.7, -2.08, 3.4, 7), Z(14, 'Terrasse', -15.5, -8.5, 7.8, 10.6, 3.4, 8)
+      ],
+      route: [[0, SW, 8.4, 'Lobby'], [-6.0, Y1, 3.5, 'Hotelbar'], [-11.2, Y1, -1.0, 'Restaurant'], [-2.0, Y1, -6.6, 'Hotelküche'], [9.0, Y1, -2.5, 'Personalgang'],
+        [12.5, Y1, -1.0, 'Personaltreppe'], [14.6, YM, 6.4, 'Zwischenpodest'], [12.2, Y2, 0.6, 'Hotelflur'], [3.05, Y2, 4.0, 'Zimmer 205'], [3.05, Y2, -2.6, 'Zimmer 202'],
+        [-1.0, Y2, -2.75, 'Verbindungstür'], [-4.15, Y2, -1.0, 'Hotelflur West'], [-7.0, Y2, 0, 'Suite'], [-10.9, Y2, -4.6, 'Schlafzimmer'], [-12.0, Y2, 7.7, 'Terrasse']],
+      targets: [
+        // Vorfahrt
+        tg(-6.6, SW, 9.0, 0, 'h', 0, 10.8), tg(6.8, SW, 9.2, 0, 'h', 0, 10.8, { armor: true }), tg(3.6, SW, 10.6, 0, 'c', 0, 10.8),
+        // Lobby
+        tg(4.9, Y1, 1.1, 1, 'h', 0, 7.6, { armor: true }), tg(-5.4, Y1, 1.2, 1, 'h', 0, 7.6), tg(0.0, Y1, 0.0, 1, 'h', 0, 7.6, { move: { ax: 'x', amp: 2.0, spd: 1.8, ph: 0 } }), tg(-4.0, Y1, 6.9, 1, 'c', 0, 7.6), tg(5.4, Y1, 5.8, 1, 'h', 0, 7.6, { ttl: 4.5 }),
+        // Hotelbar
+        tg(-15.0, Y1, 3.0, 2, 'h', -6, 3.5, { armor: true }), tg(-15.0, Y1, 6.4, 2, 'h', -6, 3.5), tg(-9.4, Y1, 7.2, 2, 'c', -6, 3.5), tg(-7.6, Y1, -0.4, 2, 'h', -6, 3.5, { shooter: true }),
+        // Restaurant
+        tg(-15.1, Y1, -9.1, 3, 'h', -11.2, -1.4, { shooter: true }), tg(-7.0, Y1, -5.5, 3, 'h', -11.2, -1.4, { move: { ax: 'x', amp: 1.6, spd: 2.0, ph: 0.5 } }), tg(-2.7, Y1, -9.1, 3, 'h', -11.2, -1.4, { armor: true }), tg(-11.0, Y1, -5.5, 3, 'c', -11.2, -1.4), tg(-2.7, Y1, -1.7, 3, 'h', -11.2, -1.4, { ttl: 4.5 }),
+        // Hotelküche
+        tg(2.0, Y1, -7.4, 4, 'h', -2, -6.6, { move: { ax: 'x', amp: 2.2, spd: 1.9, ph: 0.2 } }), tg(5.0, Y1, -1.7, 4, 'h', -2, -6.6, { armor: true }), tg(8.3, Y1, -6.0, 4, 'h', -2, -6.6, { shooter: true }), tg(-1.3, Y1, -1.7, 4, 'c', -2, -6.6),
+        // Personalgang
+        tg(15.1, Y1, -4.3, 5, 'h', 9, -2.5), tg(13.0, Y1, -9.2, 5, 'h', 9, -2.5, { armor: true }), tg(14.9, Y1, -3.4, 5, 'c', 9, -2.5),
+        // Personaltreppe
+        tg(11.7, YM, 7.2, 6, 'h', 14.6, 1.6, { ttl: 5.0 }), tg(12.0, Y2, 0.4, 6, 'h', 14.6, 4.6, { shooter: true }),
+        // Hotelflur Ost
+        tg(-0.4, Y2, 0.4, 7, 'h', 12.2, 0.3, { armor: true }), tg(9.4, Y2, -0.5, 7, 'h', 12.2, 0.3, { ttl: 4.0 }),
+        // Zimmer 205 / 202 / 203
+        tg(4.5, Y2, 1.6, 8, 'h', 3.05, 4.0), tg(0.5, Y2, 2.2, 8, 'c', 3.05, 1.1), tg(0.6, Y2, 7.1, 8, 'h', 3.05, 1.1, { armor: true }),
+        tg(-0.4, Y2, -2.6, 9, 'h', 3.05, -1.2), tg(4.4, Y2, -6.5, 9, 'h', 3.05, -1.2, { shooter: true }), tg(1.6, Y2, -5.0, 9, 'c', 3.05, -1.2),
+        tg(-6.4, Y2, -6.5, 10, 'h', -1.2, -2.75, { armor: true }), tg(-3.4, Y2, -4.6, 10, 'h', -1.2, -2.75, { move: { ax: 'x', amp: 1.4, spd: 2.0, ph: 0.9 } }), tg(-2.0, Y2, -9.1, 10, 'c', -1.2, -2.75),
+        // Hotelflur West
+        tg(-6.5, Y2, -0.5, 11, 'h', -4.15, -1.2, { shooter: true }),
+        // Suite
+        tg(-15.1, Y2, 1.0, 12, 'h', -7.2, 0, { armor: true }), tg(-8.0, Y2, 5.0, 12, 'h', -7.2, 0), tg(-13.4, Y2, 5.2, 12, 'h', -7.2, 0, { move: { ax: 'x', amp: 1.2, spd: 2.1, ph: 0.3 } }), tg(-9.0, Y2, 3.0, 12, 'c', -7.2, 0), tg(-12.6, Y2, -1.4, 12, 'h', -7.2, 0, { shooter: true }),
+        // Schlafzimmer & Bad
+        tg(-15.1, Y2, -9.1, 13, 'h', -10.9, -2.3, { armor: true }), tg(-9.6, Y2, -8.4, 13, 'h', -10.9, -2.3, { ttl: 4.0 }), tg(-7.6, Y2, -3.0, 13, 'h', -9.1, -3.9), tg(-12.6, Y2, -7.9, 13, 'c', -10.9, -2.3),
+        // Terrasse
+        tg(-9.0, Y2, 10.1, 14, 'h', -12.0, 8.1, { armor: true }), tg(-15.0, Y2, 10.1, 14, 'h', -12.0, 8.1)
+      ]
+    };
+    const spawns = [[0, 1, 10.8], [-2.5, 1, 10.8], [2.5, 1, 10.8]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [0.4, 0.42, 0.62], sunCol: [3.2, 2.4, 1.7], ambT: [0.34, 0.36, 0.48], ambB: [0.25, 0.21, 0.18], fog: [0.82, 0.74, 0.66], fogD: 0.0075, skyZ: [0.3, 0.38, 0.66], skyH: [0.96, 0.76, 0.56], sunC: [1, 0.74, 0.42], clouds: 0.5 } };
+  }
+
+  // ------------------------------------------------ CQB Level 6: Frachtschiff „Nordstern“ (Elite)
+  // Route: Kai → Gangway → Vorschiff (Hauptdeck) → Lukentreppe in den Laderaum → Schott → Maschinenraum → Treppe in den Aufbau
+  //        → Kombüse → Messe → Treppe → Kabinendeck (Kapitänskajüte, Offizierskabine) → Treppe → Brücke (Ziel)
+  function buildCqb6(K) {
+    const { B, D, Q } = K, T = cqbKit(K, 606);
+    const { C, M, rr, dk, N, H, W, fq, pick, plaque, wall, slab, stair, railing, glaze, fakeWin, fakeDoor, blockBld, room, cab, books, shelfW, clut, pic, clock, ext, wtile, pipe, vpipe, arrow, tape,
+      barrier, tapeLine, bin, bollard, manhole, rollDoor, wlamp, roadLamp, mast, crate, boxes3, barrel, pallets, jersey, sandbags, contM, car, acUnit, forklift, khouse, pad, tg, oct } = T;
+    const HX = 40, HZ = 30, Y1 = 0.06, WL = -1.4, DY = 3.2, AH = 2.8, BY = DY + AH + 0.2, BR = BY + AH + 0.2, RO = BR + AH;
+    const DR = { y0: 0, y1: 2.15 }, WI = { y0: 0.95, y1: 2.0, gl: 1 };
+    const hull = [0.16, 0.2, 0.3], hullR = [0.5, 0.14, 0.12], sup = [0.88, 0.89, 0.87], deckC = [0.42, 0.36, 0.3], rust = [0.46, 0.27, 0.16], grn = [0.27, 0.38, 0.3];
+
+    // ================================================================ Kai, Wasser, Absperrung
+    B(-HX - 1, 8, HX + 1, HZ + 1, -1, 0, C.pad, M.concrete);                      // Kai
+    B(-HX - 1, 8, HX + 1, 9, -3.2, -1, C.wall2, M.concrete);                       // Kaimauer
+    B(-HX - 1, -HZ - 1, HX + 1, 8, -4.2, -3.2, C.sand, M.sand);                   // Hafenbecken (Grund)
+    for (const [x0, z0, x1, z1] of [[-HX - 1, 6, HX + 1, 8], [-HX - 1, -HZ - 1, HX + 1, -6], [-HX - 1, -6, -28.5, 6], [24.5, -6, HX + 1, 6]]) D(x0, z0, x1, z1, WL - 0.02, WL, [0.12, 0.26, 0.34], M.glass);
+    D(-200, -170, 200, 170, -3.0, -2.9, [0.1, 0.22, 0.3], M.glass);
+    for (let i = 0; i < 30; i++) { const x = rr(-38, 38), z = rr(-28, -7); D(x, z, x + rr(0.8, 3), z + 0.05, WL, WL + 0.006, [0.3, 0.45, 0.52], M.glass); }
+    B(-HX - 1, HZ, HX + 1, HZ + 1, 0, 6, C.wall2, M.concrete); B(-HX - 1, -HZ - 1, HX + 1, -HZ, -4, 6, C.wall2, M.concrete);
+    B(-HX - 1, -HZ, -HX, HZ, -4, 6, C.wall2, M.concrete); B(HX, -HZ, HX + 1, HZ, -4, 6, C.wall2, M.concrete);
+    for (let x = -HX + 1; x < HX; x += 2) D(x, 8.0, x + 0.06, 8.06, -3, 0, C.dark, M.metal);
+    D(-HX, 8.0, HX, 8.25, 0, 0.02, C.yel, M.paint);
+    for (let x = -36; x < 38; x += 6) if (Math.abs(x + 7.9) > 2) { D(x - 0.6, 7.75, x + 0.6, 8.0, -1.8, -0.2, C.blk, M.plain); }       // Fender
+    for (const x of [-20, -12, 4, 14]) { B(x - 0.25, 8.5, x + 0.25, 9.0, 0, 0.55, C.dark, M.metal); D(x - 0.32, 8.43, x + 0.32, 9.07, 0.55, 0.65, C.dark, M.metal); }   // Poller
+    for (const [x0, x1] of [[-20, -21.8], [14, 20.6]]) D(Math.min(x0, x1), 7.0, Math.max(x0, x1), 8.6, 0.4, 0.46, C.sand, M.plain);        // Festmacher
+    // Kaikante: unsichtbare Wand bis auf die Gangway; Absperrungen seitlich und hinten
+    W(-HX, 8.0, -8.7, 8.15, -3.2, 12); W(-7.1, 8.0, HX, 8.15, -3.2, 12);
+    barrier('z', -24, 8.3, 22, 10); barrier('z', 18, 8.3, 22, 10); barrier('x', 22, -24, 18, 10);
+    W(-HX, 8, -24.1, HZ, 0, 10); W(18.1, 8, HX, HZ, 0, 10);
+    // Kai-Inhalt: Containerstapel, Portalkran, Gabelstapler, Lkw, Polizei, Lampen
+    contM(-16, 12.0, 'x', true, 0); contM(-16, 12.0, 'x', false, 2.6); contM(-16, 14.6, 'x', false, 0);
+    contM(4.5, 11.6, 'x', false, 0); contM(4.5, 14.2, 'x', true, 0); contM(4.5, 14.2, 'x', false, 2.6); contM(11.0, 13.0, 'z', true, 0);
+    for (const x of [-30, -26]) for (const z of [9.2, 19]) { B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0, 14, C.yel, M.metal); }
+    D(-30.4, 9.0, -25.6, 19.2, 14, 15.2, C.yel, M.metal); D(-34, 13.6, -22, 14.6, 15.2, 16.2, C.yel, M.metal); D(-29, 13.8, -27, 14.4, 12.0, 15.2, C.dark, M.metal);
+    forklift(-3.0, 13.0, 'x', 1, true, 0); pallets(-11, 10.4, 3, false); pallets(-10, 10.4, 2, false); crate(0.5, 10.4, 1.2, 1.2, 1.1);
+    for (const [x, z] of [[-4.2, 10.0], [-4.8, 10.4], [-4.0, 10.7]]) barrel(x, z, 0);
+    car('zv:Vehicle_Truck', 12.5, 19.2, Math.PI / 2, 2.5, 7.0, C.cB); car('kk:car_police', -20.5, 20.4, 0.4, 2.0, 4.5, C.white); car('kk:car_police', 15.6, 20.8, -0.6, 2.0, 4.5, C.white);
+    for (const x of [-14, 0, 14]) mast(x, 21.6, Math.PI);
+    for (let x = -22; x < 17; x += 3.2) D(x, 16.6, x + 1.6, 16.8, 0, 0.014, C.yel, M.paint);
+    sandbags(-2.6, 16.4, -0.4, 16.9, 0, 1.0);
+    // Kulisse: Lagerhallen, Kräne, weitere Schiffe
+    blockBld(-40, 24, -10, 30, 11, C.shed, { faces: ['s'], fh: 3.4, lit: 0.08, parapet: false, m: M.roof }); blockBld(-6, 24, 34, 30, 9, C.wall2, { faces: ['s'], fh: 3.4, lit: 0.1 });
+    for (const x of [-38, 32]) { D(x - 1.5, -22, x + 1.5, -18, WL, 4, hull, M.metal); D(x - 1.2, -21.7, x + 1.2, -18.3, 4, 8, sup, M.metal); }
+    D(-10, -27, 30, -19, WL, 3.5, hullR, M.metal); D(-8, -26.5, 28, -19.5, 3.5, 8.6, C.cG, M.metal); D(24, -26, 29, -20, 8.6, 14, sup, M.metal);
+
+    // ================================================================ Rumpf (x −22..22, z −6..6), Bug, Deck
+    B(-22, -6, 22, 6, -3.2, Y1, C.steel, M.metal);                                  // Boden innen
+    for (const [x0, z0, x1, z1] of [[-22, 5.7, 22, 6], [-22, -6, 22, -5.7]]) {
+      const s = z0 > 0 ? 1 : -1, c = s > 0 ? 6 : -6;
+      if (s > 0) { B(-22, z0, -8.6, z1, -3.2, DY + 1.1, hull, M.metal); B(-7.2, z0, 22, z1, -3.2, DY + 1.1, hull, M.metal); B(-8.6, z0, -7.2, z1, -3.2, DY, hull, M.metal); }
+      else B(x0, z0, x1, z1, -3.2, DY + 1.1, hull, M.metal);
+      fq('x', c, s, -22, 22, 0, 0.03, -3.2, WL + 0.35, hullR, M.metal); fq('x', c, s, -22, 22, 0, 0.035, WL + 0.35, WL + 0.5, C.white, M.paint);
+      fq('x', c, s, -22, 22, 0, 0.04, DY + 0.95, DY + 1.1, C.white, M.paint);
+      for (let x = -20; x < 21; x += 2.2) fq('x', c, s, x, x + 0.05, 0, 0.03, WL + 0.5, DY + 0.95, dk(hull, 0.85), M.metal);
+      for (let i = 0; i < 18; i++) { const x = rr(-21, 20); fq('x', c, s, x, x + rr(0.1, 0.4), 0.02, 0.035, rr(WL + 0.6, 1.5), rr(1.6, 2.8), rust, M.metal); }   // Rostläufer
+      plaque('NORDSTERN', 'x', c, s, s > 0 ? -15 : 15, DY + 0.7, 0.1, null, C.white);
+      if (s > 0) { W(-22, z0, -8.6, z1, DY + 1.1, DY + 7); W(-7.2, z0, 22, z1, DY + 1.1, DY + 7); } else W(-22, z0, 22, z1, DY + 1.1, DY + 7);
+    }
+    B(-22, -5.7, -21.7, 5.7, -3.2, DY + 1.1, hull, M.metal); B(21.7, -5.7, 22, 5.7, -3.2, DY + 1.1, hull, M.metal);
+    // Bug: verjüngte Stufen (fest) + Ankerklüse, Heck mit Ruder
+    for (let i = 0; i < 6; i++) { const x0 = -22 - (i + 1) * 1.05, w = 6 - i * 0.95; B(x0, -w, x0 + 1.05, w, -3.2 + i * 0.15, DY + 1.1, hull, M.metal); D(x0 - 0.01, -w - 0.01, x0 + 1.06, w + 0.01, -3.2, WL + 0.35, hullR, M.metal); }
+    W(-28.4, -6, -22, 6, DY + 1.1, DY + 7);
+    for (const s of [-1, 1]) { D(-25.5, s * 3.9 - 0.3, -24.9, s * 3.9 + 0.3, DY - 0.4, DY + 0.2, C.dark, M.metal); }
+    D(22, -1.0, 24.0, 1.0, -3.2, DY + 1.0, hull, M.metal); D(23.9, -0.15, 24.6, 0.15, -3.0, WL + 0.5, C.dark, M.metal);
+    plaque('HAMBURG', 'z', 24.0, 1, 0, DY + 0.5, 0.07, null, C.white);
+    // Hauptdeck mit Lukenöffnung (Treppe in den Laderaum) und Öffnung im Aufbau (Treppe aus dem Maschinenraum)
+    slab(-21.7, -5.7, 21.7, 5.7, DY - 0.3, DY, [{ x0: -18.5, z0: -0.8, x1: -14.0, z1: 0.8 }, { x0: 13.0, z0: -4.6, x1: 17.5, z1: -3.2 }], deckC, M.metal);
+    for (let x = -21.5; x < 21.6; x += 0.9) D(x, -5.7, x + 0.02, 5.7, DY, DY + 0.004, dk(deckC, 0.78), M.metal);
+    D(-21.7, -0.08, -0.3, 0.08, DY, DY + 0.006, C.yel, M.paint);
+    // Gangway (offene Stufen) mit Seitenwänden über dem Wasser
+    stair(-8.6, 6.0, -7.2, 12.0, 0, DY, 'n', 14, C.steel, M.metal, { open: true, railL: true, railR: true, nose: C.yel });
+    W(-8.7, 6.0, -8.6, 12.0, -3.2, 12); W(-7.2, 6.0, -7.1, 12.0, -3.2, 12);
+    // Lukenöffnung: Süll + Geländer, offene Ostseite
+    for (const [x0, z0, x1, z1] of [[-18.6, -0.9, -14.0, -0.8], [-18.6, 0.8, -14.0, 0.9], [-18.6, -0.9, -18.5, 0.9]]) { B(x0, z0, x1, z1, DY, DY + 0.35, C.yel, M.metal); }
+    railing('x', -0.95, -18.6, -14.0, DY + 0.35, 0.8, C.yel); railing('x', 0.95, -18.6, -14.0, DY + 0.35, 0.8, C.yel);
+    stair(-18.5, -0.8, -14.0, 0.8, Y1, DY, 'e', 13, C.steel, M.metal, { open: true, railL: true, railR: true, nose: C.yel });
+    // Decksbarriere: Containerreihe (zweistöckig + unsichtbar) trennt Vorschiff und Achterschiff
+    contM(1.0, -2.95, 'z', true, DY); contM(1.0, 2.95, 'z', false, DY); contM(1.0, -2.95, 'z', false, DY + 2.6); contM(1.0, 2.95, 'z', true, DY + 2.6);
+    W(-0.22, -5.7, 2.22, 5.7, DY + 5.2, DY + 9);
+    for (const z of [-4.3, 4.3]) { for (let k = 0; k < 4; k++) D(-0.24, z - 0.6 + k * 0.4, -0.2, z - 0.55 + k * 0.4, DY, DY + 5.2, C.dark, M.metal); }   // Zurrstangen
+    // Vorschiff: Lukendeckel, Kranpodest, Winden, Poller, Tauwerk, Kisten
+    B(-13.0, -4.6, -3.0, -1.4, DY, DY + 0.9, grn, M.metal); B(-13.0, 1.4, -3.0, 4.6, DY, DY + 0.9, grn, M.metal);
+    for (let x = -12.6; x < -3.1; x += 1.25) for (const [z0, z1] of [[-4.6, -1.4], [1.4, 4.6]]) D(x, z0 - 0.01, x + 0.06, z1 + 0.01, DY, DY + 0.92, dk(grn, 0.75), M.metal);
+    B(-20.8, 2.8, -19.4, 4.2, DY, DY + 1.8, C.yel, M.metal); D(-20.4, 3.2, -19.8, 3.8, DY + 1.8, DY + 6.5, C.yel, M.metal); D(-20.2, 3.4, -13, 3.6, DY + 6.0, DY + 6.4, C.yel, M.metal);   // Ladekran
+    for (const [x, z] of [[-20.6, -3.4], [-6.0, -5.2], [-16.5, 5.0]]) { B(x - 0.5, z - 0.4, x + 0.5, z + 0.4, DY, DY + 0.8, C.cB, M.metal); for (const [z0] of [[z - 0.42]]) D(x - 0.35, z0, x + 0.35, z0 + 0.84, DY + 0.25, DY + 0.65, C.sand, M.plain); }
+    for (const [x, z] of [[-21.0, 4.9], [-2.0, -4.9], [-16.0, -5.0]]) { B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, DY, DY + 0.5, C.dark, M.metal); }
+    crate(-20.6, 1.4, 1.1, 1.0, 1.0, DY); crate(-1.2, -2.6, 1.2, 1.2, 1.1, DY); boxes3(-1.0, -1.5, DY, 2);
+    // Achterschiff-Deck (Kulisse hinter der Containerreihe) + Rettungsring
+    for (const [x, z] of [[6, -4.6], [9, 4.8]]) B(x - 0.5, z - 0.4, x + 0.5, z + 0.4, DY, DY + 0.8, C.cB, M.metal);
+    for (const x of [-10, 6]) { fq('x', 5.7, -1, x - 0.3, x + 0.3, 0, 0.08, DY + 0.4, DY + 1.0, C.red, M.paint); fq('x', 5.7, -1, x - 0.15, x + 0.15, 0.08, 0.09, DY + 0.55, DY + 0.85, C.white, M.paint); }
+
+    // ================================================================ Unterdeck: Laderaum (Zone 2) und Maschinenraum (Zone 3)
+    wall('z', -2.08, -1.92, -5.7, 5.7, Y1, DY - 0.3 - Y1, [{ a: -0.55, b: 0.55, y0: 0, y1: 2.05, lf: { h: 0, s: 1 } }], C.steel, M.metal, { dl: C.steel, dc: C.yel, fr: C.dark });
+    room(-21.7, -5.7, -2.08, 5.7, Y1, DY - 0.3 - Y1, { fl: 'conc', flc: C.steel, gap: { e: [[-0.55, 0.55]] }, lampK: 'tube', lamps: [[-18, -3], [-12, -3], [-6, -3], [-18, 3], [-12, 3], [-6, 3]], noOut: true, noSw: true, sk: C.dark });
+    contM(-11.5, 0.0, 'x', true, Y1); contM(-6.0, 3.8, 'x', false, Y1); contM(-15.0, -3.9, 'x', false, Y1);
+    for (const [x, z] of [[-20.6, 4.6], [-20.6, 3.2], [-4.0, -4.8]]) crate(x, z, 1.1, 1.1, 1.1, Y1);
+    pallets(-8.0, -4.6, 3, true, Y1); boxes3(-8.0, -4.6, Y1 + 0.42, 2); barrel(-3.0, 4.9, Y1); barrel(-3.6, 5.0, Y1);
+    for (let x = -21; x < -2.5; x += 3) { D(x, -5.68, x + 0.12, -5.6, Y1, DY - 0.3, C.dark, M.metal); D(x, 5.6, x + 0.12, 5.68, Y1, DY - 0.3, C.dark, M.metal); }
+    for (const z of [-2.0, 2.0]) for (let x = -20; x < -3; x += 0.5) D(x, z - 0.03, x + 0.3, z + 0.03, DY - 0.5, DY - 0.44, C.dark, M.metal);   // Kette
+    plaque('LADERAUM 1', 'z', -21.7, 1, 0, 2.2, 0.06, C.dark, C.yel); plaque('SCHOTT', 'z', -2.08, -1, 0, 2.55, 0.035, C.dark, C.yel);
+    room(-1.92, -5.7, 21.7, 5.7, Y1, DY - 0.3 - Y1, { fl: 'tile', flc: C.steel, ts: 0.6, gap: { w: [[-0.55, 0.55]] }, lampK: 'tube', lamps: [[2, 0], [8, 0], [14, 0], [19, 3], [6, -4.6], [6, 4.6]], noOut: true, noSw: true, sk: C.dark });
+    for (const z of [-2.6, 2.6]) { // Hauptmaschinen mit Zylinderköpfen, Abgasleitungen, Laufgittern
+      B(2.0, z - 1.0, 10.5, z + 1.0, Y1, Y1 + 2.0, C.mach, M.metal);
+      for (let x = 2.6; x < 10.2; x += 1.2) { D(x, z - 0.5, x + 0.8, z + 0.5, Y1 + 2.0, Y1 + 2.35, dk(C.mach, 0.8), M.metal); D(x + 0.3, z - 0.15, x + 0.5, z + 0.15, Y1 + 2.35, DY - 0.32, C.steel, M.metal); }
+      for (let x = 2.4; x < 10.3; x += 0.6) D(x, z + (z > 0 ? -1.02 : 0.98), x + 0.3, z + (z > 0 ? -0.98 : 1.02), Y1 + 0.4, Y1 + 1.6, C.dark, M.metal);
+      D(1.6, z - 0.8, 2.0, z + 0.8, Y1, Y1 + 1.8, C.cR, M.metal);
+    }
+    for (const [x, z] of [[14.0, 2.6], [17.5, 2.6]]) { B(x - 1.1, z - 0.9, x + 1.1, z + 0.9, Y1, Y1 + 1.6, C.cB, M.metal); D(x - 0.9, z - 0.92, x + 0.9, z - 0.9, Y1 + 0.5, Y1 + 1.3, C.dark, M.metal); }   // Generatoren
+    for (let k = 0; k < 5; k++) cab('x', -1, 12.6 + k * 0.85, 5.4, 0.8, 0.5, 2.0, Y1, C.wallD, { n: 1, noH: true, m: M.metal, led: true });   // Schaltschränke
+    B(19.6, -1.2, 21.6, 0.4, Y1, Y1 + 1.1, C.wallD, M.metal); for (let x = 19.8; x < 21.4; x += 0.3) D(x, -1.22, x + 0.2, -1.2, Y1 + 0.7, Y1 + 1.0, pick([C.ledG, C.ledR, C.yel, C.screenL]), M.lamp);   // Leitstand
+    for (const z of [-5.4, -5.1, 5.1]) pipe('x', -1.9, 21.6, z, DY - 0.6 + (z > 0 ? 0 : z * 0.05), 0.09, pick([C.cO, C.steel, C.cG]));
+    for (const x of [4, 8]) vpipe(x, -0.0, Y1 + 0.2, DY - 0.3, 0.12, C.steel);
+    plaque('MASCHINENRAUM', 'z', -1.92, 1, 3.6, 2.55, 0.035, C.dark, C.yel);
+    // Treppe aus dem Maschinenraum in den Aufbau (steigt nach Osten)
+    stair(13.0, -4.6, 17.5, -3.2, Y1, DY, 'e', 13, C.steel, M.metal, { open: true, railR: true, nose: C.yel });
+
+    // ================================================================ Aufbau (x 12..21.7, z −5..5): A-Deck, B-Deck, Brücke
+    const wsup = (y, h, opsS, opsN, opsW, opsE, o) => {
+      wall('x', 4.7, 5.0, 12.0, 21.7, y, h, opsS, sup, M.metal, Object.assign({ fr: C.dark, ins: -1 }, o));
+      wall('x', -5.0, -4.7, 12.0, 21.7, y, h, opsN, sup, M.metal, Object.assign({ fr: C.dark, ins: 1 }, o));
+      wall('z', 12.0, 12.3, -4.7, 4.7, y, h, opsW, sup, M.metal, Object.assign({ fr: C.dark, ins: 1 }, o));
+      wall('z', 21.4, 21.7, -4.7, 4.7, y, h, opsE, sup, M.metal, Object.assign({ fr: C.dark, ins: -1 }, o));
+    };
+    wsup(DY, AH, [{ a: 14, b: 15.2, ...WI }, { a: 17.2, b: 18.4, ...WI }, { a: 19.6, b: 20.6, ...DR, shut: 1 }], [{ a: 18.6, b: 19.8, ...WI }], [{ a: -2.6, b: -1.4, ...WI }, { a: 1.4, b: 2.6, ...WI }, { a: -0.5, b: 0.5, ...DR, shut: 1 }], [{ a: -1.0, b: 1.0, ...WI }]);
+    wall('x', -1.0, -0.84, 12.3, 21.4, DY, AH, [{ a: 19.0, b: 20.0, ...DR, lf: { h: 0, s: 1 } }], C.white, M.metal);                   // Kombüse | Messe
+    slab(12.0, -5.0, 21.7, 5.0, DY + AH, BY, [{ x0: 12.3, z0: 0.4, x1: 13.9, z1: 4.7 }], C.white, M.metal);
+    stair(12.3, 0.4, 13.9, 3.8, DY, BY, 'n', 12, C.steel, M.metal, { open: true, railL: true, nose: C.yel });
+    wsup(BY, AH, [{ a: 13.4, b: 14.4, ...WI }, { a: 15.6, b: 16.6, ...WI }, { a: 17.8, b: 18.8, ...WI }], [{ a: 15.0, b: 16.0, ...WI }, { a: 18.4, b: 19.4, ...WI }], [{ a: -3.0, b: -2.0, ...WI }, { a: 2.4, b: 3.4, ...WI }], [{ a: -0.5, b: 0.5, ...DR, shut: 1 }]);
+    wall('x', -1.0, -0.84, 13.9, 21.4, BY, AH, [{ a: 17.0, b: 18.0, ...DR, lf: { h: 1, s: -1 } }], C.white, M.metal);                // Gang | Kapitänskajüte
+    wall('x', 0.84, 1.0, 13.9, 19.74, BY, AH, [{ a: 16.0, b: 17.0, ...DR, lf: { h: 0, s: 1 } }], C.white, M.metal);                   // Gang | Kabine & Treppe
+    wall('z', 19.74, 19.9, 1.0, 4.7, BY, AH, [], C.white, M.metal);
+    wall('z', 13.9, 14.06, -4.7, -1.0, BY, AH, [], C.white, M.metal); wall('z', 13.9, 14.06, 1.0, 4.7, BY, AH, [], C.white, M.metal);
+    slab(12.0, -5.0, 21.7, 5.0, BY + AH, BR, [{ x0: 19.9, z0: 0.9, x1: 21.4, z1: 4.0 }], C.white, M.metal);
+    stair(19.9, 0.9, 21.4, 4.0, BY, BR, 's', 11, C.steel, M.metal, { open: true, railL: true, nose: C.yel });
+    railing('z', 19.86, 0.9, 4.0, BR, 1.0, C.dark); railing('x', 0.86, 19.9, 21.4, BR, 1.0, C.dark);
+    // Brücke: rundum verglast, Brückennocken
+    wsup(BR, AH, [{ a: 12.6, b: 15.6, y0: 0.9, y1: 2.3, gl: 1 }, { a: 16.0, b: 19.4, y0: 0.9, y1: 2.3, gl: 1 }], [{ a: 12.6, b: 15.6, y0: 0.9, y1: 2.3, gl: 1 }, { a: 16.0, b: 21.0, y0: 0.9, y1: 2.3, gl: 1 }],
+      [{ a: -4.4, b: -1.6, y0: 0.9, y1: 2.4, gl: 1 }, { a: -1.4, b: 1.4, y0: 0.9, y1: 2.4, gl: 1 }, { a: 1.6, b: 4.4, y0: 0.9, y1: 2.4, gl: 1 }], [{ a: -3.6, b: -1.0, y0: 0.9, y1: 2.3, gl: 1 }], { ins: 0 });
+    B(11.8, -5.2, 21.9, 5.2, RO, RO + 0.25, sup, M.metal); D(11.6, -5.4, 22.1, 5.4, RO - 0.12, RO, C.dark, M.metal);
+    for (const s of [-1, 1]) { B(13.5, s > 0 ? 5.0 : -7.4, 17.0, s > 0 ? 7.4 : -5.0, BR - 0.2, BR, sup, M.metal); railing('x', s * 7.35, 13.5, 17.0, BR, 1.05, C.dark); D(13.5, s > 0 ? 5.0 : -7.4, 17.0, s > 0 ? 7.4 : -5.0, BR + 1.05, BR + 1.1, sup, M.metal); }
+    // Schornstein, Radarmast, Antennen, Horn, Positionslampen, Rettungsboote, Bullaugen
+    D(18.6, -1.6, 21.2, 1.6, RO + 0.25, RO + 4.8, C.dark, M.metal); D(18.58, -1.62, 21.22, 1.62, RO + 2.6, RO + 3.5, C.red, M.paint); D(18.58, -1.62, 21.22, 1.62, RO + 2.9, RO + 3.2, C.white, M.paint);
+    D(14.8, -0.15, 15.1, 0.15, RO + 0.25, RO + 4.6, C.white, M.metal); D(14.0, -0.1, 16.0, 0.1, RO + 3.8, RO + 3.95, C.white, M.metal); D(13.4, -0.06, 16.6, 0.06, RO + 4.4, RO + 4.5, C.dark, M.metal);
+    D(14.92, -0.03, 14.98, 0.03, RO + 4.6, RO + 6.5, C.dark, M.metal); D(14.9, -0.08, 15.0, 0.08, RO + 4.4, RO + 4.55, C.lampR, M.lamp);
+    for (const s of [-1, 1]) { D(15.0, s * 5.2 - 0.12, 15.3, s * 5.2 + 0.12, BR + 1.1, BR + 1.4, s > 0 ? C.ledG : C.lampR, M.lamp); }
+    for (const s of [-1, 1]) {
+      const z = s * 5.9;
+      D(16.0, z - 0.8, 20.6, z + 0.8, BY + 0.6, BY + 1.8, C.cO, M.paint); D(16.2, z - 0.7, 20.4, z + 0.7, BY + 1.8, BY + 2.1, C.white, M.paint);
+      for (const x of [16.4, 20.2]) D(x - 0.08, s > 0 ? 4.9 : z - 0.1, x + 0.08, s > 0 ? z + 0.1 : -4.9, BY + 1.8, BY + 2.6, C.dark, M.metal);
+    }
+    for (const y of [DY + 1.4, BY + 1.4]) for (let x = 13.0; x < 21; x += 1.6) for (const [c, s] of [[5.0, 1], [-5.0, -1]]) { if (y === DY + 1.4 && x > 13.5 && x < 18.6) continue; fq('x', c, s, x - 0.22, x + 0.22, 0, 0.04, y - 0.22, y + 0.22, C.dark, M.metal); fq('x', c, s, x - 0.16, x + 0.16, 0.04, 0.05, y - 0.16, y + 0.16, C.glass, M.glass); }
+    W(11.9, -5.1, 21.8, 5.1, RO + 0.25, RO + 6);
+
+    // ================================================================ Einrichtung Aufbau
+    // --- Kombüse (Zone 4)
+    room(12.3, -4.7, 21.4, -1.0, DY, AH, { fl: 'tile', flc: C.cR, ts: 0.3, gap: { s: [[19.0, 20.0]] }, lampK: 'tube', lamps: [[15, -2.0], [19.5, -3.0]], vent: true });
+    for (const [x, k] of [[18.2, 1], [19.3, 0], [20.4, 2]]) {
+      if (k === 1) { cab('x', 1, x, -4.35, 1.1, 0.7, 0.9, DY, C.dark, { n: 1, noH: true, top: C.dark, m: M.metal }); for (const ox of [-0.25, 0.25]) D(x + ox - 0.11, -4.55, x + ox + 0.11, -4.33, DY + 0.94, DY + 0.95, C.blk, M.metal); D(x - 0.6, -4.7, x + 0.6, -4.1, DY + 1.85, DY + 2.25, C.steel, M.metal); }
+      else cab('x', 1, x, -4.35, 1.1, 0.7, 0.9, DY, C.steel, { n: 2, dr: 0.18, top: C.steel, m: M.metal });
+    }
+    cab('z', -1, 21.05, -2.2, 1.4, 0.7, 2.0, DY, C.steel, { n: 2, m: M.metal }); wtile('x', -4.7, 1, 17.6, 21.4, DY + 0.95, 0.8, C.tileW);
+    cab('x', -1, 15.2, -1.3, 3.2, 0.6, 0.9, DY, C.steel, { n: 4, top: C.steel, m: M.metal }); clut(13.8, -1.55, 16.6, -1.05, DY + 0.94, 6);
+    for (let x = 13.2; x < 17.3; x += 0.5) { D(x, -2.6, x + 0.02, -2.5, DY + 2.0, DY + AH, C.dark, M.metal); D(x - 0.1, -2.62, x + 0.14, -2.4, DY + 1.75, DY + 2.0, pick([C.steel, C.metal]), M.metal); }
+    railing('x', -3.15, 13.0, 17.5, DY, 1.0, C.dark); railing('z', 12.95, -4.6, -3.2, DY, 1.0, C.dark);
+    // --- Messe (Zone 5)
+    room(12.3, -0.84, 21.4, 4.7, DY, AH, { fl: 'parq', flc: C.woodF, gap: { n: [[19.0, 20.0]], w: [[0.4, 4.7]] }, lamps: [[16.5, 1.5], [19.5, 3.0]] });
+    for (const z of [1.4, 3.6]) { H(15.0, z - 0.45, 19.4, z + 0.45, DY, DY + 0.76, C.woodL, M.wood); Q('fu:table', 17.2, z, 0, [4.4, 0.76, 0.9], { y: DY }); D(15.0, z - 0.47, 19.4, z + 0.47, DY + 0.76, DY + 0.77, C.white, M.plain); clut(15.2, z - 0.35, 19.2, z + 0.35, DY + 0.77, 6); }
+    for (const x of [15.6, 16.8, 18.0, 19.0]) { Q('fu:chair', x, 0.6, 0, 0.85, { y: DY }); Q('fu:chair', x, 2.4, Math.PI, 0.85, { y: DY }); }
+    cab('z', -1, 21.1, 3.0, 2.6, 0.55, 0.95, DY, C.woodD, { n: 4, top: C.woodD }); Q('fu:kitchenCoffeeMachine', 21.1, 2.2, -Math.PI / 2, 0.42, { y: DY + 0.95 });
+    fq('z', 21.4, -1, 0.0, 1.4, 0, 0.06, DY + 1.3, DY + 2.1, C.dark, M.metal); fq('z', 21.4, -1, 0.06, 1.34, 0.06, 0.065, DY + 1.36, DY + 2.04, C.screenL, M.lamp);
+    pic('x', 4.7, -1, 15.6, 17.2, DY + 1.2, DY + 2.0, C.cB); clock('x', -0.84, 1, 16.0, DY + 2.1);
+    plaque('MESSE', 'x', -0.84, 1, 19.5, DY + 2.45, 0.035, C.dark, C.white);
+    // --- Kabinengang (Zone 6)
+    room(13.9, -0.84, 21.4, 0.84, BY, AH, { fl: 'carpet', flc: C.carpetB, gap: { n: [[17.0, 18.0]], s: [[16.0, 17.0], [19.9, 21.4]], w: [[-0.84, 0.84]] }, lampK: 'panel', lamps: [[16, 0], [19.5, 0]] });
+    room(12.3, -4.7, 13.9, 4.7, BY, AH, { fl: 'carpet', flc: C.carpetB, gap: { e: [[-0.84, 0.84]] }, noSmoke: true, lamps: [[13.1, -2.5]] });
+    cab('x', 1, 13.1, -4.45, 1.4, 0.4, 1.9, BY, C.steel, { n: 3, m: M.metal }); ext(13.6, -0.8, BY); for (const a of [15.0, 19.0]) pic('x', -0.84, 1, a, a + 0.8, BY + 1.2, BY + 1.9);
+    plaque('BRUECKE', 'x', 0.84, -1, 20.6, BY + 2.5, 0.035, C.dark, C.white); plaque('KAPITAEN', 'x', -0.84, 1, 17.5, BY + 2.45, 0.03, C.dark, C.yel);
+    // --- Kapitänskajüte (Zone 7)
+    room(14.06, -4.7, 21.4, -1.0, BY, AH, { fl: 'parq', flc: C.woodF2, gap: { s: [[17.0, 18.0]] }, lamps: [[17.7, -2.8]] });
+    H(19.4, -4.7, 21.4, -2.6, BY, BY + 0.6, C.fabric, M.plain); Q('fu:bedDouble', 20.4, -3.65, -Math.PI / 2, [2.1, 0.6, 2.0], { y: BY });
+    H(14.4, -4.5, 16.2, -3.6, BY, BY + 0.78, C.woodD, M.wood); Q('fu:table', 15.3, -4.05, 0, [1.8, 0.78, 0.9], { y: BY }); clut(14.5, -4.4, 16.1, -3.7, BY + 0.78, 5); Q('fu:chairCushion', 15.3, -3.2, Math.PI, 0.85, { y: BY });
+    cab('z', 1, 14.36, -2.0, 1.4, 0.55, 2.0, BY, C.woodD, { n: 2 }); B(17.4, -4.6, 18.2, -4.0, BY, BY + 0.9, C.dark, M.metal);
+    D(14.1, -2.6, 14.12, -1.4, BY + 1.2, BY + 2.0, C.plasY, M.paint);
+    // --- Offizierskabine (Zone 8)
+    room(14.06, 1.0, 19.74, 4.7, BY, AH, { fl: 'carpet', flc: C.carpet, gap: { n: [[16.0, 17.0]] }, lamps: [[17, 2.8]] });
+    H(17.6, 3.6, 19.7, 4.7, BY, BY + 0.55, C.cB, M.plain); D(17.6, 3.6, 19.7, 4.7, BY + 0.55, BY + 0.6, C.white, M.plain);
+    cab('x', -1, 15.2, 4.4, 1.6, 0.5, 0.76, BY, C.woodD, { n: 2, top: C.woodD }); clut(14.5, 4.2, 15.9, 4.6, BY + 0.76, 3); cab('z', 1, 14.36, 2.0, 1.2, 0.55, 2.0, BY, C.woodD, { n: 2 });
+    // --- Brücke (Zone 9, Ziel)
+    room(12.3, -4.7, 21.4, 4.7, BR, AH, { fl: 'tile', flc: C.tileD, ts: 0.6, gap: { n: [[19.9, 21.4]] }, lampK: 'panel', lamps: [[14, -2], [14, 2], [18, 0]] });
+    H(12.4, -4.2, 13.2, 4.2, BR, BR + 1.0, C.wallD, M.metal); D(12.4, -4.2, 13.4, 4.2, BR + 0.96, BR + 1.02, C.dark, M.metal);
+    for (let z = -4.0; z < 4.0; z += 0.7) { D(12.8, z, 13.3, z + 0.5, BR + 1.02, BR + 1.32, C.dark, M.metal); D(13.3, z + 0.04, 13.31, z + 0.46, BR + 1.05, BR + 1.29, pick([C.screen, C.screenL, C.ledG]), M.lamp); for (let k = 0; k < 3; k++) D(12.55 + k * 0.14, z + 0.1, 12.63 + k * 0.14, z + 0.2, BR + 1.02, BR + 1.05, pick([C.ledG, C.ledR, C.yel]), M.lamp); }
+    B(14.2, -0.3, 14.8, 0.3, BR, BR + 1.0, C.dark, M.metal); D(14.1, -0.35, 14.15, 0.35, BR + 1.0, BR + 1.4, C.woodD, M.wood); D(14.12, -0.06, 14.16, 0.06, BR + 0.8, BR + 1.6, C.woodD, M.wood);   // Steuerrad
+    B(16.8, -3.4, 18.4, -2.2, BR, BR + 1.0, C.woodD, M.wood); D(16.7, -3.5, 18.5, -2.1, BR + 1.0, BR + 1.03, C.plasB, M.paint); clut(16.9, -3.3, 18.3, -2.3, BR + 1.03, 4);   // Kartentisch
+    B(16.8, 2.2, 17.6, 3.0, BR, BR + 1.1, C.dark, M.metal); D(16.85, 2.25, 17.55, 2.95, BR + 1.1, BR + 1.12, [0.1, 0.4, 0.2], M.lamp);   // Radar
+    Q('fu:chairCushion', 13.9, 1.6, -Math.PI / 2, 0.85, { y: BR }); Q('fu:chairCushion', 13.9, -1.6, -Math.PI / 2, 0.85, { y: BR });
+    cab('z', -1, 21.1, -3.0, 1.2, 0.5, 1.9, BR, C.steel, { n: 2, m: M.metal }); clock('z', 21.4, -1, -0.4, BR + 2.1);
+    plaque('NORDSTERN', 'z', 12.3, 1, 0, BR + 2.6, 0.05, C.dark, C.white);
+
+    // ================================================================ Wegpfeile
+    arrow(-7.9, 14.0, 0, 'n'); arrow(-7.9, 4.4, DY, 'w'); arrow(-13.4, 0, DY, 'w'); arrow(-19.2, 0, Y1, 's'); arrow(-15.0, 2.8, Y1, 'e'); arrow(-4.0, 0, Y1, 'e');
+    arrow(5.0, 0, Y1, 'e'); arrow(12.0, -3.9, Y1, 'e'); arrow(18.6, -2.4, DY, 's'); arrow(16.2, 0.0, DY, 'w'); arrow(13.1, -0.2, BY, 'e'); arrow(19.0, 0, BY, 'e');
+
+    pad(-7.9, 17.0, 0, 1.2, C.startO);
+    pad(15.4, 0, BR, 0.9, C.finG);
+    const Z = (id, n, x0, x1, z0, z1, y0, y1) => ({ id, n, x0, x1, z0, z1, y0, y1 });
+    const cqb = {
+      id: 'cqb6', start: [-7.9, 0, 17.0], startYaw: 0, finish: [15.4, BR, 0], finishR: 1.6,
+      zones: [
+        Z(1, 'Vorschiff', -21.7, -0.22, -5.7, 6.0, 3.0, 8), Z(1, 'Vorschiff', -8.6, -7.2, 6.0, 8.0, 1.0, 8), Z(2, 'Laderaum', -21.7, -2.08, -5.7, 5.7, -1, 3.0),
+        Z(3, 'Maschinenraum', -1.92, 21.7, -5.7, 5.7, -1, 2.6), Z(4, 'Kombüse', 12.3, 21.4, -4.7, -1.0, 2.6, 5.8), Z(5, 'Messe', 12.3, 21.4, -0.84, 4.7, 2.6, 5.8),
+        Z(6, 'Kabinengang', 12.3, 21.4, -0.84, 0.84, 5.8, 8.8), Z(6, 'Kabinengang', 12.3, 13.9, -4.7, 4.7, 5.8, 8.8), Z(6, 'Kabinengang', 19.9, 21.4, 0.84, 4.7, 5.8, 8.8), Z(7, 'Kapitänskajüte', 14.06, 21.4, -4.7, -1.0, 5.8, 8.8), Z(8, 'Offizierskabine', 14.06, 19.74, 1.0, 4.7, 5.8, 8.8),
+        Z(9, 'Brücke', 12.3, 21.4, -4.7, 4.7, 8.8, 12)
+      ],
+      route: [[-7.9, 0, 12.4, 'Gangway'], [-7.9, DY, 5.2, 'Vorschiff'], [-13.6, DY, 0, 'Ladeluke'], [-18.9, Y1, 0, 'Laderaum'], [-2.0, Y1, 0, 'Schott'],
+        [12.6, Y1, -3.9, 'Maschinenraum'], [18.0, DY, -3.9, 'Kombüse'], [19.5, DY, -0.92, 'Messe'], [13.1, DY, 4.25, 'Treppe'], [13.1, BY, 0.2, 'Kabinendeck'],
+        [17.5, BY, -2.6, 'Kapitänskajüte'], [16.5, BY, 2.6, 'Offizierskabine'], [20.6, BY, 0.6, 'Treppe zur Brücke'], [19.4, BR, 4.35, 'Brücke']],
+      targets: [
+        // Kai
+        tg(-14.2, 0, 10.4, 0, 'h', -7.9, 17, { shooter: true }), tg(1.4, 0, 9.9, 0, 'h', -7.9, 17, { armor: true }), tg(-4.6, 0, 11.6, 0, 'c', -7.9, 17), tg(-12.0, 0, 15.6, 0, 'h', -7.9, 17, { move: { ax: 'z', amp: 1.0, spd: 1.8, ph: 0 } }),
+        // Vorschiff
+        tg(-0.8, DY, 4.9, 1, 'h', -7.9, 5.2, { shooter: true }), tg(-20.8, DY, -1.6, 1, 'h', -7.9, 5.2, { armor: true }), tg(-8.0, DY, -5.2, 1, 'h', -7.9, 5.2, { move: { ax: 'x', amp: 3.0, spd: 1.8, ph: 0.4 } }),
+        tg(-1.2, DY, -4.4, 1, 'h', -7.9, 5.2, { ttl: 4.0 }), tg(-14.2, DY, 5.1, 1, 'c', -7.9, 5.2),
+        // Laderaum
+        tg(-21.1, Y1, -5.1, 2, 'h', -18.9, 1.0, { armor: true }), tg(-15.6, Y1, 2.4, 2, 'h', -18.9, 0, { shooter: true }), tg(-8.0, Y1, 1.7, 2, 'h', -18.9, 1.7, { move: { ax: 'x', amp: 2.4, spd: 2.0, ph: 0.2 } }),
+        tg(-2.6, Y1, -1.8, 2, 'h', -14, -1.8, { ttl: 4.0 }), tg(-11.0, Y1, -5.1, 2, 'c', -18.9, -1.0), tg(-2.6, Y1, 2.0, 2, 'h', -14, 2.0, { shooter: true }),
+        // Maschinenraum
+        tg(11.4, Y1, 0.0, 3, 'h', -1.5, 0, { armor: true }), tg(6.0, Y1, -4.9, 3, 'h', 1.0, -4.9, { shooter: true }), tg(6.0, Y1, 4.9, 3, 'h', 1.0, 4.9, { move: { ax: 'x', amp: 3.0, spd: 2.0, ph: 0.6 } }),
+        tg(21.1, Y1, -3.6, 3, 'h', 12.6, -1.0, { ttl: 4.5 }), tg(18.6, Y1, 0.9, 3, 'c', 12.6, -1.0), tg(21.1, Y1, 4.9, 3, 'h', 12.6, 1.0, { shooter: true }),
+        // Kombüse
+        tg(12.8, DY, -2.0, 4, 'h', 18, -3.9, { armor: true }), tg(17.6, DY, -1.9, 4, 'h', 18, -3.9), tg(16.6, DY, -2.3, 4, 'c', 18, -3.9),
+        // Messe
+        tg(12.8, DY, -0.3, 5, 'h', 19.5, -0.6, { shooter: true }), tg(17.2, DY, 4.3, 5, 'h', 19.5, -0.6, { move: { ax: 'x', amp: 2.0, spd: 2.2, ph: 0.1 } }), tg(14.6, DY, 4.4, 5, 'h', 19.5, -0.6, { armor: true }), tg(14.6, DY, 2.5, 5, 'c', 19.5, -0.6),
+        // Kabinengang
+        tg(21.0, BY, -0.3, 6, 'h', 13.1, 0.3, { shooter: true }), tg(12.7, BY, -3.6, 6, 'h', 13.1, 0.3, { ttl: 4.0 }),
+        // Kapitänskajüte
+        tg(15.6, BY, -1.4, 7, 'h', 17.5, -1.2, { armor: true }), tg(21.0, BY, -1.4, 7, 'h', 17.5, -1.2, { shooter: true }), tg(17.0, BY, -4.4, 7, 'c', 17.5, -1.2),
+        // Offizierskabine
+        tg(19.2, BY, 1.5, 8, 'h', 16.5, 1.2), tg(14.6, BY, 3.0, 8, 'h', 16.5, 1.2, { armor: true }),
+        // Brücke
+        tg(12.9, BR, -4.4, 9, 'h', 20.6, 4.0, { shooter: true }), tg(12.9, BR, 4.4, 9, 'h', 20.6, 4.0, { armor: true }), tg(17.6, BR, -0.4, 9, 'h', 20.6, 4.0, { move: { ax: 'z', amp: 2.2, spd: 2.2, ph: 0.3 } }),
+        tg(21.0, BR, -1.4, 9, 'h', 20.6, 4.0, { ttl: 4.0 }), tg(15.8, BR, 2.6, 9, 'c', 20.6, 4.0)
+      ]
+    };
+    const spawns = [[-7.9, 1, 17.0], [-10.4, 1, 17.0], [-5.4, 1, 17.0]];
+    return { HX, HZ, spawns, items: [], cqb,
+      env: { sun: [0.5, 0.35, -0.6], sunCol: [2.9, 2.5, 2.2], ambT: [0.34, 0.4, 0.52], ambB: [0.2, 0.22, 0.24], fog: [0.62, 0.68, 0.74], fogD: 0.011, skyZ: [0.26, 0.36, 0.52], skyH: [0.7, 0.74, 0.78], sunC: [0.96, 0.86, 0.7], clouds: 0.85 } };
+  }
+
   const MAPS = {
     stadt:  { n: 'Altstadt', d: 'Große Stadtkarte mit Häusern, Straßen und Platz', build: buildStadt },
     wueste: { n: 'Wüstendorf', d: 'Kleine, schnelle Karte', build: buildWueste },
@@ -4621,7 +5144,9 @@
     cqb1:   { n: 'Häuserkampf 1: Vorstadthaus', d: 'Leicht · Einfamilienhaus, geführt vom Vorgarten bis zum Balkon', build: buildCqb1, hidden: true, cqb: true },
     cqb2:   { n: 'Häuserkampf 2: Stadthaus', d: 'Mittel · Café, Hinterhof, Laubengang, Wohnung und Dach', build: buildCqb2, hidden: true, cqb: true },
     cqb3:   { n: 'Häuserkampf 3: Bürokomplex', d: 'Schwer · Schleuse, Archiv, Großraum, Serverraum und Chefbüro', build: buildCqb3, hidden: true, cqb: true },
-    cqb4:   { n: 'Häuserkampf 4: Industrie-Festung', d: 'Experte · Containerhof, Hochregallager, Maschinenhalle, Laufsteg und Leitstand', build: buildCqb4, hidden: true, cqb: true }
+    cqb4:   { n: 'Häuserkampf 4: Industrie-Festung', d: 'Experte · Containerhof, Hochregallager, Maschinenhalle, Laufsteg und Leitstand', build: buildCqb4, hidden: true, cqb: true },
+    cqb5:   { n: 'Häuserkampf 5: Hotel Imperial', d: 'Experte · Lobby, Bar, Küche, Personaltreppe, Hotelflur mit Verbindungszimmern und Suite', build: buildCqb5, hidden: true, cqb: true },
+    cqb6:   { n: 'Häuserkampf 6: Frachtschiff Nordstern', d: 'Elite · Kai, Gangway, Vorschiff, Laderaum, Maschinenraum, Aufbau mit Messe, Kabinen und Brücke', build: buildCqb6, hidden: true, cqb: true },
   };
   // --------------------------------------------------------- Gelände
   // Höhenfeld (optional je Karte): Gitter mit Zellgröße cs ab (x0, z0); jede Zelle besteht aus zwei Dreiecken
