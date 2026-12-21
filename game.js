@@ -6118,6 +6118,11 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Gutshof: Treppen repariert', d: '21.12.2026', items: [
+    ['f', 'Gutshof: Die Treppen in Scheune, Gasthaus, Bauernhaus und Wehrturm waren nicht begehbar, weil die Decke über der Treppe zu früh begann – man stieß mit dem Kopf an eine „unsichtbare“ Wand. Die Deckenöffnungen sind jetzt lang genug, alle Heuböden, Obergeschosse, Balkone und das Turmdach sind zu Fuß erreichbar.'],
+    ['f', 'Gutshof: Auf den Öffnungen lagen dünne Bretter- und Pflasterflächen quer über der Treppe, jetzt sind sie ausgespart. Die Tür am Fuß der Turmtreppe ist höher, sodass man dort wieder hinunterkommt.'],
+    ['v', 'Gutshof: Die schmalen Treppen sind auf 1,5 m verbreitert, man bleibt nicht mehr an den Seiten hängen.']
+  ] },
   { t: 'Neue Karte: Gutshof', d: '21.12.2026', items: [
     ['n', 'Neue kleine Karte „Gutshof“ für Punkt erobern: ein ummauerter Hof mit überdachtem Brunnen in der Mitte, Scheune mit zwei Heuböden, zweistöckigem Gasthaus mit Laubengang, Wehrturm, Wachhäusern, Bauernhaus und Schmiede. Der Punkt liegt im Brunnenhof und ist von allen Seiten gut zu verteidigen.'],
     ['n', 'Viel Deckung und Höhe: Sandsäcke, Heuwagen, Mauern und Kisten im Hof, Treppen auf Wehrturm, Wachhaus- und Schmiede-Dach, begehbare Obergeschosse mit Balkonen und Fenstern als Schießscharten. Jede Seite hat einen eigenen Spawnhof mit mehreren Ausgängen, die Karte ist spiegelsymmetrisch und damit fair für beide Teams.']
