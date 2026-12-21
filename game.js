@@ -6118,6 +6118,9 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Gutshof: Zinnen zum Durchschießen', d: '21.12.2026', items: [
+    ['f', 'Gutshof: Auf den Türmen und Dachterrassen wurden Schüsse zwischen den Zinnen von einer unsichtbaren Wand aufgehalten. Die Lücken zwischen den Zinnen sind jetzt frei, die Zinnen selbst sind massiv und geben Deckung (geduckt versteckt man sich hinter der Brüstung).']
+  ] },
   { t: 'Gutshof: Treppen repariert', d: '21.12.2026', items: [
     ['f', 'Gutshof: Die Treppen in Scheune, Gasthaus, Bauernhaus und Wehrturm waren nicht begehbar, weil die Decke über der Treppe zu früh begann – man stieß mit dem Kopf an eine „unsichtbare“ Wand. Die Deckenöffnungen sind jetzt lang genug, alle Heuböden, Obergeschosse, Balkone und das Turmdach sind zu Fuß erreichbar.'],
     ['f', 'Gutshof: Auf den Öffnungen lagen dünne Bretter- und Pflasterflächen quer über der Treppe, jetzt sind sie ausgespart. Die Tür am Fuß der Turmtreppe ist höher, sodass man dort wieder hinunterkommt.'],

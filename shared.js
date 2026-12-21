@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.21-2';
+  const VERSION = '2026.12.21-3';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -5158,6 +5158,7 @@
     });
     const WI = (a, b, o) => Object.assign({ a, b, y0: 0.95, y1: 2.25 }, o || {});
     const DR = (a, b, o) => Object.assign({ a, b, y0: 0, y1: 2.3 }, o || {});
+    const ZH = 0.62, ZW = 0.67; // Zinnen: Höhe über der Brüstung / Beginn der unsichtbaren Wand darüber (Lücke < 0,74 m = kein Hechten)
     const sym = list => { const o = []; for (const p of list) { o.push(p); o.push(Object.assign({}, p, { a: -p.b, b: -p.a }, p.lf ? { lf: { h: 1 - p.lf.h, s: p.lf.s } } : {})); } return o; };
 
     // ---------------------------------------------------------------- Werkzeugkasten je Zeichenkontext
@@ -5223,9 +5224,14 @@
       };
       X.wardrobe = (x, z, ax, w, y0) => { y0 = y0 || 0; ab(B, x, z, ax, -w / 2, w / 2, -0.3, 0.3, y0, y0 + 1.95, BMl, M.wood); ab(D, x, z, ax, -w / 2 + 0.05, w / 2 - 0.05, -0.31, 0.31, y0 + 0.12, y0 + 1.85, BM, M.wood); ab(D, x, z, ax, -0.015, 0.015, -0.315, 0.315, y0 + 0.12, y0 + 1.85, BMd, M.wood); };
       // Kappe auf Mauerkrone + Zinnen
-      X.crown = (ax, c0, c1, a0, a1, y, merl) => {
+      // Zinnenkranz: Zinnen sind echte Kästen (0,62 m, schützen vor Schüssen), die Lücken dazwischen bleiben frei zum Durchschießen;
+      // der unsichtbare Ring X.cap beginnt erst darüber (ZW). gaps = Zugangslücken [a, b] ohne Zinnen
+      X.crown = (ax, c0, c1, a0, a1, y, merl, gaps) => {
         ab(D, 0, 0, ax, a0 - 0.04, a1 + 0.04, c0 - 0.05, c1 + 0.05, y, y + 0.08, STL, M.stone);
-        if (merl) for (let a = a0 + 0.1; a < a1 - 0.4; a += 1.1) ab(D, 0, 0, ax, a, a + 0.55, c0 - 0.03, c1 + 0.03, y + 0.08, y + 0.5, ST, M.stone);
+        if (merl) for (let a = a0 + 0.1; a < a1 - 0.4; a += 1.1) {
+          if ((gaps || []).some(g => a < g[1] + 0.05 && a + 0.55 > g[0] - 0.05)) continue;
+          ab(B, 0, 0, ax, a, a + 0.55, c0, c1, y + 0.08, y + ZH, ST, M.stone);
+        }
       };
       // Banner in Teamfarbe an einer Wandfläche
       X.banner = (ax, c, s, a, w, y1, h) => {
@@ -5417,7 +5423,7 @@
         wall('x', z1 - TK, z1, x0, x1, 0, TH, [slit(-13.6, 1.15), slit(-12.0, 4.15)], ST, M.stone, Object.assign({ ins: -1 }, X.ob(1)));
         wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [slit(-7.4, 4.15), slit(-6.0, 1.15), slit(-4.4, 4.15)], ST, M.stone, Object.assign({ ins: 1 }, X.ob(-1)));
         wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [slit(-8.0, 4.15), DR(-7.6, -6.2), slit(-5.6, 4.15), slit(-4.6, 1.15)], ST, M.stone, Object.assign({ ins: -1 }, X.ob(1)));
-        X.cap(x0, z0, x1, z1, TH, 10);
+        X.cap(x0, z0, x1, z1, TH + ZW, 10);
         B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, STD, M.stone);
         // Läufe: unten nach Süden (1), oben zurück nach Norden (2) zur Dachplattform
         stair(-15.7, -8.7, -14.3, -4.4, 0, 3.2, 's', 16, STL, M.stone, { railR: true, railCol: BMd, nose: STD });
@@ -5440,10 +5446,10 @@
         wall('x', z1 - TK, z1, x0, x1, 0, TH, [WI(-15.0, -13.9), { a: -12.6, b: -11.2, y0: 3.2, y1: TH, bare: 1 }], PL, M.plaster, Object.assign({ ins: -1 }, X.ob(1)));
         wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [DR(7.0, 8.4)], PL, M.plaster, Object.assign({ ins: 1, shu: SH }, X.ob(-1)));
         wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [WI(3.8, 4.6), DR(5.0, 6.4)], PL, M.plaster, Object.assign({ ins: -1 }, X.ob(1)));
-        X.cap(x0, z0, x1, z1, TH, 8, { s: [[-12.6, -11.2]] });
+        X.cap(x0, z0, x1, z1, TH + ZW, 8, { s: [[-12.6, -11.2]] });
         B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, C.woodF2, M.wood);
         slab(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.0, 3.2, [], BMl, M.wood);
-        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
+        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true, [[-12.6, -11.2]]); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
         D(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.2, 3.204, COBd, M.stone);
         stair(-15.9, 9.0, -11.4, 10.5, 0, 3.2, 'e', 16, STL, M.stone, { nose: STD });
         X.table(-13.0, 6.0, 'z', 1.6, 0.8); X.stool(-12.0, 5.4); X.stool(-12.0, 6.6); X.bunk(-14.2, 3.95, 'x', 1.9); crate(-11.0, 8.2, 0.8, 0.8, 0.8, Y1, C.woodF); barrel(-10.9, 4.6, Y1);
@@ -5494,11 +5500,11 @@
         wall('x', z1 - TK, z1, x0, x1, 0, TH, [WI(-24.8, -23.6), WI(-21.6, -20.4), WI(-18.4, -17.2)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
         wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [WI(14.2, 15.2), DR(16.5, 17.9), WI(19.4, 20.4)], PL, M.plaster, Object.assign({ ins: 1 }, X.ob(-1)));
         wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [WI(14.4, 15.4), DR(17.0, 18.4), WI(19.8, 20.8)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
-        X.cap(x0, z0, x1, z1, TH, 8, { n: [[-22.4, -20.8]] });
+        X.cap(x0, z0, x1, z1, TH + ZW, 8, { n: [[-22.4, -20.8]] });
         B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, STD, M.stone);
         slab(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.3, 3.5, [], BMl, M.wood);
         D(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.5, 3.504, COBd, M.stone);
-        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
+        X.crown('x', z0, z0 + TK, x0, x1, TH, true, [[-22.4, -20.8]]); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
         stair(-25.9, 11.5, -20.9, 13.0, 0, 3.5, 'e', 18, STL, M.stone, { nose: STD });
         B(-25.4, 20.4, -23.2, 21.7, 0, 1.0, ST, M.stone); D(-25.5, 20.3, -23.1, 21.7, 1.0, 1.08, STL, M.stone); D(-24.9, 21.4, -23.7, 21.7, 1.08, 3.3, ST, M.stone); D(-25.2, 20.5, -23.4, 21.35, 0.9, 1.0, [0.95, 0.4, 0.12], M.lamp);
         B(-22.0, 18.5, -21.3, 19.2, 0, 0.8, STD, M.stone); D(-22.1, 18.45, -21.2, 19.25, 0.8, 0.9, C.dark, M.metal); D(-21.9, 18.7, -20.9, 19.0, 0.9, 1.05, C.dark, M.metal);
