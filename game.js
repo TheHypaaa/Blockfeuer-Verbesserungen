@@ -6118,6 +6118,10 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Neue Karte: Gutshof', d: '21.12.2026', items: [
+    ['n', 'Neue kleine Karte „Gutshof“ für Punkt erobern: ein ummauerter Hof mit überdachtem Brunnen in der Mitte, Scheune mit zwei Heuböden, zweistöckigem Gasthaus mit Laubengang, Wehrturm, Wachhäusern, Bauernhaus und Schmiede. Der Punkt liegt im Brunnenhof und ist von allen Seiten gut zu verteidigen.'],
+    ['n', 'Viel Deckung und Höhe: Sandsäcke, Heuwagen, Mauern und Kisten im Hof, Treppen auf Wehrturm, Wachhaus- und Schmiede-Dach, begehbare Obergeschosse mit Balkonen und Fenstern als Schießscharten. Jede Seite hat einen eigenen Spawnhof mit mehreren Ausgängen, die Karte ist spiegelsymmetrisch und damit fair für beide Teams.']
+  ] },
   { t: 'Zwei neue Häuserkampf-Levels: Hotel & Frachtschiff', d: '18.12.2026', items: [
     ['n', 'Häuserkampf Level 5 „Hotel Imperial“ (Experte): Vorfahrt mit Portier, Marmor-Lobby, Hotelbar, Restaurant, Hotelküche, Personaltreppe, Hotelflur mit Verbindungstür zwischen den Zimmern, Präsidentensuite und Dachterrasse.'],
     ['n', 'Häuserkampf Level 6 „Frachtschiff Nordstern“ (neue Stufe Elite ★★★★★): Über die Gangway aufs Vorschiff, durch die Ladeluke in den Laderaum, durchs Schott in den Maschinenraum und über Kombüse, Messe und Kabinendeck bis auf die Brücke.'],

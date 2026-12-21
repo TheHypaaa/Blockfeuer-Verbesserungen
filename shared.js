@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.18-3';
+  const VERSION = '2026.12.21-1';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -232,7 +232,7 @@
     zombies: { n: 'Zombies', d: 'Gemeinsam gegen Wellen von Zombies auf der Tankstelle. Kills bringen Coins – damit kauft ihr Waffen, Munition, Granaten, Medipacks und Geschütztürme (Taste B).', coop: true, map: 'tanke' },
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
     cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
-    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
+    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
   const CQB_LEVELS = [
@@ -2988,7 +2988,7 @@
         }
         if (p.y0 > 0 && !p.door) {
           dq(p.a - 0.06, p.b + 0.06, c0 - 0.075, c1 + 0.075, p.y0 - 0.06, p.y0, fc, M.concrete); // Fensterbank
-          if (o.ins) { // Heizkörper innen unter dem Fenster
+          if (o.ins && !o.nrad) { // Heizkörper innen unter dem Fenster (o.nrad = ohne Heizkörper/Vorhänge, z. B. in Scheunen und Gasthäusern)
             const fi = face(o.ins), L = Math.min(p.b - p.a - 0.2, 1.6), m = (p.a + p.b) / 2;
             if (p.y0 > 0.75) {
               fq(ax, fi, o.ins, m - L / 2, m + L / 2, 0.04, 0.11, yBase + 0.16, yBase + Math.min(0.72, p.y0 - 0.12), C.white, M.metal);
@@ -5134,11 +5134,423 @@
       env: { sun: [0.5, 0.35, -0.6], sunCol: [2.9, 2.5, 2.2], ambT: [0.34, 0.4, 0.52], ambB: [0.2, 0.22, 0.24], fog: [0.62, 0.68, 0.74], fogD: 0.011, skyZ: [0.26, 0.36, 0.52], skyH: [0.7, 0.74, 0.78], sunC: [0.96, 0.86, 0.7], clouds: 0.85 } };
   }
 
+  // =========================================================================
+  // Karte „Gutshof“ (Punkt erobern): kleiner, spiegelsymmetrischer Weiler (West = Rot, Ost = Blau).
+  // Mitte: ummauerter Hof mit Brunnen und Eroberungspunkt, im Norden die Scheune mit zwei Heuböden,
+  // im Süden das Gasthaus mit Laubengang. Davor je Seite: Torhaus-Gasse mit Wehrturm (Dachplattform)
+  // und Wachhaus (Dach), Bauernhaus (Obergeschoss + Balkon), Schmiede (Dachterrasse), Sandsack-Stellungen,
+  // Heuwagen, Mauern und Gassen. Alle Häuser sind begehbar, Fenster sind offen (Fenstersprung).
+  // Die Westhälfte wird mit einem gespiegelten Zeichenkontext noch einmal als Osthälfte gebaut:
+  // gleiche Kollision, gleiche Zufallsfolge, aber eigene Farben je Team.
+  // =========================================================================
+  function buildHof(K) {
+    const HX = 32, HZ = 26, Y1 = 0.06, Y2 = 3.5, H1 = 3.3, H2 = 2.8, YR = Y2 + H2, TK = 0.3, M = MAT;
+    const ST = [0.62, 0.6, 0.56], STD = [0.46, 0.44, 0.41], STL = [0.74, 0.72, 0.66], BM = [0.33, 0.22, 0.13], BMl = [0.45, 0.31, 0.19], BMd = [0.26, 0.17, 0.1];
+    const HAY = [0.84, 0.72, 0.36], HAYd = [0.7, 0.58, 0.26], COB = [0.5, 0.49, 0.46], COBd = [0.4, 0.39, 0.37], DIRT = [0.5, 0.41, 0.29], GR = [0.36, 0.5, 0.27], GR2 = [0.3, 0.44, 0.22];
+    const PAL = {
+      c: { pl: [0.88, 0.83, 0.68], tl: [0.46, 0.3, 0.22], ac: [0.52, 0.42, 0.26], shu: [0.24, 0.4, 0.3] },
+      w: { pl: [0.9, 0.78, 0.6], tl: [0.6, 0.26, 0.18], ac: [0.7, 0.17, 0.14], shu: [0.52, 0.15, 0.12] },
+      e: { pl: [0.8, 0.85, 0.86], tl: [0.28, 0.33, 0.41], ac: [0.16, 0.36, 0.68], shu: [0.14, 0.3, 0.54] }
+    };
+    const mirror = k => ({
+      B: (x0, z0, x1, z1, ...r) => k.B(-x0, z0, -x1, z1, ...r), D: (x0, z0, x1, z1, ...r) => k.D(-x0, z0, -x1, z1, ...r),
+      P: (n, x, z, ry, ...r) => k.P(n, -x, z, -ry, ...r), Q: (m, x, z, ry, ...r) => k.Q(m, -x, z, -(ry || 0), ...r), hide: k.hide
+    });
+    const WI = (a, b, o) => Object.assign({ a, b, y0: 0.95, y1: 2.25 }, o || {});
+    const DR = (a, b, o) => Object.assign({ a, b, y0: 0, y1: 2.3 }, o || {});
+    const sym = list => { const o = []; for (const p of list) { o.push(p); o.push(Object.assign({}, p, { a: -p.b, b: -p.a }, p.lf ? { lf: { h: 1 - p.lf.h, s: p.lf.s } } : {})); } return o; };
+
+    // ---------------------------------------------------------------- Werkzeugkasten je Zeichenkontext
+    const tools = (Kx, seed, pal) => {
+      const T = cqbKit(Kx, seed), { B, D, Q } = Kx;
+      const { C, rr, dk, N, W, ab, fq, oct, pick, wall, slab, stair, railing, barrel, tree, gable, gwall, fence, sandbags, crate } = T;
+      const X = Object.assign({}, T, { B, D, Q, M, pal });
+      // Fachwerk auf einer Wandfläche (Deko); gaps = Öffnungen [a, b], die frei bleiben
+      X.timber = (ax, c, s, a0, a1, y0, y1, gaps, braces) => {
+        gaps = gaps || [];
+        const hit = (a, b) => gaps.some(g => a < g[1] + 0.12 && b > g[0] - 0.12);
+        fq(ax, c, s, a0, a1, 0, 0.05, y0, y0 + 0.14, BM, M.wood); fq(ax, c, s, a0, a1, 0, 0.05, y1 - 0.14, y1, BM, M.wood);
+        const n = Math.max(1, Math.round((a1 - a0) / 1.4)), st = (a1 - a0) / n;
+        for (let i = 0; i <= n; i++) { const a = a0 + st * i; if (!hit(a - 0.07, a + 0.07)) fq(ax, c, s, Math.max(a0, a - 0.07), Math.min(a1, a + 0.07), 0, 0.055, y0, y1, BM, M.wood); }
+        if (braces) for (let i = 0; i < n; i++) {
+          const u0 = a0 + st * i + 0.07, u1 = a0 + st * (i + 1) - 0.07; if (hit(u0, u1)) continue;
+          const k = 6, dir = i % 2 ? 1 : -1, yb = y0 + 0.14, yh = y1 - y0 - 0.28;
+          for (let j = 0; j < k; j++) { const f = j / k, g = (j + 1) / k, ua = dir > 0 ? u0 + (u1 - u0) * f : u1 - (u1 - u0) * g, ub = dir > 0 ? u0 + (u1 - u0) * g : u1 - (u1 - u0) * f; fq(ax, c, s, ua, ub + 0.05, 0, 0.05, yb + yh * f, yb + yh * g + 0.05, BM, M.wood); }
+        }
+      };
+      X.post = (x, z, y0, y1, w) => { w = w || 0.14; B(x - w, z - w, x + w, z + w, y0, y1, BM, M.wood); };
+      // Strohballen-Block (fest) mit Seilbändern und Halmen
+      X.hayBlock = (x0, z0, x1, z1, h, y0) => {
+        y0 = y0 || 0; B(x0, z0, x1, z1, y0, y0 + h, HAY, M.sand);
+        for (let y = y0 + 0.55; y < y0 + h - 0.05; y += 0.55) D(x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02, y - 0.02, y + 0.02, HAYd, M.sand);
+        for (const f of [0.28, 0.72]) { D(x0 + (x1 - x0) * f - 0.025, z0 - 0.02, x0 + (x1 - x0) * f + 0.025, z1 + 0.02, y0, y0 + h + 0.015, BM, M.wood); D(x0 - 0.02, z0 + (z1 - z0) * f - 0.025, x1 + 0.02, z0 + (z1 - z0) * f + 0.025, y0, y0 + h + 0.015, BM, M.wood); }
+        for (let k = 0; k < 5; k++) { const ox = rr(x0 + 0.1, x1 - 0.1), oz = rr(z0 + 0.1, z1 - 0.1); D(ox - 0.12, oz - 0.02, ox + 0.12, oz + 0.02, y0 + h, y0 + h + 0.014, HAYd, M.sand); }
+      };
+      // Heuwagen: Kollision unsichtbar (N), Optik aus Deko; ax = Längsrichtung
+      X.wagon = (x, z, ax, load) => {
+        const L = 3.2, Wd = 1.5, hx = ax === 'x' ? L / 2 : Wd / 2, hz = ax === 'x' ? Wd / 2 : L / 2;
+        N(x - hx, z - hz, x + hx, z + hz, 0, 1.0, BMl, M.wood);
+        const r = (u0, u1, v0, v1, y0, y1, c, m) => ab(D, x, z, ax, u0, u1, v0, v1, y0, y1, c, m);
+        r(-L / 2, L / 2, -Wd / 2, Wd / 2, 0.62, 0.8, BMl, M.wood);
+        for (const sv of [-1, 1]) {
+          r(-L / 2, L / 2, sv * Wd / 2 - 0.035, sv * Wd / 2 + 0.035, 0.8, 1.0, dk(BMl, 0.88), M.wood);
+          for (const u of [-1.15, 1.15]) { r(u - 0.45, u + 0.45, sv * (Wd / 2 + 0.06) - 0.03, sv * (Wd / 2 + 0.06) + 0.03, 0.02, 0.92, BM, M.wood); r(u - 0.07, u + 0.07, sv * (Wd / 2 + 0.06) - 0.035, sv * (Wd / 2 + 0.06) + 0.035, 0.38, 0.56, STD, M.metal); }
+        }
+        r(-L / 2 - 1.4, -L / 2, -0.06, 0.06, 0.42, 0.5, BM, M.wood); r(-L / 2 - 1.5, -L / 2 - 1.3, -0.3, 0.3, 0.42, 0.5, BM, M.wood);
+        if (load) {
+          B(x - hx + 0.08, z - hz + 0.08, x + hx - 0.08, z + hz - 0.08, 1.0, 1.55, HAY, M.sand);
+          r(-L / 2 + 0.02, L / 2 - 0.02, -Wd / 2 + 0.02, Wd / 2 - 0.02, 1.55, 1.585, HAYd, M.sand);
+          for (const u of [-0.9, 0.9]) r(u - 0.03, u + 0.03, -Wd / 2 + 0.06, Wd / 2 - 0.06, 1.0, 1.6, BM, M.wood);
+        }
+      };
+      // Trog (fest)
+      X.trough = (x, z, ax, len, stone) => {
+        const c = stone ? STD : BMl;
+        ab(B, x, z, ax, -len / 2, len / 2, -0.4, 0.4, 0, 0.82, c, stone ? M.stone : M.wood);
+        ab(D, x, z, ax, -len / 2 + 0.1, len / 2 - 0.1, -0.3, 0.3, 0.8, 0.83, C.pud, M.glass);
+        ab(D, x, z, ax, -len / 2 - 0.03, len / 2 + 0.03, -0.43, -0.37, 0.78, 0.86, dk(c, 0.8), M.wood); ab(D, x, z, ax, -len / 2 - 0.03, len / 2 + 0.03, 0.37, 0.43, 0.78, 0.86, dk(c, 0.8), M.wood);
+      };
+      // Tisch (fest) mit Platte und Beinen
+      X.table = (x, z, ax, len, wd, y0) => {
+        wd = wd || 0.9; y0 = y0 || 0; ab(B, x, z, ax, -len / 2, len / 2, -wd / 2, wd / 2, y0, y0 + 0.78, BMl, M.wood);
+        ab(D, x, z, ax, -len / 2 - 0.03, len / 2 + 0.03, -wd / 2 - 0.03, wd / 2 + 0.03, y0 + 0.74, y0 + 0.8, BM, M.wood);
+        for (const u of [-1, 1]) for (const v of [-1, 1]) ab(D, x, z, ax, u * (len / 2 - 0.08) - 0.04, u * (len / 2 - 0.08) + 0.04, v * (wd / 2 - 0.08) - 0.04, v * (wd / 2 - 0.08) + 0.04, y0, y0 + 0.74, BMd, M.wood);
+      };
+      X.stool = (x, z, y0) => { y0 = y0 || 0; B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y0, y0 + 0.46, BM, M.wood); D(x - 0.23, z - 0.23, x + 0.23, z + 0.23, y0 + 0.42, y0 + 0.48, BMl, M.wood); };
+      X.bunk = (x, z, ax, len, col, y0) => { // Bett (fest): Rahmen, Matratze, Kissen, Kopfteil
+        y0 = y0 || 0; ab(B, x, z, ax, -len / 2, len / 2, -0.5, 0.5, y0, y0 + 0.5, BM, M.wood); ab(D, x, z, ax, -len / 2 + 0.05, len / 2 - 0.05, -0.46, 0.46, y0 + 0.5, y0 + 0.62, col || [0.78, 0.74, 0.66], M.plain);
+        ab(D, x, z, ax, -len / 2 + 0.08, -len / 2 + 0.5, -0.4, 0.4, y0 + 0.62, y0 + 0.7, [0.92, 0.9, 0.84], M.plain); ab(D, x, z, ax, -len / 2 - 0.04, -len / 2 + 0.06, -0.52, 0.52, y0, y0 + 0.95, BMd, M.wood);
+      };
+      X.wardrobe = (x, z, ax, w, y0) => { y0 = y0 || 0; ab(B, x, z, ax, -w / 2, w / 2, -0.3, 0.3, y0, y0 + 1.95, BMl, M.wood); ab(D, x, z, ax, -w / 2 + 0.05, w / 2 - 0.05, -0.31, 0.31, y0 + 0.12, y0 + 1.85, BM, M.wood); ab(D, x, z, ax, -0.015, 0.015, -0.315, 0.315, y0 + 0.12, y0 + 1.85, BMd, M.wood); };
+      // Kappe auf Mauerkrone + Zinnen
+      X.crown = (ax, c0, c1, a0, a1, y, merl) => {
+        ab(D, 0, 0, ax, a0 - 0.04, a1 + 0.04, c0 - 0.05, c1 + 0.05, y, y + 0.08, STL, M.stone);
+        if (merl) for (let a = a0 + 0.1; a < a1 - 0.4; a += 1.1) ab(D, 0, 0, ax, a, a + 0.55, c0 - 0.03, c1 + 0.03, y + 0.08, y + 0.5, ST, M.stone);
+      };
+      // Banner in Teamfarbe an einer Wandfläche
+      X.banner = (ax, c, s, a, w, y1, h) => {
+        fq(ax, c, s, a - w / 2 - 0.05, a + w / 2 + 0.05, 0.02, 0.05, y1 - 0.06, y1 + 0.04, BMd, M.wood);
+        fq(ax, c, s, a - w / 2, a + w / 2, 0.05, 0.07, y1 - h, y1 - 0.04, pal.ac, M.plain);
+        fq(ax, c, s, a - w / 2, a + w / 2, 0.07, 0.085, y1 - h + 0.04, y1 - h + 0.14, [0.92, 0.88, 0.76], M.plain);
+        fq(ax, c, s, a - 0.06, a + 0.06, 0.07, 0.085, y1 - h * 0.7, y1 - h * 0.3, [0.92, 0.88, 0.76], M.plain);
+      };
+      // Brunnenhäuschen (Mitte): massiver Steinbau (2,3 m) – sperrt zusammen mit den Mauerflügeln die lange Sichtachse Tor – Tor
+      X.well = (x, z) => {
+        B(x - 0.95, z - 0.95, x + 0.95, z + 0.95, 0, 2.3, ST, M.stone);
+        D(x - 1.07, z - 1.07, x + 1.07, z + 1.07, 0, 0.45, STD, M.stone); D(x - 1.03, z - 1.03, x + 1.03, z + 1.03, 0.45, 0.55, STL, M.stone);
+        D(x - 1.02, z - 1.02, x + 1.02, z + 1.02, 2.15, 2.3, STL, M.stone); D(x - 1.0, z - 1.0, x + 1.0, z + 1.0, 1.28, 1.34, STL, M.stone);
+        for (const [ax, sgn] of [['x', -1], ['x', 1], ['z', -1], ['z', 1]]) {   // Rundbogen-Nische mit Eimer an jeder Seite
+          const c = ax === 'x' ? x + sgn * 0.95 : z + sgn * 0.95, a = ax === 'x' ? z : x, e = sgn > 0 ? [c, c + 0.04] : [c - 0.04, c];
+          const q = (u0, u1, y0, y1, col, m) => ax === 'x' ? D(e[0], a + u0, e[1], a + u1, y0, y1, col, m) : D(a + u0, e[0], a + u1, e[1], y0, y1, col, m);
+          q(-0.4, 0.4, 0.62, 1.12, dk(ST, 0.42), M.stone); q(-0.3, 0.3, 1.12, 1.2, dk(ST, 0.42), M.stone); q(-0.2, 0.2, 1.2, 1.26, dk(ST, 0.42), M.stone);
+          q(-0.12, 0.12, 0.7, 0.9, BMl, M.wood); q(-0.02, 0.02, 0.9, 1.2, BMd, M.wood);
+        }
+        for (let i = 0; i < 6; i++) { const f = 1 - i * 0.17; D(x - 1.35 * f, z - 1.35 * f, x + 1.35 * f, z + 1.35 * f, 2.3 + i * 0.2, 2.5 + i * 0.2, i % 2 ? pal.tl : dk(pal.tl, 0.88), M.roof); }
+        D(x - 0.06, z - 0.06, x + 0.06, z + 0.06, 3.5, 3.9, C.dark, M.metal); D(x - 0.14, z - 0.14, x + 0.14, z + 0.14, 3.45, 3.52, pal.ac, M.paint);
+        D(x - 1.12, z - 0.12, x - 1.0, z + 0.12, 1.5, 1.9, BM, M.wood);   // Handkurbel
+      };
+      // Wandstärke-Ring unsichtbarer Wände über einer Brüstung (verhindert Klettern/Springen darüber)
+      X.cap = (x0, z0, x1, z1, y, top, gaps) => {   // gaps: { n, s, w, e } = Listen [a, b] von Lücken (Zugang zum Dach)
+        gaps = gaps || {};
+        const seg = (ax, c0, c1, a0, a1, g) => { let cur = a0; for (const q of (g || []).slice().sort((u, v) => u[0] - v[0])) { if (q[0] > cur) ab(W, 0, 0, ax, cur, q[0], c0, c1, y, top); cur = q[1]; } if (cur < a1) ab(W, 0, 0, ax, cur, a1, c0, c1, y, top); };
+        seg('x', z0, z0 + TK, x0, x1, gaps.n); seg('x', z1 - TK, z1, x0, x1, gaps.s); seg('z', x0, x0 + TK, z0 + TK, z1 - TK, gaps.w); seg('z', x1 - TK, x1, z0 + TK, z1 - TK, gaps.e);
+      };
+      // Wandschmuck je Außenfläche: Sockel außen (s = Seite der Außenfläche)
+      X.ob = s => ({ fr: STL, nrad: 1, band: [{ s, c: STD, h: 0.8, m: M.stone }] });
+      return X;
+    };
+
+    // ---------------------------------------------------------------- Mitte: Gelände, Hof, Scheune, Gasthaus
+    const center = X => {
+      const { B, D, Q, C, rr, dk, N, W, pick, wall, slab, stair, railing, barrel, tree, gable, gwall, crate } = X;
+      // Wiese, Wege, Hofpflaster
+      B(-HX - 1, -HZ - 1, HX + 1, HZ + 1, -1, 0, GR, M.grass);
+      D(-HX - 70, -HZ - 70, HX + 70, HZ + 70, -1.05, -0.02, GR2, M.grass);
+      for (let i = 0; i < 80; i++) { const x = rr(-HX, HX), z = rr(-HZ, HZ), w = rr(1, 3.4), d = rr(1, 3.4); D(x, z, x + w, z + d, 0, 0.006, i % 2 ? GR2 : dk(GR, 1.07), M.grass); }
+      D(-9.7, -9, 9.7, 9, 0, 0.016, COB, M.stone);
+      for (let i = 0; i < 70; i++) { const x = rr(-9.4, 9.0), z = rr(-8.8, 8.4); D(x, z, x + rr(0.4, 1.4), z + rr(0.3, 1.1), 0.016, 0.021, i % 3 ? COBd : STL, M.stone); }
+      D(-HX, -3, -10.3, 3, 0, 0.012, DIRT, M.sand); D(10.3, -3, HX, 3, 0, 0.012, DIRT, M.sand);
+      D(-HX, -26, HX, -17, 0, 0.01, DIRT, M.sand); D(-HX, 17, HX, 26, 0, 0.01, DIRT, M.sand);
+      D(-16, -26, -10, -9.3, 0, 0.011, DIRT, M.sand); D(10, -26, 16, -9.3, 0, 0.011, DIRT, M.sand); D(-16, 9, -10, 26, 0, 0.011, DIRT, M.sand); D(10, 9, 16, 26, 0, 0.011, DIRT, M.sand);
+      for (let i = 0; i < 90; i++) { const x = rr(-HX, HX), z = pick([rr(-3, 3), rr(-25, -17), rr(17, 25)]); D(x, z, x + rr(0.3, 1.3), z + rr(0.3, 0.9), 0.012, 0.017, i % 2 ? dk(DIRT, 0.84) : dk(DIRT, 1.12), M.sand); }
+      for (const sz of [-1.2, 1.2]) { D(-HX, sz - 0.12, -10.3, sz + 0.12, 0.012, 0.016, dk(DIRT, 0.78), M.sand); D(10.3, sz - 0.12, HX, sz + 0.12, 0.012, 0.016, dk(DIRT, 0.78), M.sand); }
+      // Außenmauer Nord/Süd (Ost/West folgt je Seite)
+      for (const sg of [-1, 1]) { gwall('x', sg * (HZ - 0.3), -HX, HX, 1.7, STD, 8); for (let x = -HX + 3; x < HX - 2; x += 5.2) D(x - 0.3, sg * (HZ - 0.3) - 0.25, x + 0.3, sg * (HZ - 0.3) + 0.25, 1.7, 1.95, STL, M.stone); }
+      // Hof: Brunnen und Punktmarkierung (Ring)
+      X.well(0, 0);
+      for (const sg of [-1, 1]) {   // Mauerflügel am Brunnen: sperren die lange Sichtachse Tor – Tor (2,2 m hoch)
+        const z0 = sg < 0 ? -3.4 : 1.0, z1 = sg < 0 ? -1.0 : 3.4;
+        B(-0.3, z0, 0.3, z1, 0, 2.2, ST, M.stone);
+        D(-0.4, z0 - 0.06, 0.4, z1 + 0.06, 2.2, 2.32, STL, M.stone); D(-0.36, z0 - 0.04, 0.36, z1 + 0.04, 0, 0.45, STD, M.stone);
+        for (let z = Math.min(z0, z1) + 0.1; z < Math.max(z0, z1) - 0.3; z += 0.9) for (const sx of [-1, 1]) D(sx * 0.3 - (sx > 0 ? 0 : 0.03), z, sx * 0.3 + (sx > 0 ? 0.03 : 0), z + 0.5, 0.6, 2.1, dk(STD, 0.9), M.stone);
+        const ze = sg * 3.4; D(-0.45, ze - 0.12, 0.45, ze + 0.12, 0, 2.5, STL, M.stone); D(-0.5, ze - 0.16, 0.5, ze + 0.16, 2.5, 2.6, STD, M.stone);
+        D(-0.06, ze - 0.06, 0.06, ze + 0.06, 2.6, 3.1, C.dark, M.metal); D(-0.2, ze - 0.2, 0.2, ze + 0.2, 3.1, 3.5, [0.95, 0.85, 0.55], M.lamp); D(-0.26, ze - 0.26, 0.26, ze + 0.26, 3.5, 3.6, C.dark, M.metal);
+      }
+      for (let a = 0; a < 18; a++) { const ang = a / 18 * Math.PI * 2, r = 4.0; D(Math.cos(ang) * r - 0.2, Math.sin(ang) * r - 0.07, Math.cos(ang) * r + 0.2, Math.sin(ang) * r + 0.07, 0.021, 0.03, a % 2 ? C.yel : C.white, M.paint); }
+      const PL = X.pal.pl, TL = X.pal.tl, SH = X.pal.shu;
+      // ---------------- Scheune (Norden): x −10..10, z −17..−9
+      const bw = (z0, z1, ops1, ops2, ins) => {
+        wall('x', z0, z1, -10, 10, 0, H1, ops1, PL, M.plaster, { fr: BM, ins, shu: SH, nrad: 1, band: [{ s: -ins, c: STD, h: 0.7, m: M.stone }] });
+        wall('x', z0, z1, -10, 10, Y2, H2, ops2, PL, M.plaster, { fr: BM, ins, shu: SH, nrad: 1 });
+      };
+      bw(-17, -16.7, sym([WI(8.1, 9.4), WI(4.4, 5.7)]).concat([DR(-1.8, 1.8, { y1: 3.0, bare: 1 })]), sym([WI(7.4, 8.8), WI(4.6, 6.0), WI(1.4, 2.8)]), 1);
+      bw(-9.3, -9, sym([DR(4.9, 6.3, { lf: { h: 1, s: 1 } }), WI(8.1, 9.4)]).concat([DR(-2.6, 2.6, { y1: 3.0, bare: 1 })]), sym([WI(4.6, 6.4), WI(7.8, 9.0)]), -1);
+      for (const sx of [-1, 1]) {
+        const x0 = sx < 0 ? -10 : 9.7, x1 = sx < 0 ? -9.7 : 10;
+        wall('z', x0, x1, -16.7, -9.3, 0, H1, [DR(-13.5, -11.9), WI(-16.1, -14.9), WI(-10.8, -9.8)], PL, M.plaster, { fr: BM, ins: -sx, shu: SH, nrad: 1, band: [{ s: sx, c: STD, h: 0.7, m: M.stone }] });
+        wall('z', x0, x1, -16.7, -9.3, Y2, H2, [WI(-15.8, -14.2), WI(-12.6, -11.0)], PL, M.plaster, { fr: BM, ins: -sx, shu: SH, nrad: 1 });
+      }
+      X.timber('x', -9.0, 1, -9.8, 9.8, Y2 + 0.1, YR - 0.05, [[-9.0, -7.8], [-6.4, -4.6], [4.6, 6.4], [7.8, 9.0]], false);
+      X.timber('x', -17, -1, -9.8, 9.8, Y2 + 0.1, YR - 0.05, [[-8.8, -7.4], [-6.0, -4.6], [-2.8, -1.4], [1.4, 2.8], [4.6, 6.0], [7.4, 8.8]], true);
+      B(-9.7, -16.7, 9.7, -9.3, 0, Y1, DIRT, M.sand);
+      for (let x = -9.5; x < 9.6; x += 0.9) D(x, -16.7, x + 0.02, -9.3, Y1, Y1 + 0.004, dk(DIRT, 0.82), M.sand);
+      for (const sx of [-1, 1]) for (const z of [-15.5, -13.2, -10.9]) X.post(sx * 3.45, z, 0, H1, 0.17);
+      for (let x = -3.3; x <= 3.4; x += 1.1) D(x - 0.1, -16.7, x + 0.1, -9.3, H1 + 2.2, H1 + 2.4, BM, M.wood);
+      for (const sx of [-1, 1]) D(sx * 3.45 - 0.14, -16.7, sx * 3.45 + 0.14, -9.3, H1 - 0.1, H1 + 0.1, BM, M.wood);
+      gable(-10, -17, 10, -9, YR, 2.4, 'x', TL, PL);
+      // Heuböden und Treppen (west: sx = −1; m(v) liefert die jeweilige Seite)
+      for (const sx of [-1, 1]) {
+        const m = v => sx < 0 ? v : -v, lo = Math.min(m(-9.7), m(-3.5)), hi = Math.max(m(-9.7), m(-3.5));
+        slab(lo, -16.7, hi, -9.3, H1, Y2, [{ x0: Math.min(m(-7.6), m(-4.2)), z0: -16.7, x1: Math.max(m(-7.6), m(-4.2)), z1: -15.3 }], BMl, M.wood);
+        for (let z = -16.5; z < -9.3; z += 0.7) D(lo, z, hi, z + 0.03, Y2, Y2 + 0.004, BMd, M.wood);
+        stair(Math.min(m(-9.6), m(-4.2)), -16.6, Math.max(m(-9.6), m(-4.2)), -15.4, 0, Y2, sx < 0 ? 'e' : 'w', 19, BMl, M.wood, { railR: true, railCol: BMd });
+        railing('z', m(-3.5), -15.3, -13.6, Y2, 1.05, BMd); railing('z', m(-3.5), -12.2, -9.3, Y2, 1.05, BMd);
+        // Heu auf dem Boden (Deckung) und in der Halle
+        X.hayBlock(sx * 8.6 - 0.75, -11.6, sx * 8.6 + 0.75, -10.8, 1.1, Y2); X.hayBlock(sx * 6.3 - 0.4, -14.9, sx * 6.3 + 0.4, -13.4, 1.1, Y2); X.hayBlock(sx * 9.1 - 0.4, -14.0, sx * 9.1 + 0.4, -12.5, 0.55, Y2);
+        X.hayBlock(sx * 8.7 - 0.75, -10.4, sx * 8.7 + 0.75, -9.6, 1.65, 0);
+        crate(sx * 2.6, -16.2, 1.0, 1.0, 1.1, 0, C.woodF); crate(sx * 2.6, -15.2, 0.8, 0.8, 0.8, 0, C.woodF2);
+        barrel(sx * 2.2, -10.0, 0); barrel(sx * 2.9, -10.0, 0);
+      }
+      X.wagon(0, -13.0, 'x', true);
+      // ---------------- Gasthaus (Süden): x −10..10, z 9..17
+      const iw = (z0, z1, ops1, ops2, ins) => {
+        wall('x', z0, z1, -10, 10, 0, H1, ops1, PL, M.plaster, { fr: BM, ins, shu: SH, nrad: 1, band: [{ s: -ins, c: STD, h: 0.7, m: M.stone }] });
+        wall('x', z0, z1, -10, 10, Y2, H2, ops2, PL, M.plaster, { fr: BM, ins, shu: SH, nrad: 1 });
+      };
+      iw(9, 9.3, sym([WI(3.8, 5.2), WI(6.6, 8.0)]).concat([DR(-1.3, 1.3)]), sym([DR(2.0, 3.4), DR(6.0, 7.4), WI(8.4, 9.4)]), 1);
+      iw(16.7, 17, sym([DR(6.0, 7.4), WI(1.2, 2.6), WI(3.6, 5.0), WI(8.2, 9.4)]), sym([WI(1.2, 2.6), WI(5.0, 6.4), WI(7.4, 8.6)]), -1);
+      for (const sx of [-1, 1]) {
+        const x0 = sx < 0 ? -10 : 9.7, x1 = sx < 0 ? -9.7 : 10;
+        wall('z', x0, x1, 9.3, 16.7, 0, H1, [DR(9.7, 10.9), WI(13.4, 14.6), WI(15.3, 16.3)], PL, M.plaster, { fr: BM, ins: -sx, shu: SH, nrad: 1, band: [{ s: sx, c: STD, h: 0.7, m: M.stone }] });
+        wall('z', x0, x1, 9.3, 16.7, Y2, H2, [WI(10.6, 12.0), WI(13.6, 15.0)], PL, M.plaster, { fr: BM, ins: -sx, shu: SH, nrad: 1 });
+      }
+      B(-9.7, 9.3, 9.7, 16.7, 0, Y1, C.woodF2, M.wood);
+      for (let x = -9.5; x < 9.6; x += 0.6) D(x, 9.3, x + 0.02, 16.7, Y1, Y1 + 0.004, dk(C.woodF2, 0.82), M.wood);
+      X.timber('x', 17, 1, -9.8, 9.8, Y2 + 0.1, YR - 0.05, [[-9.4, -8.2], [-7.4, -5.0], [-6.4, -5.0], [-2.6, -1.2], [1.2, 2.6], [5.0, 6.4], [7.4, 8.6], [8.2, 9.4]], true);
+      X.timber('x', 9.0, -1, -9.8, 9.8, Y2 + 0.1, YR - 0.05, [[-9.4, -8.4], [-7.4, -6.0], [-3.4, -2.0], [2.0, 3.4], [6.0, 7.4], [8.4, 9.4]], false);
+      gable(-10, 9, 10, 17, YR, 2.4, 'x', TL, PL);
+      for (const sx of [-1, 1]) {
+        const m = v => sx < 0 ? v : -v;
+        stair(Math.min(m(-9.6), m(-8.4)), 11.0, Math.max(m(-9.6), m(-8.4)), 16.4, 0, Y2, 'n', 19, BMl, M.wood, { railR: sx < 0, railL: sx > 0, railCol: BMd });
+      }
+      slab(-9.7, 9.3, 9.7, 16.7, H1, Y2, [{ x0: -9.7, z0: 11.0, x1: -8.3, z1: 14.4 }, { x0: 8.3, z0: 11.0, x1: 9.7, z1: 14.4 }], BMl, M.wood);
+      for (let x = -9.5; x < 9.6; x += 0.6) D(x, 9.3, x + 0.02, 16.7, Y2, Y2 + 0.004, BMd, M.wood);
+      for (const sx of [-1, 1]) wall('z', sx * 4.2 - 0.15, sx * 4.2 + 0.15, 9.3, 16.7, Y2, H2, [DR(11.4, 12.9)], PL, M.plaster, { fr: BM, ins: 1, nrad: 1, dl: BMl });
+      // Laubengang über dem Hof
+      B(-8.6, 6.9, 8.6, 9.0, H1, Y2, BMl, M.wood);
+      for (let x = -8.5; x < 8.5; x += 0.55) D(x, 6.9, x + 0.02, 9.0, Y2, Y2 + 0.004, BMd, M.wood);
+      for (const x of [-8.4, -5.6, -2.8, 0, 2.8, 5.6, 8.4]) { X.post(x, 7.1, 0, H1, 0.1); D(x - 0.16, 6.95, x + 0.16, 7.25, H1 - 0.55, H1 - 0.3, BM, M.wood); }
+      D(-8.7, 6.88, 8.7, 7.0, H1 - 0.12, H1, BM, M.wood);
+      railing('x', 6.95, -8.6, 8.6, Y2, 1.05, BMd); railing('z', -8.55, 6.95, 9.0, Y2, 1.05, BMd); railing('z', 8.55, 6.95, 9.0, Y2, 1.05, BMd);
+      X.banner('x', 9.0, -1, -6.5, 1.0, 3.0, 1.6); X.banner('x', 9.0, -1, 6.5, 1.0, 3.0, 1.6);
+      D(-0.5, 8.5, 0.5, 8.62, 2.45, 3.0, BMl, M.wood); D(-0.4, 8.4, 0.4, 8.64, 2.5, 2.95, BM, M.wood);
+      // Einrichtung Erdgeschoss
+      B(-4.2, 14.2, 4.2, 14.9, 0, 1.1, BMl, M.wood);
+      D(-4.3, 14.15, 4.3, 15.0, 1.1, 1.18, BM, M.wood); D(-4.2, 14.9, 4.2, 14.93, 0.1, 1.05, BMd, M.wood);
+      for (let x = -3.6; x < 3.8; x += 0.6) D(x - 0.05, 14.4, x + 0.05, 14.5, 1.18, 1.46, [0.3, 0.45, 0.3], M.glass);
+      for (let x = -4.0; x < 4.1; x += 1.0) { D(x - 0.4, 16.4, x + 0.4, 16.7, 1.0, 1.06, BMl, M.wood); D(x - 0.4, 16.4, x + 0.4, 16.7, 1.7, 1.76, BMl, M.wood); for (let k = 0; k < 3; k++) D(x - 0.3 + k * 0.28, 16.5, x - 0.22 + k * 0.28, 16.6, 1.06, 1.36, [0.4, 0.5, 0.3], M.glass); }
+      for (const sx of [-1, 1]) {
+        X.table(sx * 6.2, 12.0, 'x', 1.7, 0.9); X.stool(sx * 6.2, 11.1); X.stool(sx * 6.2, 13.3); X.table(sx * 6.2, 14.6, 'x', 1.7, 0.9); X.stool(sx * 5.3, 15.6);
+        B(sx * 6.4 - 0.9, 16.1, sx * 6.4 + 0.9, 16.7, 0, 1.3, ST, M.stone); D(sx * 6.4 - 0.95, 16.05, sx * 6.4 + 0.95, 16.7, 1.3, 1.38, STL, M.stone);
+        D(sx * 6.4 - 0.4, 16.5, sx * 6.4 + 0.4, 16.7, 1.38, 3.3, ST, M.stone); D(sx * 6.4 - 0.5, 16.62, sx * 6.4 + 0.5, 16.7, 0.2, 1.1, C.dark, M.plain);
+        barrel(sx * 3.4, 16.2, 0); barrel(sx * 4.1, 16.2, 0);
+        // Obergeschoss
+        X.bunk(sx * 8.6, 16.1, 'x', 1.9, null, Y2); X.bunk(sx * 6.2, 16.1, 'x', 1.9, null, Y2); X.wardrobe(sx * 5.0, 9.8, 'x', 1.1, Y2);
+        X.table(sx * 7.0, 12.8, 'x', 1.4, 0.8, Y2); X.table(sx * 1.8, 15.8, 'x', 1.6, 0.8, Y2); X.bunk(sx * 1.0, 10.0, 'x', 1.9, [0.7, 0.55, 0.5], Y2);
+        crate(sx * 3.4, 11.0, 0.8, 0.8, 0.8, Y2, C.woodF); crate(sx * 3.4, 15.6, 0.9, 0.9, 1.0, Y2, C.woodF2);
+      }
+      // ---------------- Kulisse außerhalb: Hügel und Wald (nur Optik)
+      const hill = (x, z, w, d, h, col) => { const n = 8; for (let i = 0; i < n; i++) { const f = 1 - i * 0.11; D(x - w * f / 2, z - d * f / 2, x + w * f / 2, z + d * f / 2, -1.04, h * Math.sin((i + 1) / n * Math.PI / 2) - 1.04, dk(col, 0.94 + i * 0.02), M.grass); } };
+      for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2 + 0.3, r = 80 + rr(0, 20); hill(Math.cos(a) * r * 1.4, Math.sin(a) * r, rr(60, 110), rr(40, 70), rr(6, 12), [0.32, 0.47, 0.28]); }
+      for (let i = 0; i < 26; i++) {
+        const a = rr(0, 6.2832), r = rr(1, 1), ex = HX + rr(4, 26), ez = HZ + rr(4, 24), x = Math.cos(a) * ex * r, z = Math.sin(a) * ez * r;
+        if (Math.abs(x) < HX + 3 && Math.abs(z) < HZ + 3) continue;
+        tree(pick(['nt:CommonTree_3', 'nt:CommonTree_4', 'nt:BirchTree_1', 'nt:PineTree_1', 'nt:PineTree_2']), x, z, rr(6, 9));
+      }
+      for (const [x, z] of [[-13.0, -22.5], [13.0, -22.5], [-13.0, 22.5], [13.0, 22.5]]) tree('nt:CommonTree_3', x, z, 6.6);
+      for (const [x, z] of [[-5.2, -20.5], [5.2, -20.5], [-5.2, 20.8], [5.2, 20.8]]) Q('nt:Bush_1', x, z, rr(0, 6.3), rr(0.8, 1.2));
+    };
+
+    // ---------------------------------------------------------------- je Seite (Westhälfte; Osten entsteht gespiegelt)
+    const side = X => {
+      const { B, D, Q, C, rr, dk, N, W, pick, wall, slab, stair, railing, barrel, tree, gable, gwall, fence, sandbags, crate, pal } = X;
+      const PL = pal.pl, TL = pal.tl, SH = pal.shu;
+      // ---------------- Torpfeiler und Torbalken (Tor z −2,6..2,6)
+      for (const [z0, z1] of [[-3.0, -2.6], [2.6, 3.0]]) {
+        B(-10.55, z0, -9.75, z1, 0, 3.8, ST, M.stone); W(-10.55, z0, -9.75, z1, 3.8, 8);
+        D(-10.62, z0 - 0.07, -9.68, z1 + 0.07, 0, 0.5, STD, M.stone); D(-10.62, z0 - 0.07, -9.68, z1 + 0.07, 3.8, 3.95, STL, M.stone);
+      }
+      D(-10.5, -3.0, -9.8, 3.0, 3.1, 3.4, BM, M.wood);
+      for (const [z0, z1] of [[-2.95, -2.65], [2.65, 2.95]]) { D(-10.62, z0, -10.58, z1, 1.4, 3.3, pal.ac, M.plain); D(-10.64, z0, -10.6, z1, 1.5, 1.62, [0.92, 0.88, 0.76], M.plain); D(-10.62, z0 - 0.04, -10.57, z1 + 0.04, 3.3, 3.38, BMd, M.wood); }
+      // ---------------- Wehrturm: x −16..−10, z −9..−3 (Plattform y 6,4)
+      {
+        const x0 = -16, x1 = -10, z0 = -9, z1 = -3, TH = 7.55, slit = (a, y) => ({ a: a - 0.32, b: a + 0.32, y0: y, y1: y + 0.95 });
+        wall('x', z0, z0 + TK, x0, x1, 0, TH, [DR(-15.65, -14.25), slit(-12.4, 1.15), slit(-11.0, 4.15)], ST, M.stone, Object.assign({ ins: 1 }, X.ob(-1)));
+        wall('x', z1 - TK, z1, x0, x1, 0, TH, [slit(-13.6, 1.15), slit(-12.0, 4.15)], ST, M.stone, Object.assign({ ins: -1 }, X.ob(1)));
+        wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [slit(-7.4, 4.15), slit(-6.0, 1.15), slit(-4.4, 4.15)], ST, M.stone, Object.assign({ ins: 1 }, X.ob(-1)));
+        wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [slit(-8.0, 4.15), DR(-7.6, -6.2), slit(-5.6, 4.15), slit(-4.6, 1.15)], ST, M.stone, Object.assign({ ins: -1 }, X.ob(1)));
+        X.cap(x0, z0, x1, z1, TH, 10);
+        B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, STD, M.stone);
+        // Läufe: unten nach Süden (1), oben zurück nach Norden (2) zur Dachplattform
+        stair(-15.7, -8.7, -14.3, -4.4, 0, 3.2, 's', 16, STL, M.stone, { railR: true, railCol: BMd, nose: STD });
+        slab(-15.7, -4.4, -10.3, -3.3, 3.0, 3.2, [], STL, M.stone);
+        stair(-12.2, -7.7, -10.8, -3.4, 3.2, 6.4, 'n', 16, BMl, M.wood, { open: true, railL: true, railCol: BMd });
+        railing('x', -4.4, -14.3, -12.3, 3.2, 1.05, BMd);
+        slab(-15.7, -8.7, -10.3, -3.3, 6.2, 6.4, [{ x0: -12.2, z0: -7.7, x1: -10.8, z1: -4.8 }], STD, M.stone);
+        D(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 6.4, 6.404, COBd, M.stone);
+        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
+        for (const y of [3.4, 6.3]) { D(x0 - 0.08, z0 - 0.08, x1, z0, y, y + 0.14, STL, M.stone); D(x0 - 0.08, z1, x1, z1 + 0.08, y, y + 0.14, STL, M.stone); D(x0 - 0.08, z0, x0, z1, y, y + 0.14, STL, M.stone); }
+        X.banner('x', z0, -1, -13.0, 1.2, 6.2, 2.4); X.banner('z', x0, -1, -6.0, 1.2, 6.2, 2.4);
+        crate(-14.9, -8.1, 0.8, 0.8, 0.8, 6.4, C.woodF); barrel(-15.0, -4.6, 6.4);
+        crate(-11.0, -8.2, 0.9, 0.9, 0.9, Y1, C.woodF2); barrel(-11.0, -5.0, Y1); barrel(-11.7, -5.0, Y1); X.table(-13.2, -4.2, 'x', 1.4, 0.7);
+        D(-13.2, -6.0, -13.12, -5.92, 2.5, 3.0, C.dark, M.metal); D(-13.3, -6.1, -13.02, -5.82, 2.3, 2.5, C.lamp, M.lamp);
+      }
+      // ---------------- Wachhaus: x −16..−10, z 3..9 (Flachdach als Stellung, Außentreppe an der Südseite)
+      {
+        const x0 = -16, x1 = -10, z0 = 3, z1 = 9, TH = 4.3;
+        wall('x', z0, z0 + TK, x0, x1, 0, TH, [WI(-14.6, -13.2), WI(-12.4, -11.2)], PL, M.plaster, Object.assign({ ins: 1, shu: SH }, X.ob(-1)));
+        wall('x', z1 - TK, z1, x0, x1, 0, TH, [WI(-15.0, -13.9), { a: -12.6, b: -11.2, y0: 3.2, y1: TH, bare: 1 }], PL, M.plaster, Object.assign({ ins: -1 }, X.ob(1)));
+        wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [DR(7.0, 8.4)], PL, M.plaster, Object.assign({ ins: 1, shu: SH }, X.ob(-1)));
+        wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [WI(3.8, 4.6), DR(5.0, 6.4)], PL, M.plaster, Object.assign({ ins: -1 }, X.ob(1)));
+        X.cap(x0, z0, x1, z1, TH, 8, { s: [[-12.6, -11.2]] });
+        B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, C.woodF2, M.wood);
+        slab(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.0, 3.2, [], BMl, M.wood);
+        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
+        D(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.2, 3.204, COBd, M.stone);
+        stair(-15.9, 9.0, -11.4, 10.2, 0, 3.2, 'e', 16, STL, M.stone, { nose: STD });
+        X.table(-13.0, 6.0, 'z', 1.6, 0.8); X.stool(-12.0, 5.4); X.stool(-12.0, 6.6); X.bunk(-14.2, 3.95, 'x', 1.9); crate(-11.0, 8.2, 0.8, 0.8, 0.8, Y1, C.woodF); barrel(-10.9, 4.6, Y1);
+        for (let k = 0; k < 3; k++) D(-15.65, 4.6 + k * 0.5, -15.35, 4.85 + k * 0.5, 1.3, 2.1, C.steel, M.metal);
+        crate(-13.4, 3.9, 0.9, 0.9, 0.9, 3.2, C.woodF); barrel(-11.0, 8.2, 3.2);
+        X.banner('x', z0, -1, -13.0, 1.0, 3.0, 1.5);
+      }
+      // ---------------- Bauernhaus: x −26..−16, z −22..−13 (zwei Geschosse, Balkon zur Vorplatz-Seite)
+      {
+        const x0 = -26, x1 = -16, z0 = -22, z1 = -13;
+        wall('x', z0, z0 + TK, x0, x1, 0, H1, [WI(-24.5, -23.1), WI(-21.0, -19.6), WI(-18.0, -17.0)], PL, M.plaster, Object.assign({ ins: 1, shu: SH }, X.ob(-1)));
+        wall('x', z0, z0 + TK, x0, x1, Y2, H2, [WI(-24.5, -23.1), WI(-21.0, -19.6), WI(-18.0, -17.0)], PL, M.plaster, { fr: BM, ins: 1, nrad: 1, shu: SH });
+        wall('x', z1 - TK, z1, x0, x1, 0, H1, [WI(-25.2, -24.0), DR(-22.2, -20.8), WI(-18.7, -17.5)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
+        wall('x', z1 - TK, z1, x0, x1, Y2, H2, [WI(-25.2, -24.0), DR(-22.2, -20.8), WI(-18.7, -17.5)], PL, M.plaster, { fr: BM, ins: -1, nrad: 1, shu: SH });
+        wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, H1, [WI(-20.4, -19.2), DR(-15.4, -13.9)], PL, M.plaster, Object.assign({ ins: 1, shu: SH }, X.ob(-1)));
+        wall('z', x0, x0 + TK, z0 + TK, z1 - TK, Y2, H2, [WI(-20.4, -19.2), WI(-16.8, -15.6)], PL, M.plaster, { fr: BM, ins: 1, nrad: 1, shu: SH });
+        wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, H1, [WI(-20.8, -19.6), DR(-17.8, -16.4), WI(-15.2, -14.2)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
+        wall('z', x1 - TK, x1, z0 + TK, z1 - TK, Y2, H2, [WI(-20.8, -19.6), WI(-17.6, -16.4)], PL, M.plaster, { fr: BM, ins: -1, nrad: 1, shu: SH });
+        wall('z', -21.15, -20.85, z0 + TK, z1 - TK, 0, H1, [DR(-18.6, -17.2)], PL, M.plaster, { fr: BM, ins: 1, nrad: 1, dl: BMl });
+        wall('z', -21.15, -20.85, z0 + TK, z1 - TK, Y2, H2, [DR(-18.6, -17.2)], PL, M.plaster, { fr: BM, ins: 1, nrad: 1, dl: BMl });
+        B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, C.woodF2, M.wood);
+        stair(-25.5, -21.4, -24.3, -15.9, 0, Y2, 's', 19, BMl, M.wood, { railR: true, railCol: BMd });
+        slab(x0 + TK, z0 + TK, x1 - TK, z1 - TK, H1, Y2, [{ x0: -25.7, z0: -19.2, x1: -24.2, z1: -15.9 }], BMl, M.wood);
+        for (let x = -25.6; x < -16.3; x += 0.6) D(x, z0 + TK, x + 0.02, z1 - TK, Y2, Y2 + 0.004, BMd, M.wood);
+        // Balkon zur Vorplatz-Seite
+        B(-24.6, -13.0, -17.6, -11.6, H1, Y2, BMl, M.wood);
+        for (let x = -24.5; x < -17.6; x += 0.55) D(x, -13.0, x + 0.02, -11.6, Y2, Y2 + 0.004, BMd, M.wood);
+        for (const x of [-24.4, -19.0, -17.8]) { X.post(x, -11.75, 0, H1, 0.1); D(x - 0.16, -12.0, x + 0.16, -11.65, H1 - 0.55, H1 - 0.3, BM, M.wood); }
+        railing('x', -11.65, -24.6, -17.6, Y2, 1.05, BMd); railing('z', -24.55, -13.0, -11.65, Y2, 1.05, BMd); railing('z', -17.65, -13.0, -11.65, Y2, 1.05, BMd);
+        X.timber('x', z1, 1, x0 + 0.2, x1 - 0.2, Y2 + 0.1, YR - 0.05, [[-25.4, -23.8], [-22.4, -20.6], [-18.9, -17.3]], true);
+        X.timber('x', z0, -1, x0 + 0.2, x1 - 0.2, Y2 + 0.1, YR - 0.05, [[-24.6, -23.0], [-21.1, -19.5], [-18.1, -16.9]], false);
+        X.timber('z', x1, 1, z0 + 0.2, z1 - 0.2, Y2 + 0.1, YR - 0.05, [[-20.9, -19.5], [-17.7, -16.3]], true);
+        gable(x0, z0, x1, z1, YR, 2.4, 'x', TL, PL);
+        // Einrichtung: Kamin, Tische, Betten, Schränke, Kisten
+        B(-22.9, -21.7, -21.4, -20.7, 0, 1.15, ST, M.stone); D(-23.0, -21.7, -21.3, -20.65, 1.15, 1.22, STL, M.stone); D(-22.6, -21.7, -21.7, -21.5, 1.22, 3.3, ST, M.stone); D(-22.7, -21.62, -21.6, -20.75, 0.1, 1.0, C.dark, M.plain);
+        X.table(-23.2, -17.0, 'x', 1.8, 0.9); X.stool(-23.2, -18.0); X.stool(-23.2, -16.0); crate(-22.0, -14.1, 0.8, 0.8, 0.8, Y1, C.woodF); barrel(-22.8, -14.0, Y1);
+        X.table(-18.4, -19.2, 'z', 1.6, 0.8); X.stool(-19.4, -19.2); X.stool(-17.4, -19.2); X.wardrobe(-20.45, -15.0, 'z', 1.2); X.bunk(-18.3, -21.2, 'x', 1.9, [0.7, 0.55, 0.5]);
+        X.table(-18.6, -15.4, 'x', 1.4, 0.8);
+        X.bunk(-22.0, -21.1, 'x', 1.9, null, Y2); X.bunk(-18.3, -21.1, 'x', 1.9, [0.7, 0.55, 0.5], Y2); X.wardrobe(-16.6, -15.4, 'z', 1.2, Y2); X.table(-22.5, -15.5, 'x', 1.4, 0.8, Y2);
+        crate(-17.0, -17.8, 0.9, 0.9, 1.0, Y2, C.woodF2); crate(-25.2, -21.2, 0.8, 0.8, 0.8, Y2, C.woodF);
+        X.banner('x', z1, 1, -23.6, 1.0, 3.0, 1.5);
+      }
+      // ---------------- Schmiede: x −26..−16, z 13..22 (Dachterrasse, Außentreppe an der Nordseite)
+      {
+        const x0 = -26, x1 = -16, z0 = 13, z1 = 22, TH = 4.6;
+        wall('x', z0, z0 + TK, x0, x1, 0, TH, [{ a: -22.4, b: -20.8, y0: 3.5, y1: TH, bare: 1 }, DR(-19.6, -18.2), WI(-17.6, -16.6)], PL, M.plaster, Object.assign({ ins: 1 }, X.ob(-1)));
+        wall('x', z1 - TK, z1, x0, x1, 0, TH, [WI(-24.8, -23.6), WI(-21.6, -20.4), WI(-18.4, -17.2)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
+        wall('z', x0, x0 + TK, z0 + TK, z1 - TK, 0, TH, [WI(14.2, 15.2), DR(16.5, 17.9), WI(19.4, 20.4)], PL, M.plaster, Object.assign({ ins: 1 }, X.ob(-1)));
+        wall('z', x1 - TK, x1, z0 + TK, z1 - TK, 0, TH, [WI(14.4, 15.4), DR(17.0, 18.4), WI(19.8, 20.8)], PL, M.plaster, Object.assign({ ins: -1, shu: SH }, X.ob(1)));
+        X.cap(x0, z0, x1, z1, TH, 8, { n: [[-22.4, -20.8]] });
+        B(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 0, Y1, STD, M.stone);
+        slab(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.3, 3.5, [], BMl, M.wood);
+        D(x0 + TK, z0 + TK, x1 - TK, z1 - TK, 3.5, 3.504, COBd, M.stone);
+        X.crown('x', z0, z0 + TK, x0, x1, TH, true); X.crown('x', z1 - TK, z1, x0, x1, TH, true); X.crown('z', x0, x0 + TK, z0, z1, TH, true); X.crown('z', x1 - TK, x1, z0, z1, TH, true);
+        stair(-25.9, 11.8, -20.9, 13.0, 0, 3.5, 'e', 18, STL, M.stone, { nose: STD });
+        B(-25.4, 20.4, -23.2, 21.7, 0, 1.0, ST, M.stone); D(-25.5, 20.3, -23.1, 21.7, 1.0, 1.08, STL, M.stone); D(-24.9, 21.4, -23.7, 21.7, 1.08, 3.3, ST, M.stone); D(-25.2, 20.5, -23.4, 21.35, 0.9, 1.0, [0.95, 0.4, 0.12], M.lamp);
+        B(-22.0, 18.5, -21.3, 19.2, 0, 0.8, STD, M.stone); D(-22.1, 18.45, -21.2, 19.25, 0.8, 0.9, C.dark, M.metal); D(-21.9, 18.7, -20.9, 19.0, 0.9, 1.05, C.dark, M.metal);
+        X.table(-19.0, 21.2, 'x', 2.4, 0.8); D(-20.0, 21.0, -19.6, 21.4, 0.78, 0.9, C.steel, M.metal); crate(-17.0, 19.0, 0.9, 0.9, 0.9, Y1, C.woodF);
+        barrel(-17.0, 14.0, Y1); barrel(-17.0, 14.7, Y1); X.trough(-23.0, 15.4, 'x', 1.6, true); B(-25.4, 14.0, -24.2, 15.0, 0, 0.5, C.dark, M.plain);
+        for (let k = 0; k < 4; k++) { const ox = rr(-25.3, -24.3), oz = rr(14.1, 14.9); D(ox - 0.1, oz - 0.1, ox + 0.1, oz + 0.1, 0.5, 0.66, [0.1, 0.1, 0.11], M.plain); }
+        X.banner('x', z1, 1, -19.0, 1.0, 3.2, 1.5);
+        crate(-25.0, 21.0, 0.8, 0.8, 0.8, 3.5, C.woodF); barrel(-17.0, 21.0, 3.5);
+      }
+      // ---------------- Hof: Deckung (Westhälfte)
+      {
+        sandbags(-5.2, -2.4, -4.4, 2.4, 0, 1.15);
+        for (const zz of [-2.4, 2.4]) { B(-5.9, zz - 0.4, -4.4, zz + 0.4, 0, 0.6, [0.62, 0.55, 0.4], M.sand); D(-5.92, zz - 0.42, -4.38, zz + 0.42, 0.6, 0.62, dk([0.62, 0.55, 0.4], 0.8), M.sand); }
+        X.wagon(-7.0, -5.2, 'z', true); X.trough(-6.5, 5.2, 'z', 2.2, true);
+        crate(-9.0, -3.7, 1.0, 1.0, 1.0, 0, C.woodF); crate(-9.0, 3.7, 1.0, 1.0, 1.0, 0, C.woodF2); crate(-8.9, 4.7, 0.7, 0.7, 0.7, 0, C.woodF);
+        X.hayBlock(-8.9, -8.5, -7.4, -7.7, 1.1); barrel(-9.1, -2.3, 0);
+        sandbags(-9.5, -4.4, -8.7, -3.4, 0, 1.1); sandbags(-9.5, 3.4, -8.7, 4.4, 0, 1.1);
+        B(-3.15, -7.05, -2.85, -6.75, 0, 0.5, STD, M.stone); D(-3.04, -6.94, -2.96, -6.86, 0.5, 4.6, C.steel, M.metal); D(-3.04, -6.94, -1.5, -6.86, 3.4, 4.5, pal.ac, M.plain);
+      }
+      // ---------------- Vorplatz
+      {
+        for (const sz of [-1, 1]) {
+          const z0 = sz < 0 ? -4.25 : 3.9, z1 = sz < 0 ? -3.9 : 4.25;
+          B(-24.5, z0, -20.0, z1, 0, 1.2, STD, M.stone); D(-24.55, z0 - 0.05, -19.95, z1 + 0.05, 1.2, 1.3, STL, M.stone);
+          for (let x = -24.3; x < -20.2; x += 0.9) D(x, z0 - 0.02, x + 0.02, z1 + 0.02, 0.1, 1.2, dk(STD, 0.86), M.stone);
+        }
+        X.wagon(-20.2, -8.2, 'x', true); X.hayBlock(-23.3, 8.0, -21.8, 8.8, 1.1); X.hayBlock(-23.0, -7.5, -22.0, -6.7, 0.55);
+        crate(-18.0, -5.6, 1.0, 1.0, 1.0, 0, C.woodF); crate(-17.9, -4.7, 0.7, 0.7, 0.7, 0, C.woodF2); crate(-18.0, 6.0, 1.0, 1.0, 1.0, 0, C.woodF); barrel(-19.0, 7.9, 0); barrel(-19.7, 7.9, 0);
+        X.trough(-19.4, 10.6, 'x', 2.0, false);
+      }
+      // ---------------- Spawnhof (x −32..−26) und Außenmauer
+      {
+        gwall('z', -(HX - 0.3), -HZ, HZ, 1.7, STD, 8);
+        for (let z = -HZ + 2; z < HZ - 1; z += 5.2) D(-(HX - 0.3) - 0.25, z - 0.3, -(HX - 0.3) + 0.25, z + 0.3, 1.7, 1.95, STL, M.stone);
+        for (const sz of [-13, 13]) { fence('x', sz, -31.5, -30.3, 1.9, BMd, 6); fence('x', sz, -28.5, -26, 1.9, BMd, 6); }
+        B(-29.5, -3.0, -29.15, 3.0, 0, 1.35, STD, M.stone); D(-29.55, -3.05, -29.1, 3.05, 1.35, 1.45, STL, M.stone);
+        X.hayBlock(-31.3, -11.9, -30.2, -11.1, 1.1); X.hayBlock(-31.3, 11.1, -30.2, 11.9, 1.1); crate(-27.0, -11.4, 1.0, 1.0, 1.0, 0, C.woodF); crate(-27.0, 11.4, 1.0, 1.0, 1.0, 0, C.woodF2);
+        barrel(-27.1, -10.3, 0); barrel(-27.1, 10.3, 0); X.hayBlock(-27.6, -0.4, -26.8, 0.4, 0.55);
+        // offener Unterstand in der Nordwest-Ecke (Spawn-Seite) und in der Südwest-Ecke
+        for (const sg of [-1, 1]) {
+          const zc = sg * 17.0;
+          B(-31.5, zc - 1.8, -31.2, zc + 1.8, 0, 2.7, BMl, M.wood); B(-31.5, zc - 1.8, -28.6, zc - 1.5, 0, 2.7, BMl, M.wood); B(-31.5, zc + 1.5, -28.6, zc + 1.8, 0, 2.7, BMl, M.wood);
+          D(-31.7, zc - 2.0, -28.2, zc + 2.0, 2.7, 2.85, pal.tl, M.roof); D(-31.8, zc - 2.1, -28.1, zc + 2.1, 2.85, 2.93, dk(pal.tl, 0.85), M.roof);
+          for (const dz of [-1.8, 1.8]) X.post(-28.4, zc + dz, 0, 2.7, 0.12);
+          X.hayBlock(-31.0, zc - 1.2, -29.8, zc - 0.4, 0.55); X.hayBlock(-31.0, zc + 0.4, -30.2, zc + 1.2, 1.1);
+        }
+        tree('nt:CommonTree_3', -29.8, -23.2, 6.6); tree('nt:BirchTree_1', -29.8, 23.2, 6.2); tree('nt:CommonTree_4', -29.6, -21.2 + 0.0, 6.0);
+      }
+    };
+
+    // ---------------------------------------------------------------- Aufbau
+    center(tools(K, 7001, PAL.c));
+    side(tools(K, 7002, PAL.w));
+    side(tools(mirror(K), 7002, PAL.e));
+    const spawns = [], zs = [-8, -6, -4, -2, 2, 4, 6, 8];
+    zs.forEach((z, i) => { const x = i % 2 ? -28.2 : -30.7; spawns.push([x, 1.5, z]); spawns.push([-x, 1.5, z]); });
+    const half = [[-12.6, -7.4], [-12.4, 7.3], [-22, 6.2], [-20.5, 15.6], [-23.0, -17.4], [-28.5, 7.0]];
+    const items = [[0, 1, -10.6], [0, 1, 12.4]];
+    for (const [x, z] of half) { items.push([x, 1, z]); items.push([-x, 1, z]); }
+    return {
+      HX, HZ, spawns, items, point: [0, 0, 0, 4.2],
+      env: { sun: [0.5, 0.66, 0.42], sunCol: [3.2, 2.85, 2.3], ambT: [0.32, 0.38, 0.5], ambB: [0.22, 0.21, 0.17], fog: [0.78, 0.8, 0.82], fogD: 0.0055, skyZ: [0.26, 0.48, 0.82], skyH: [0.86, 0.84, 0.78], sunC: [1, 0.9, 0.7], clouds: 0.5 }
+    };
+  }
+
   const MAPS = {
     stadt:  { n: 'Altstadt', d: 'Große Stadtkarte mit Häusern, Straßen und Platz', build: buildStadt },
     wueste: { n: 'Wüstendorf', d: 'Kleine, schnelle Karte', build: buildWueste },
     werk:   { n: 'Werk', d: 'Industriegelände im CS-Stil: drei Wege, zwei Bombenplätze', build: buildWerk },
     land:   { n: 'Küstenland', d: 'Große Karte mit Hügeln, Dorf, zwei Stützpunkten, Bahnhof und Hafen – fünf Eroberungspunkte', build: buildLand },
+    hof:    { n: 'Gutshof', d: 'Kleine Karte · ummauerter Hof mit Brunnen, Scheune, Gasthaus, Wehrturm, Wachhäusern und Dachterrassen – ein Punkt, gut zu verteidigen', build: buildHof },
     range:  { n: 'Schießstand', d: 'Übungsplatz mit Zielscheiben', build: buildRange, hidden: true },
     tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true },
     cqb1:   { n: 'Häuserkampf 1: Vorstadthaus', d: 'Leicht · Einfamilienhaus, geführt vom Vorgarten bis zum Balkon', build: buildCqb1, hidden: true, cqb: true },

@@ -3,7 +3,7 @@
 Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pages** liegt das Spiel unter einer festen Adresse im Netz: Einer klickt auf **Spiel erstellen**, schickt den Link herum, alle anderen klicken nur noch auf **Beitreten** – keine Installation, kein Server, kein Account.
 
 - **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, auf der letzten Stufe gewinnt ein Tomahawk-Kill), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
-- **Karten:** **Werk** (Industriegelände im CS-Stil: A-Lang, begehbare Lagerhalle mit Hochregalen, Mitte mit Pförtnerhaus, Gleis B mit begehbarem Güterwagen, Werkstätten mit Fenstern), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
+- **Karten:** **Werk** (Industriegelände im CS-Stil: A-Lang, begehbare Lagerhalle mit Hochregalen, Mitte mit Pförtnerhaus, Gleis B mit begehbarem Güterwagen, Werkstätten mit Fenstern), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell), **Gutshof** (kleine, spiegelsymmetrische Karte für Punkt erobern: ummauerter Hof mit überdachtem Brunnen, Scheune mit Heuböden, zweistöckiges Gasthaus mit Laubengang, Wehrturm, Wachhäuser mit Dachterrasse, Bauernhaus und Schmiede – begehbare Häuser, Treppen und erhöhte Positionen) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius, Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
 - **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen**, **Langschwert** und **Tomahawk**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
 - **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
@@ -281,6 +281,17 @@ Industriegelände mit drei Wegen von der Laderampe der Angreifer (Osten) zu den 
 - **Mitte** zwischen den Hallen: Pförtnerhaus mit Schranke (drüber flanken), Rohrbrücke, Container. Am Westende liegen die **Werkstätten** der Verteidiger mit Fenstern zur Mitte, zum Durchgang und nach Westen.
 - **Gleis B** im Süden: Kesselwagen, **begehbarer Güterwagen** (beide Schiebetüren offen – hinaufziehen und durchlaufen) und Flachwagen mit Container; Platz B liegt unter einem Portalkran.
 - Platz A hat ein Tanklager und einen Wasserturm; gelbe Schilder an den Wänden zeigen den Weg zu A und B.
+
+### Karte Gutshof
+
+Kleine, spiegelsymmetrische Karte (64 × 52 m) für **Punkt erobern**. Rot startet im Westen, Blau im Osten, der Punkt liegt im Brunnenhof in der Mitte (Ring um das Brunnenhäuschen).
+- **Brunnenhof:** Gepflasterter Platz mit gemauertem Brunnenhäuschen (2,3 m hoch, Deckung rundum) und zwei Wangenmauern. Sandsäcke, Heuwagen, Tränke und Kisten bieten niedrige Deckung; die Sicht von Spawn zu Spawn ist überall verbaut.
+- **Scheune (Norden):** Große Tore im Norden und Süden, in der Halle ein beladener Heuwagen, rechts und links je ein **Heuboden** (Treppe an der Nordwand, Geländer mit Lücke) mit Blick auf den Hof.
+- **Gasthaus (Süden):** Zwei Stockwerke mit Schankraum, Kamin und je einer Innentreppe an beiden Enden, oben Gästezimmer mit Fenstern und der **Laubengang** (Balkon) über dem Hof.
+- **Wehrturm** (je Seite): Zwei Türen, Schießscharten, Treppe in zwei Läufen bis aufs Dach mit Zinnen – von dort ist der ganze Hof einsehbar.
+- **Wachhaus** (je Seite): Wache mit Tisch und Pritsche, Außentreppe auf die **Dachterrasse** mit Brüstung, der Punkt ist von dort gut zu decken.
+- **Bauernhaus und Schmiede** (je Seite, außen): Bauernhaus mit Obergeschoss, Balkon und Kamin; die Schmiede hat eine Esse, einen Amboss und eine Dachterrasse über eine Außentreppe.
+- **Spawnhof:** Je Seite ein Hof mit Zaun, Mauer als Sichtschutz, Heu, Fässern und zwei offenen Schuppen; mehrere Ausgänge Richtung Torgasse, Wachhaus-Weg und Außenhöfe. Die Wege vom Spawn bis in den Ring sind für beide Teams fast gleich lang (rund 31–35 m).
 
 ## Duell
 
