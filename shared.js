@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.17-2';
+  const VERSION = '2026.12.22-1';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),

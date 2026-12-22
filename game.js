@@ -308,7 +308,7 @@ const FACES = (x0, y0, z0, x1, y1, z1) => [
 ];
 const worldBuf = gl.createBuffer();
 let solidVerts = 0, allVerts = 0;
-// ------------------------------------------- 3D-Modelle (Kenney City Kit, Quaternius Gun Pack)
+// ------------------------------------------- 3D-Modelle (Kenney City Kit, Quaternius Gun Pack, eigene AK47 aus tools/ak47.py)
 // assets/models.bin: 20 Byte je Vertex (f32 x,y,z | i8 Normale | u8 Flag | u8 r,g,b | 0), danach 2 Farbvarianten der Stadt
 const MD = { ok: false, json: null, dv: null, gbuf: null, guns: {}, acc: {} };
 function loadModels() {
@@ -321,7 +321,7 @@ function loadModels() {
       .catch(e => console.warn('3D-Modelle nicht geladen, nutze Ersatzgrafik:', e && e.message))
       .then(() => { bar.style.width = '100%'; bar.style.opacity = '0'; });
   }
-  const bin = fetch(base + 'models.bin').then(r => {
+  const bin = fetch(base + 'models.bin?v=' + S.VERSION).then(r => {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const total = +r.headers.get('content-length') || 0;
     if (!r.body || !r.body.getReader || !total) return r.arrayBuffer();
@@ -334,7 +334,7 @@ function loadModels() {
     });
     return pump();
   });
-  return Promise.all([fetch(base + 'models.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bin])
+  return Promise.all([fetch(base + 'models.json?v=' + S.VERSION).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bin])
     .then(([j, b]) => {
       initModels(j, b);
       // animierte Zombies werden im Hintergrund nachgeladen (bis dahin Kastenfiguren)
@@ -5092,7 +5092,7 @@ function vmPose(t) {
   return { key, mk: mk_, G, st, P, an, hand, rhand, extra, hide: gripHide };
 }
 // Spannhebel (Waffenkoordinaten) für das Leer-Nachladen: M4 oben hinten, AR-47 rechts, Viper und Brute links
-const CHG = { smg: [-0.03, 0.035, -0.1], m4: [-0.03, 0.055, 0.03], ak: [0.03, 0.03, -0.05], lmg: [-0.03, 0.06, -0.1] };
+const CHG = { smg: [-0.03, 0.035, -0.1], m4: [-0.03, 0.055, 0.03], ak: [0.03, 0.045, -0.1], lmg: [-0.03, 0.06, -0.1] };
 function drawArm(m, hp, sleeve, right) {
   // Handschuh mit Knöcheln, Bündchen und Tarnärmel (Ärmel als verjüngte Röhre vom Handgelenk zum Ellbogen)
   const sc = Math.hypot(m[0], m[1], m[2]), sl = mixC(sleeve, [0.36, 0.36, 0.3], 0.28);
@@ -5484,6 +5484,9 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
+  { t: 'Neues AR-47-Modell', d: '22.12.2026', items: [
+    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: Holzschaft und Handschutz mit Griffrillen, geripptes Magazin, Gehäuse mit Nieten und Auswurffenster, schräge Mündungsbremse und eine offene Kimme mit Korn.']
+  ] },
   { t: 'Multiplayer-Fix, Fenstersprung & neues Werk', d: '17.12.2026', items: [
     ['f', 'Suchen & Zerstören mit Freunden: Wer kurz nach dem Start beitritt oder noch im Loadout steht, startet jetzt sofort in der Kaufphase – niemand hängt mehr in der Lobby oder in der Vogelperspektive. Wer später kommt, schaut einem Mitspieler zu.'],
     ['f', 'Hat ein Freund noch eine alte Version im Browser-Cache, erscheint ein Hinweis mit „Jetzt neu laden“ statt eines kaputten Spiels.'],
@@ -5491,16 +5494,6 @@ const NEWS = [
     ['v', 'Enterhaken überarbeitet: eigener Werfer mit Kralle und Seiltrommel, sichtbares Seil, hochziehen an Kanten, an Wänden hängen (Springen = abstoßen, C = loslassen). Molotow, Sensor und Schild sieht man jetzt in der Hand.'],
     ['n', 'Die Killcam zeigt die Waffe des Gegners in seiner Hand – mit Rückstoß, Mündungsfeuer, Zielfernrohr und Schussspuren.'],
     ['v', 'Karte Werk komplett überarbeitet: begehbare Lagerhalle mit Hochregalen und Kran, Werkstätten und Pförtnerhaus mit Fenstern, Güterzug mit begehbarem Waggon, Tanklager, Wasserturm, Portalkran, Lkw, Container und Wegweiser zu A und B.']
-  ] },
-  { t: 'Suchen & Zerstören, Duell & neue Karte Werk', d: '17.12.2026', items: [
-    ['n', 'Neuer Modus Suchen & Zerstören wie in CS: Bombe legen auf Platz A oder B (E halten), entschärfen, ein Leben pro Runde, Kaufmenü mit Geld (B), Seitenwechsel nach 6 Runden, wer zuerst 7 Runden gewinnt.'],
-    ['n', 'Neuer Modus Duell: schnelle Runden mit einem Leben – alle bekommen dieselbe Zufallswaffe, wer zuerst 5 Runden gewinnt, gewinnt.'],
-    ['n', 'Neue Karte Werk: Industriegelände mit drei Wegen (Lange A, Mitte, Gleis B) und zwei Bombenplätzen.'],
-    ['n', 'Killcam aus Sicht des Gegners, Zuschauen nach dem Tod (Klick = nächster), Minikarte oben links und Kartenabstimmung am Spielende (Taste 1–3).'],
-    ['n', 'Kugeln gehen durch dünne Wände, Kisten und Autos (Wallbang) – mit weniger Schaden, je nach Waffe und Material.'],
-    ['n', 'Neue Werkzeuge: Molotow, Alarm-Sensor, Schutzschild und Enterhaken.'],
-    ['v', 'Einstellungen: Fadenkreuz (Farbe, Länge, Dicke, Abstand, Punkt), eigene Empfindlichkeit fürs Zielen und Zielfernrohr, Tasten frei belegen.'],
-    ['v', 'Treffer werden beim Host mit Lag-Ausgleich geprüft (fairer bei hohem Ping) und das Spiel läuft weiter, wenn der Host kurz in einen anderen Tab wechselt.']
   ] }
 ];
 function renderNews() {
