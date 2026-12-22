@@ -23,13 +23,15 @@ window.Net = (() => {
     debug: 0,
     config: {
       iceServers: [
-        { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
         { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }
       ],
       sdpSemantics: 'unified-plan'
     }
   };
-  const st = { host: null, peer: null, code: '', joinCode: '', peers: new Set(), mode: '', status: 'off', lastErr: '' };
+  const FAST_LABEL = 'bf-fast';
+  const FAST_BUF_LIMIT = 65536; // ab 64 KB Rückstau veraltete Snapshots verwerfen statt Latenz aufzustauen
+  const st = { host: null, peer: null, code: '', joinCode: '', peers: new Set(), byPeer: new Map(), mode: '', status: 'off', lastErr: '', fastOn: false };
   let statusCb = null;
   function setStatus(s, err) {
     if (err !== undefined) st.lastErr = err;
@@ -43,7 +45,7 @@ window.Net = (() => {
     if (window.BF_OFFLINE || location.protocol === 'file:') return Promise.resolve(false);
     return fetch('health', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then(t => t === 'blockfeuer-server').catch(() => false);
   }
-  function fake() { return { readyState: 0, onopen: null, onmessage: null, onclose: null, send() { }, close() { } }; }
+  function fake() { return { readyState: 0, onopen: null, onmessage: null, onclose: null, send() { }, sendFast() { }, close() { } }; }
   function fire(ws, ev, arg) { const f = ws['on' + ev]; if (f) try { f(arg); } catch (e) { console.error(e); } }
   function shutClient(ws) { if (ws.readyState === 3) return; ws.readyState = 3; fire(ws, 'close'); }
 
@@ -60,9 +62,10 @@ window.Net = (() => {
   // ------------------------------------------------------------ eigener Server
   function server() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    st.mode = 'server';
+    st.mode = 'server'; st.fastOn = false;
     return new Promise((res, rej) => {
       const ws = new WebSocket(proto + '://' + location.host);
+      ws.sendFast = s => { if (ws.readyState === 1 && ws.bufferedAmount < FAST_BUF_LIMIT) ws.send(s); };
       let done = false;
       const to = setTimeout(() => { if (!done) { done = true; try { ws.close(); } catch (e) { /* egal */ } rej(new Error('Der Server antwortet nicht.')); } }, OPEN_TIMEOUT);
       // erst nach dem Öffnen übergeben, damit ein Fehlschlag sauber als Fehler ankommt
@@ -81,15 +84,17 @@ window.Net = (() => {
     const conn = {
       open: true, player: null,
       sendText(s) { if (this.open) Promise.resolve().then(() => { if (ws.readyState === 1) fire(ws, 'message', { data: s }); }); },
+      sendFast(s) { this.sendText(s); },
       send(o) { this.sendText(JSON.stringify(o)); },
       kill() { if (!this.open) return; this.open = false; h.close(this); shutClient(ws); }
     };
     ws.send = s => { if (!conn.open) return; let m; try { m = JSON.parse(s); } catch (e) { return; } Promise.resolve().then(() => h.message(conn, m)); };
+    ws.sendFast = ws.send;
     ws.close = () => conn.kill();
     setTimeout(() => { ws.readyState = 1; fire(ws, 'open'); }, 0);
     return ws;
   }
-  function local(opts) { st.mode = 'local'; return Promise.resolve(loopback(ensureHost(opts))); }
+  function local(opts) { st.mode = 'local'; st.fastOn = false; return Promise.resolve(loopback(ensureHost(opts))); }
 
   // ------------------------------------------------------------------ PeerJS
   let peerLib = null;
@@ -192,9 +197,35 @@ window.Net = (() => {
   window.addEventListener('online', wake);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 
+  // Zweikanal-WebRTC: Hauptkanal (reliable) für Ereignisse, Schnellkanal (unreliable/unordered) für Snapshots & Positionen
+  function attachFast(h, conn, dc) {
+    conn.fast = dc; conn.fastOpen = false;
+    const mark = () => { if (!conn.dead) { conn.fastOpen = true; conn.last = Date.now(); } };
+    dc.on('open', mark);
+    dc.on('data', d => {
+      if (conn.dead) return;
+      mark();
+      conn.last = Date.now();
+      let m = d;
+      if (typeof d === 'string') { try { m = JSON.parse(d); } catch (e) { return; } }
+      h.message(conn, m);
+    });
+    const drop = () => { if (conn.fast === dc) { conn.fast = null; conn.fastOpen = false; } };
+    dc.on('close', drop);
+    dc.on('error', drop);
+  }
   function accept(h, dc) {
+    // Zweiter (schneller, unzuverlässiger) Kanal desselben Peers? An bestehende Verbindung hängen
+    if (dc.label === FAST_LABEL) {
+      const ex = st.byPeer.get(dc.peer);
+      if (ex && !ex.dead) { attachFast(h, ex, dc); return; }
+      // Kommt der Schnellkanal minimal vor dem Hauptkanal an, kurz zwischenspeichern
+      st.byPeer.set('pending:' + dc.peer, dc);
+      setTimeout(() => { if (st.byPeer.get('pending:' + dc.peer) === dc) { st.byPeer.delete('pending:' + dc.peer); try { dc.close(); } catch (e) { /* egal */ } } }, 6000);
+      return;
+    }
     const conn = {
-      open: false, dead: false, player: null, last: Date.now(), born: Date.now(),
+      open: false, dead: false, player: null, last: Date.now(), born: Date.now(), fast: null, fastOpen: false, peerId: dc.peer,
       sendText(s) {
         if (!this.open) return;
         const ch = dc.dataChannel;
@@ -202,11 +233,36 @@ window.Net = (() => {
         if (ch && ch.bufferedAmount > (1 << 20)) return this.kill(); // hängt hoffnungslos hinterher
         try { dc.send(s); } catch (e) { this.kill(); }
       },
+      sendFast(s) {
+        if (!this.open) return;
+        if (this.fast && this.fastOpen) {
+          const fc = this.fast.dataChannel;
+          if (fc && fc.readyState === 'open') {
+            if (fc.bufferedAmount > FAST_BUF_LIMIT) return; // Rückstau -> veralteten Snapshot überspringen
+            try { this.fast.send(s); return; } catch (e) { this.fast = null; this.fastOpen = false; }
+          }
+        }
+        // Fallback auf Hauptkanal, aber nur ohne Rückstau (sonst kein Head-of-Line-Stau)
+        const ch = dc.dataChannel;
+        if (ch && (ch.readyState !== 'open' || ch.bufferedAmount > FAST_BUF_LIMIT)) return;
+        try { dc.send(s); } catch (e) { this.kill(); }
+      },
       send(o) { this.sendText(JSON.stringify(o)); },
-      kill() { if (this.dead) return; this.dead = true; this.open = false; st.peers.delete(this); try { dc.close(); } catch (e) { /* egal */ } h.close(this); }
+      kill() {
+        if (this.dead) return;
+        this.dead = true; this.open = false; this.fastOpen = false;
+        st.peers.delete(this);
+        if (st.byPeer.get(this.peerId) === this) st.byPeer.delete(this.peerId);
+        try { dc.close(); } catch (e) { /* egal */ }
+        if (this.fast) { try { this.fast.close(); } catch (e) { /* egal */ } this.fast = null; }
+        h.close(this);
+      }
     };
     const markOpen = () => { if (conn.open || conn.dead) return; conn.open = true; conn.last = Date.now(); };
     st.peers.add(conn);
+    st.byPeer.set(dc.peer, conn);
+    const pend = st.byPeer.get('pending:' + dc.peer);
+    if (pend) { st.byPeer.delete('pending:' + dc.peer); attachFast(h, conn, pend); }
     dc.on('open', markOpen);
     dc.on('data', d => {
       markOpen(); // falls 'open' zu spät gemeldet wird
@@ -226,16 +282,16 @@ window.Net = (() => {
 
   // Spiel erstellen: klappt der Online-Dienst nicht, läuft die Lobby trotzdem (offline) – „Online stellen“ versucht es erneut
   function host(opts) {
-    st.mode = 'host';
+    st.mode = 'host'; st.fastOn = false;
     return goOnline(opts).catch(e => { console.warn(e.message); }).then(() => loopback(ensureHost(opts)));
   }
 
-  // ---- Beitreten
+  // ---- Beitreten (öffnet zuverlässigen Hauptkanal + schnellen unzuverlässigen Zusatzkanal)
   function joinOnce(Peer, code) {
     return new Promise((res, rej) => {
       const p = new Peer(PEER_OPTS), ws = fake();
-      let ok = false, settled = false, last = Date.now(), watch = 0, dc = null;
-      const cleanup = () => { clearInterval(watch); clearTimeout(timer); try { p.destroy(); } catch (x) { /* egal */ } };
+      let ok = false, settled = false, last = Date.now(), watch = 0, dc = null, fdc = null, fastOpen = false;
+      const cleanup = () => { clearInterval(watch); clearTimeout(timer); fastOpen = false; st.fastOn = false; try { p.destroy(); } catch (x) { /* egal */ } };
       const fail = e => {
         if (!ok) { if (settled) return; settled = true; cleanup(); rej(e || { type: 'timeout' }); return; }
         if (ws.readyState === 3) return;
@@ -252,8 +308,29 @@ window.Net = (() => {
           ok = true; settled = true; clearTimeout(timer);
           ws.readyState = 1; last = Date.now();
           ws.send = s => { if (ws.readyState === 1) try { dc.send(s); } catch (e) { fail(e); } };
+          ws.sendFast = s => {
+            if (ws.readyState !== 1) return;
+            if (fdc && fastOpen) {
+              const fc = fdc.dataChannel;
+              if (fc && fc.readyState === 'open') {
+                if (fc.bufferedAmount > FAST_BUF_LIMIT) return;
+                try { fdc.send(s); return; } catch (e) { fastOpen = false; st.fastOn = false; fdc = null; }
+              }
+            }
+            const ch = dc.dataChannel;
+            if (ch && ch.bufferedAmount > FAST_BUF_LIMIT) return;
+            try { dc.send(s); } catch (e) { fail(e); }
+          };
           ws.close = () => fail();
           watch = setInterval(() => { if (Date.now() - last > TIMEOUT) fail(); }, 2000);
+          // Schnellen Zweitkanal (unordered, maxRetransmits: 0) im Hintergrund öffnen – kein Head-of-Line-Blocking bei Paketverlust
+          try {
+            fdc = p.connect(PREFIX + code, { label: FAST_LABEL, reliable: false, serialization: 'raw' });
+            fdc.on('open', () => { if (ws.readyState === 1) { fastOpen = true; st.fastOn = true; } });
+            fdc.on('data', d => { last = Date.now(); if (ws.readyState === 1) fire(ws, 'message', { data: typeof d === 'string' ? d : JSON.stringify(d) }); });
+            fdc.on('close', () => { fastOpen = false; st.fastOn = false; fdc = null; });
+            fdc.on('error', () => { fastOpen = false; st.fastOn = false; fdc = null; });
+          } catch (e) { fdc = null; }
           res(ws);
           setTimeout(() => fire(ws, 'open'), 0);
         });
@@ -297,6 +374,7 @@ window.Net = (() => {
     get mode() { return st.mode; },
     get code() { return st.code || (st.mode === 'join' ? st.joinCode : ''); },
     get online() { return !!st.code; },
+    get fastChannel() { return st.fastOn || [...st.peers].some(c => c.fastOpen); },
     get status() { return st.status; }, get lastErr() { return st.lastErr; },
     set onStatus(f) { statusCb = f; },
     peerCount: () => [...st.peers].filter(c => c.open).length,

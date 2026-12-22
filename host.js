@@ -68,9 +68,14 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
   const apkList = () => apicks.map(a => a.on ? a.k : '');
   resetItems();
 
+  let snapSeq = 0;
   function broadcast(obj, except) {
     const txt = JSON.stringify(obj);
     for (const p of players.values()) if (p.conn && p !== except) p.conn.sendText(txt);
+  }
+  function broadcastFast(obj, except) {
+    const txt = JSON.stringify(obj);
+    for (const p of players.values()) if (p.conn && p !== except) (p.conn.sendFast ? p.conn.sendFast(txt) : p.conn.sendText(txt));
   }
   function info(p) { return { id: p.id, name: p.name, lvl: p.lvl, prog: p.prog, kills: p.kills, deaths: p.deaths, alive: p.alive, bot: p.bot, hue: p.hue, team: p.team, ping: p.ping, lo: p.lo }; }
 
@@ -115,8 +120,8 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     else if (p.loNext) p.lo = p.loNext;
     p.p = [s[0], s[1], s[2]];
     p.yaw = Math.atan2(s[0], s[2]); p.pitch = 0; p.fl = 0; p.slot = 0;
-    p.hp = 100; p.maxHp = 100; p.jugg = false; p.missile = null; p.alive = true; p.ready = false; p.protUntil = now() + PROTECT_MS; p.hist = []; p.sa = null;
-    if (!zMode() || !p.zNades) p.nades = S.MODES[mode].arch ? { he: 0, flash: 0, smoke: 0 } : { he: 1, flash: 1, smoke: zMode() ? 0 : 1 };
+    p.hp = 100; p.maxHp = 100; p.jugg = false; p.missile = null; p.alive = true; p.ready = false; p.protUntil = now() + PROTECT_MS; p.hist = []; p.sa = null; p.sSeq = 0; p.tomaOut = 0;
+    if (!zMode() || !p.zNades) p.nades = S.MODES[mode].arch ? { he: 0, flash: 0, smoke: 0 } : mode === 'cqb' ? { he: 2, flash: 2, smoke: 1 } : { he: 1, flash: 1, smoke: zMode() ? 0 : 1 };
     if (zMode()) p.zNades = true;
     const tk = S.toolOf(mode, p.lo); p.toolN = tk ? S.TOOLS[tk].count : 0; if (p.veh) leaveVeh(p); p.veh = null;
     if (roundMode()) { // Ausrüstung aus der Runde (gekauft bzw. Rundenwaffe), kein Spawnschutz – in der Kaufzeit gibt es ohnehin keinen Schaden
@@ -128,7 +133,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     broadcast({ t: 'spawn', id: p.id, p: p.p.map(r2), yaw: r2(p.yaw), lvl: p.lvl, lo: p.lo, nd: p.nades, tn: p.toolN, ar: p.armor || 0 });
   }
 
-  function applyDamage(victim, attacker, dmg, wkey, zone, from, kb) {
+  function applyDamage(victim, attacker, dmg, wkey, zone, from, kb, wb) {
     if (!victim.alive || state !== 'play' || dmg <= 0) return;
     if (mate(attacker, victim)) return;
     if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
@@ -140,9 +145,9 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     if (victim.conn) victim.conn.send(kb ? { t: 'dmg', hp: Math.max(0, victim.hp), ar: victim.armor || 0, from: attacker ? attacker.id : 0, fp: from, kb } : { t: 'dmg', hp: Math.max(0, victim.hp), ar: victim.armor || 0, from: attacker ? attacker.id : 0, fp: from });
     if (attacker && attacker.conn && attacker !== victim) attacker.conn.send({ t: 'hitc', id: victim.id, dmg, z: zone, kill: victim.hp <= 0 });
     if (victim.bot && attacker && attacker !== victim && victim.ai) { victim.ai.alert = attacker.id; victim.ai.alertUntil = t + 3000; }
-    if (victim.hp <= 0) kill(victim, attacker, wkey, zone === 0);
+    if (victim.hp <= 0) kill(victim, attacker, wkey, zone === 0, wb);
   }
-  function kill(victim, attacker, wkey, hs) {
+  function kill(victim, attacker, wkey, hs, wb) {
     victim.alive = false; victim.deaths++; victim.hp = 0; victim.respawnAt = now() + RESPAWN_MS; victim.ready = victim.bot;
     const vStreak = victim.streak || 0, mul = S.streakMult(mode);
     if (victim.veh) leaveVeh(victim);
@@ -162,8 +167,9 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
       attacker.kills++;
       if (mode === 'gungame') {
         const fin = attacker.lvl >= FINAL;
-        if (wkey === 'knife') {
-          if (fin) win = true; else { attacker.lvl++; attacker.prog = 0; }
+        if (fin && wkey === LADDER[FINAL]) win = true; // letzte Stufe: Tomahawk-Kill (Hieb oder Wurf) gewinnt
+        else if (wkey === 'knife') {
+          if (!fin) { attacker.lvl++; attacker.prog = 0; }
           if (victim.lvl > 0) victim.lvl--;            // Messer-Kill klaut dem Opfer eine Stufe
           victim.prog = 0;
         } else if (!fin && ++attacker.prog >= KPL) { attacker.lvl++; attacker.prog = 0; }
@@ -177,7 +183,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
       if (mode === 'gungame') { if (victim.prog > 0) victim.prog = 0; else if (victim.lvl > 0) victim.lvl--; } else victim.kills = Math.max(0, victim.kills - 1);
     }
     broadcast({
-      t: 'kill', k: attacker ? attacker.id : 0, v: victim.id, w: wkey, hs: !!hs, kst: attacker ? attacker.streak || 0 : 0,
+      t: 'kill', k: attacker ? attacker.id : 0, v: victim.id, w: wkey, hs: !!hs, wb: wb ? 1 : 0, kst: attacker ? attacker.streak || 0 : 0,
       kl: attacker ? attacker.lvl : 0, vl: victim.lvl, kp: attacker ? attacker.prog : 0, vp: victim.prog, kk: attacker ? attacker.kills : 0, vk: victim.kills, vd: victim.deaths
     });
     if (bounty) broadcast({ t: 'ks', ev: 'end', id: attacker.id, v: victim.id, n: vStreak });
@@ -300,6 +306,8 @@ function voteOpts() {
     switch (m.t) {
       case 's': {
         if (!pl.alive || !vec(m.p) || !num(m.y) || !num(m.x)) return;
+        // Reihenfolge-Prüfung (wichtig beim unzuverlässigen WebRTC-Schnellkanal: veraltete Pakete ignorieren)
+        if (num(m.q)) { if (m.q <= (pl.sSeq || 0)) return; pl.sSeq = m.q; }
         if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
         pl.p[0] = Math.max(-MAP.HX, Math.min(MAP.HX, m.p[0]));
         pl.p[1] = Math.max(-6, Math.min(60, m.p[1]));
@@ -313,8 +321,8 @@ function voteOpts() {
           v.lastMove = t;
         }
         if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-0.6, Math.min(0.8, m.ta[1])); }
-        pl.hist.push({ t, x: pl.p[0], y: pl.p[1], z: pl.p[2] });
-        while (pl.hist.length && t - pl.hist[0].t > 1000) pl.hist.shift();
+        pl.hist.push({ t, x: pl.p[0], y: pl.p[1], z: pl.p[2], fl: pl.fl });
+        while (pl.hist.length && t - pl.hist[0].t > 1200) pl.hist.shift();
         break;
       }
       case 'shot': {
@@ -330,6 +338,7 @@ function voteOpts() {
         const eye = [pl.p[0], pl.p[1] + ((pl.fl & 1) ? PLAYER.EYEC : PLAYER.EYE), pl.p[2]];
         const o = vec(m.o) && dist3(m.o, eye) < 3 ? m.o : eye;
         const ends = Array.isArray(m.e) ? m.e.filter(vec).slice(0, w.pellets).map(e => e.map(r2)) : [];
+        const idly = num(m.idly) ? Math.max(40, Math.min(200, m.idly)) : 90;
         if (key === 'rpg') { // Rakete: Abschuss merken, Einschlag kommt per 'rboom'
           if (!m.a || !vec(m.a.v) || (pl.toolN || 0) <= 0) return;
           const v = m.a.v.map(r2), sp = Math.hypot(v[0], v[1], v[2]);
@@ -339,6 +348,20 @@ function voteOpts() {
           if (pl.rockets.size > 4) pl.rockets.delete(pl.rockets.keys().next().value);
           broadcast({ t: 'shot', id: pl.id, e: [], w: key, s: 0, a: { o: o.map(r2), v, rk: 1 } }, pl);
           return;
+        }
+        if (key === 'tomahawk') { // Tomahawk: Wurf wie ein Pfeil (Treffer per 'ahit'), danach erst nach Aufheben oder throwBack s wieder verfügbar
+          const out = pl.tomaOut && t - pl.tomaOut < w.throwBack * 1000;
+          if (m.a) {
+            if (out || !vec(m.a.v)) return;
+            const v = m.a.v.map(r2), sp = Math.hypot(v[0], v[1], v[2]);
+            if (sp > w.throwV * 1.05 || sp < 5) return;
+            pl.tomaOut = t;
+            pl.arrows = pl.arrows || new Map(); pl.arrows.set(m.a.id | 0, { t, o: o.map(r2), v, k: 1, sk: '', toma: 1 });
+            while (pl.arrows.size > 16) pl.arrows.delete(pl.arrows.keys().next().value);
+            broadcast({ t: 'shot', id: pl.id, e: [], w: key, s: 0, a: { o: o.map(r2), v, tk: 1 } }, pl);
+            return;
+          }
+          if (out) return; // ohne Tomahawk in der Hand kein Hieb
         }
         if (w.cls === 'bow') { // Pfeil: Abschuss merken, Treffer kommen später per 'ahit' (Spezialpfeile: Einschlag per 'aland')
           if (!m.a || !vec(m.a.v)) return;
@@ -396,9 +419,8 @@ function voteOpts() {
           const tg = players.get(h.id);
           if (!tg || !tg.alive || tg === pl) continue;
           const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1;
-          // Lag-Ausgleich: das Ziel wird auf den Zeitpunkt zurückgespult, den der Schütze gesehen hat
-          // (halbe Laufzeit + 100 ms Interpolation im Client); dort muss der Trefferpunkt in der Hitbox liegen.
-          if (!hitPlausible(tg, h.p, t - Math.min(400, (pl.ping || 60) / 2 + 100), pl.ping || 60)) continue;
+          // Adaptiver Lag-Ausgleich: exakt auf halbe RTT + gemeldete Client-Interpolationszeit zurückspulen
+          if (!hitPlausible(tg, h.p, t - Math.min(420, (pl.ping || 50) / 2 + idly), pl.ping || 50)) continue;
           const d = dist3(o, h.p);
           if (w.melee && d > w.range + 1.2) continue;
           let wall = 1;
@@ -413,15 +435,15 @@ function voteOpts() {
             }
           }
           const dmg = w.dmg * S.zoneMult(w, zone) * S.falloff(w, d, st.range) * wall;
-          const a = acc.get(tg) || { dmg: 0, zone: 2 };
-          a.dmg += dmg; a.zone = Math.min(a.zone, zone);
+          const a = acc.get(tg) || { dmg: 0, zone: 2, wb: false };
+          a.dmg += dmg; a.zone = Math.min(a.zone, zone); if (wall < 1) a.wb = true;
           acc.set(tg, a);
         }
         for (const [tg, a] of acc) {
           // Schrot schubst: Stoß vom Schützen weg, stärker je mehr Schrote treffen (nur echte Spieler, Bots laufen über den Host)
           let kb = null;
           if (w.kb && a.dmg >= 30) { const dx = tg.p[0] - o[0], dz = tg.p[2] - o[2], l = Math.hypot(dx, dz) || 1, k = w.kb * Math.min(1, a.dmg / 120); kb = [r2(dx / l * k), r2(dz / l * k)]; }
-          applyDamage(tg, pl, a.dmg, key, a.zone, eye, kb);
+          applyDamage(tg, pl, a.dmg, key, a.zone, eye, kb, a.wb);
         }
         break;
       }
@@ -430,13 +452,13 @@ function voteOpts() {
         const A = pl.arrows.get(m.a | 0); if (!A) return;
         pl.arrows.delete(m.a | 0);
         const age = (t - A.t) / 1000; if (age > 6) return;
-        const w = WEAPONS.bow, h = m.hits[0];
+        const w = A.toma ? WEAPONS.tomahawk : WEAPONS.bow, h = m.hits[0], wk = A.toma ? 'tomahawk' : 'bow';
         if (!h || !vec(h.p)) return;
         const vh = Math.hypot(A.v[0], A.v[2]) || 1e-3, hd = Math.hypot(h.p[0] - A.o[0], h.p[2] - A.o[2]), tau = hd / vh;
         if (tau > age + 0.6) return;
-        const ey = A.o[1] + A.v[1] * tau - 0.5 * S.ARROW_G * tau * tau;
+        const ey = A.o[1] + A.v[1] * tau - 0.5 * (A.toma ? w.throwG : S.ARROW_G) * tau * tau;
         if (Math.abs(ey - h.p[1]) > 1.6) return;
-        const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1, dmg = w.dmg * (0.3 + 0.7 * A.k) * S.zoneMult(w, zone) * (A.mul || 1);
+        const zone = h.z === 0 ? 0 : h.z === 2 ? 2 : 1, dmg = A.toma ? w.throwDmg * S.zoneMult(w, zone) : w.dmg * (0.3 + 0.7 * A.k) * S.zoneMult(w, zone) * (A.mul || 1);
         if (A.sk === 'boom') { arrowBoom(pl, h.p); return; } // Volltreffer mit Explosivpfeil: Explosion am Ziel
         if (A.sk === 'fire') arrowFire(pl, h.p);
         if (h.gid) {
@@ -453,10 +475,12 @@ function voteOpts() {
         }
         const tg = players.get(h.id);
         if (!tg || !tg.alive || tg === pl) return;
-        if (!hitPlausible(tg, h.p, t - Math.min(400, (pl.ping || 60) / 2 + 100), pl.ping || 60)) return;
-        applyDamage(tg, pl, dmg, 'bow', zone, A.o);
+        const idly = num(m.idly) ? Math.max(40, Math.min(200, m.idly)) : 90;
+        if (!hitPlausible(tg, h.p, t - Math.min(420, (pl.ping || 50) / 2 + idly), pl.ping || 50)) return;
+        applyDamage(tg, pl, dmg, wk, zone, A.o);
         break;
       }
+      case 'tpick': pl.tomaOut = 0; break; // Tomahawk aufgehoben
       case 'kuse': { // Belohnung einsetzen
         if (!pl.alive || state !== 'play' || !pl.ks || !pl.ks.length) return;
         const k = String(m.k || ''), i = pl.ks.lastIndexOf(k); if (i < 0) return;
@@ -648,9 +672,21 @@ function voteOpts() {
         broadcast({ t: 'skill', n: botSkill });
         break;
       }
+      case 'cqbrefill': {
+        if (!S.MODES[mode].practice || !pl.alive) return;
+        pl.hp = 100; pl.nades = { he: 2, flash: 2, smoke: 1 };
+        const tk = S.toolOf(mode, pl.lo); pl.toolN = tk ? S.TOOLS[tk].count : 0;
+        conn.send({ t: 'hp', hp: 100, heal: 2 });
+        conn.send({ t: 'ammo', nd: pl.nades, tn: pl.toolN, full: 1 });
+        break;
+      }
       case 'ping': {
-        if (num(m.rtt)) pl.ping = Math.max(0, Math.min(999, Math.round(m.rtt)));
-        conn.send({ t: 'pong', c: m.c });
+        if (num(m.rtt)) {
+          const v = Math.max(0, Math.min(999, Math.round(m.rtt)));
+          pl.ping = pl.ping ? Math.round(pl.ping * 0.7 + v * 0.3) : v;
+        }
+        const txt = JSON.stringify({ t: 'pong', c: m.c, st: t });
+        if (conn.sendFast) conn.sendFast(txt); else conn.sendText(txt);
         break;
       }
     }
@@ -1229,7 +1265,14 @@ function voteOpts() {
       if (S.MODES[mode].arch) b.slot = sword ? 1 : 0;
       b.bact = 0; // im Gefecht wird nicht gelegt/entschärft
       if (w.melee || sword) {
-        const mk = sword ? 'sword' : 'knife', mw = WEAPONS[mk], reach = sword ? 2.6 : 1.9;
+        const mk = sword ? 'sword' : key === 'tomahawk' ? 'tomahawk' : 'knife', mw = WEAPONS[mk], reach = sword ? 2.6 : mk === 'tomahawk' ? 2.2 : 1.9;
+        if (mk === 'tomahawk' && d > 4 && d < 17 && t >= ai.nextFire && !(b.tomaOut && t - b.tomaOut < 4500) && off < 0.25 && S.losClear([b.p[0], b.p[1] + PLAYER.EYE, b.p[2]], [tg.p[0], tg.p[1] + 1.1, tg.p[2]])) {
+          // Wurf: sichtbare Flugbahn für alle, Treffer nach Bot-Stärke
+          b.tomaOut = t; ai.nextFire = t + 900; b.protUntil = 0;
+          const o = [b.p[0], b.p[1] + PLAYER.EYE, b.p[2]], sp = mw.throwV * 0.9, tau = d / sp, vy = ((tg.p[1] + 1.1) - o[1] + 0.5 * mw.throwG * tau * tau) / tau;
+          broadcast({ t: 'shot', id: b.id, e: [], w: mk, s: 0, a: { o: o.map(r2), v: [r2(dx / d * sp), r2(vy), r2(dz / d * sp)], tk: 1 } });
+          if (Math.random() < 0.3 + 0.15 * botSkill) applyDamage(tg, b, mw.throwDmg, mk, 1, o);
+        }
         if (d > reach - 0.4) { if (!botMove(b, tg.p[0], tg.p[2], speed, dt)) chase(b, tg, t, speed, dt, true); }
         if (d < reach && Math.abs(tg.p[1] - b.p[1]) < 1.6 && t >= ai.nextFire) {
           ai.nextFire = t + 60000 / mw.rpm * rnd(1.1, 1.5);
@@ -1492,19 +1535,25 @@ function voteOpts() {
     if (m() >= 300 && !g.nd.he && Math.random() < 0.5) { g.nd.he = 1; pay(300); }
     if (m() >= 400 && b.team !== RD.att && !g.kit && Math.random() < 0.5) { g.kit = true; pay(400); }
   }
-  // Lag-Ausgleich: Position eines Spielers zum Zeitpunkt at (ms), aus der Positions-Historie
+  // Lag-Ausgleich: Position + Haltung (Ducken/Rutschen) eines Spielers zum Zeitpunkt at (ms) aus der Historie
   function rewind(tg, at) {
     const h = tg.hist;
-    if (!h.length || at >= h[h.length - 1].t) return tg.p;
-    for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= at) { const a = h[i - 1], b = h[i], k = b.t > a.t ? (at - a.t) / (b.t - a.t) : 1; return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k]; }
-    return [h[0].x, h[0].y, h[0].z];
+    if (!h.length || at >= h[h.length - 1].t) return [tg.p[0], tg.p[1], tg.p[2], tg.fl || 0];
+    for (let i = h.length - 1; i > 0; i--) if (h[i - 1].t <= at) {
+      const a = h[i - 1], b = h[i], k = b.t > a.t ? (at - a.t) / (b.t - a.t) : 1;
+      return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, k < 0.5 ? (a.fl || 0) : (b.fl || 0)];
+    }
+    return [h[0].x, h[0].y, h[0].z, h[0].fl || 0];
   }
   function hitPlausible(tg, hp, at, ping) {
-    const tol = 0.75 + Math.min(0.6, ping / 800), rp = rewind(tg, at);
-    const ok = e => Math.hypot(hp[0] - e[0], hp[2] - e[2]) < tol && hp[1] > e[1] - 0.35 && hp[1] < e[1] + PLAYER.H + 0.4;
-    if (ok(rp) || ok(tg.p)) return true;
-    // kurze Lücken in der Historie (Paketverlust): Nachbarzeitpunkte ±120 ms
-    return ok(rewind(tg, at - 120)) || ok(rewind(tg, at + 120));
+    const tol = 0.62 + Math.min(0.55, ping / 700), rp = rewind(tg, at);
+    const ok = e => {
+      const h = (e[3] & 1) ? PLAYER.HC : PLAYER.H;
+      return Math.hypot(hp[0] - e[0], hp[2] - e[2]) < tol && hp[1] > e[1] - 0.35 && hp[1] < e[1] + h + 0.38;
+    };
+    if (ok(rp) || ok([tg.p[0], tg.p[1], tg.p[2], tg.fl || 0])) return true;
+    // kurze Jitter-/Paketverlust-Lücken: Nachbarzeitpunkte ±75 ms
+    return ok(rewind(tg, at - 75)) || ok(rewind(tg, at + 75));
   }
   const botKey = b => weaponOf(b, 0) || weaponOf(b, 1) || 'knife';
   // ------------------------------------------------------------- Zombies
@@ -1727,8 +1776,8 @@ function voteOpts() {
         if (!p.alive) { if (!roundMode() && t >= p.respawnAt && (p.bot || p.ready) && !(zMode() && p.zOut)) spawnPlayer(p); continue; }
         if (p.bot) {
           botTick(p, t, dt);
-          p.hist.push({ t, x: p.p[0], y: p.p[1], z: p.p[2] });
-          while (p.hist.length && t - p.hist[0].t > 1000) p.hist.shift();
+          p.hist.push({ t, x: p.p[0], y: p.p[1], z: p.p[2], fl: p.fl });
+          while (p.hist.length && t - p.hist[0].t > 1200) p.hist.shift();
         }
       }
       for (let i = nades.length - 1; i >= 0; i--) {
@@ -1767,8 +1816,8 @@ function voteOpts() {
     }
     const l = [];
     for (const p of players.values()) if (p.alive) l.push([p.id, r2(p.p[0]), r2(p.p[1]), r2(p.p[2]), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.fl | (p.jugg ? 64 : 0), p.slot]);
-    const snap = { t: 'snap', l };
-    if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 100) / 100, Math.round(v.roll * 100) / 100, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10]);
+    const snap = { t: 'snap', seq: ++snapSeq, st: t, l };
+    if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 1000) / 1000, Math.round(v.roll * 1000) / 1000, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10]);
     if (zMode()) {
       snap.zs = [Z.wave, Z.phase === 'wave' ? 1 : Z.phase === 'break' ? 2 : 0, Z.toSpawn + Z.list.length, Math.max(0, Math.ceil((Z.next - t) / 1000)), Math.max(0, Math.ceil((Z.insta - t) / 1000)), Math.max(0, Math.ceil((Z.dbl - t) / 1000))];
       snap.zd = Z.drops.map(d => [d.id, ['max', 'insta', 'double', 'nuke'].indexOf(d.k), r2(d.p[0]), r2(d.p[1]), r2(d.p[2])]);
@@ -1784,8 +1833,8 @@ function voteOpts() {
         dfn ? Math.round(Math.min(1, (t - B.defT) / ((dfn.kit ? SD.kit : SD.defuse) * 1000)) * 100) : 0, B ? B.site : -1, B && B.planted ? B.def : B ? B.carrier : 0];
     }
     if (teamMode() && !roundMode()) snap.cp = { s: [Math.floor(cp.score[0]), Math.floor(cp.score[1])], p: cp.pts.map(c => [c.owner, c.cap, Math.round(c.prog * 100), c.n[0], c.n[1]]) };
-    broadcast(snap);
-    if (t - lastPing > 2000) { lastPing = t; broadcast({ t: 'pings', l: [...players.values()].map(p => [p.id, p.ping]) }); }
+    broadcastFast(snap);
+    if (t - lastPing > 1500) { lastPing = t; broadcastFast({ t: 'pings', l: [...players.values()].map(p => [p.id, p.ping]) }); }
   }
 
 
