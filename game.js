@@ -5485,7 +5485,7 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
   { t: 'Neue Modelle für AR-47 und M4', d: '22.12.2026', items: [
-    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: kurze, taktische Ausführung mit Picatinny-Schienen, Optikhalterung und Schubschaft – Schaft, Griff, Magazin und Handschutz in Sandfarbe.'],
+    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: taktische Ausführung mit Picatinny-Schienen, Optikhalterung und Schubschaft – Schaft, Griff, Magazin und Handschutz in Sandfarbe.'],
     ['v', 'Auch der M4 Karabiner ist neu: Schienen-Handschutz mit Abdeckungen, durchgehende Picatinny-Schiene, Klappvisier mit Lochkimme, sandfarbenes Unterteil und Schubschaft, Magazin mit schwarzem Griffband.']
   ] },
   { t: 'Multiplayer-Fix, Fenstersprung & neues Werk', d: '17.12.2026', items: [

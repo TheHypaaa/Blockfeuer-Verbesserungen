@@ -5,14 +5,19 @@ import json, math, os, random, struct
 STEEL, COVER, DARK, BLACK = (.275, .29, .31), (.365, .395, .425), (.19, .195, .21), (.085, .085, .095)
 RAIL, BRIGHT, BRASS, WHITE, RED = (.235, .24, .255), (.60, .61, .61), (.80, .60, .25), (.85, .85, .85), (.75, .12, .08)
 GRIP = (-0.055, 0.06)        # Griffpunkt im Spiel [y, z]
-parts, rng, T = {}, None, None
+parts, rng, T, OFF = {}, None, None, 0
 shade = lambda c, k: tuple(min(1, v * k) for v in c)
 
 def start(k, kq, bore, s0, seed):
     """Neues Modell: k/kq = mm -> Spieleinheiten längs/quer, bore = Höhe der Laufachse, s0 = s-Wert am Griff."""
-    global T, rng
-    T = lambda p: (p[0] * kq, bore + p[1] * kq, GRIP[1] + (p[2] - s0) * k)
+    global T, rng, OFF
+    OFF = 0; T = lambda p: (p[0] * kq, bore + p[1] * kq, GRIP[1] + (p[2] + OFF - s0) * k)
     rng = random.Random(seed); parts.clear(); parts.update(main=[], mag=[], irear=[], bolt=[])
+
+def shift(ds):
+    """Alle folgenden Formen um ds mm nach hinten (negativ: nach vorn) setzen."""
+    global OFF
+    OFF = ds
 
 def finish(scale, sight, irz, rail, under):
     """-> (Teile: Name -> Dreiecke (p0, p1, p2, Farbe, Flag), Metadaten wie in models.json). rail/under = (y, s)"""
@@ -148,13 +153,13 @@ def patch(folder, key, build):
     for k, t in tris.items():
         ranges[k] = [start + len(data) // 20, len(t) * 3]; data += pack(t)
     d = len(data) // 20 - (end - start)
-    def shift(r):                                # alles hinter der Waffe verschiebt sich
+    def move(r):                                # alles hinter der Waffe verschiebt sich
         if r[0] >= end: r[0] += d
     for g in J['guns'].values():
-        for r in g['parts'].values(): shift(r)
+        for r in g['parts'].values(): move(r)
     for k, r in J['acc'].items():
-        if not k.endswith('_box'): shift(r)
-    for c in J['city'].values(): shift(c['r'])
+        if not k.endswith('_box'): move(r)
+    for c in J['city'].values(): move(c['r'])
     J['cityStart'] += d; J['nverts'] += d; J['varOffset'] = [o + d * 20 for o in J['varOffset']]
     J['guns'][key] = {'parts': ranges, 'meta': meta}
     open(bp, 'wb').write(B[:start * 20] + data + B[end * 20:])
