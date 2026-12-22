@@ -1,4 +1,4 @@
-"""Eigenes AK47-Modell für BLOCKFEUER (im Spiel: AR-47), komplett aus Code gebaut.
+"""Eigenes AK47-Modell für BLOCKFEUER (im Spiel: AR-47), moderne taktische Ausführung mit Picatinny-Schienen, komplett aus Code gebaut.
    Aufruf: python3 tools/ak47.py assets
    Ersetzt nur die Waffe 'ak' in assets/models.bin + assets/models.json (die Original-Pakete werden dafür nicht gebraucht).
    build_assets.py baut dasselbe Modell bei einem vollständigen Neubau mit ein.
@@ -7,12 +7,14 @@ import json, math, os, random, struct, sys
 
 K = 0.001045                 # mm -> Spieleinheiten (Gesamtlänge gut 0,9 wie bisher)
 BORE_Y, GRIP = 0.034, (-0.055, 0.06)
+SIGHT = 50                   # Höhe der Visierlinie über der Laufachse
 S0 = 650                     # s-Wert, der im Spiel bei z = 0,06 (Griff) liegt
 T = lambda p: (p[0] * K, BORE_Y + p[1] * K, GRIP[1] + (p[2] - S0) * K)
 
-STEEL, COVER, DARK, BLACK = (.27, .28, .30), (.32, .33, .35), (.20, .21, .23), (.10, .10, .11)
-BRIGHT, WOOD, WOOD2, BRASS = (.60, .61, .62), (.46, .28, .165), (.37, .20, .11), (.80, .60, .25)
-MAG, MAGRIB = (.23, .24, .27), (.30, .31, .34)
+STEEL, COVER, DARK, BLACK = (.235, .24, .255), (.27, .275, .29), (.175, .18, .195), (.085, .085, .095)
+POLY, POLY2, RAIL, PAD = (.165, .17, .175), (.215, .22, .225), (.20, .205, .22), (.12, .12, .125)
+BRIGHT, BRASS, WHITE, RED = (.56, .57, .58), (.80, .60, .25), (.85, .85, .85), (.75, .12, .08)
+MAG, MAGRIB = (.205, .21, .225), (.27, .275, .295)
 parts = {'main': [], 'mag': [], 'irear': [], 'bolt': []}
 rng = random.Random(47)
 shade = lambda c, k: tuple(min(1, v * k) for v in c)
@@ -35,10 +37,9 @@ def loft(part, rings, col, skin=1, edge=1.0, grain=0.0):
             for t in ((A[i], A[j], B[j]), (A[i], B[j], B[i])):
                 if len(set(t)) == 3: tris.append((*t, c))
     for R, o in ((rings[0], 1), (rings[-1], 0)):
-        m = tuple(sum(p[k] for p in R) / n for k in range(3))
-        for i in range(n):
-            a, b = R[i], R[(i + 1) % n]
-            tris.append((m, b, a, col) if o else (m, a, b, col))
+        for i in range(1, n - 1):
+            a, b, c = R[0], R[i], R[i + 1]
+            tris.append((a, c, b, col) if o else (a, b, c, col))
     mesh(part, tris, skin)
 
 def rrect(w, h, b):
@@ -54,8 +55,9 @@ def tube(part, s0, s1, r, y=0, col=STEEL, n=12, bev=0, skin=1, x=0):
     q = [(s0, r - bev), (s0 + bev, r), (s1 - bev, r), (s1, r - bev)] if bev else [(s0, r), (s1, r)]
     loft(part, [[(x + u, y + v, s) for u, v in circle(rr, n)] for s, rr in q], col, skin)
 def box(part, x, y, s, w, h, l, col, b=0.8, skin=1, edge=1.25):
+    plain = x or min(w, h, l) <= 4.5         # kleine Teile ohne Fasen an den Enden
     loft(part, along(None, [(s - l / 2, y, rrect(w - 2 * b, h - 2 * b, b * .6)), (s - l / 2 + b, y, rrect(w, h, b)), (s + l / 2 - b, y, rrect(w, h, b)), (s + l / 2, y, rrect(w - 2 * b, h - 2 * b, b * .6))])
-         if not x else [[(p[0] + x, p[1], p[2]) for p in R] for R in along(None, [(s - l / 2, y, rrect(w, h, b)), (s + l / 2, y, rrect(w, h, b))])], col, skin, edge)
+         if not plain else [[(p[0] + x, p[1], p[2]) for p in R] for R in along(None, [(s - l / 2, y, rrect(w, h, b)), (s + l / 2, y, rrect(w, h, b))])], col, skin, edge)
 def slab(part, prof, w, col, b=1.0, skin=1, edge=1.25, x=0):
     """Seitenprofil [(s, y)] mit Breite w und umlaufender Fase; das Profil darf nicht zu stark einspringen."""
     n = len(prof); area = sum(prof[i][0] * prof[(i + 1) % n][1] - prof[(i + 1) % n][0] * prof[i][1] for i in range(n)); sg = 1 if area > 0 else -1
@@ -95,49 +97,83 @@ def sweep(part, path, w, h, col, b=.8, skin=1, x=0, edge=1.25, grain=0):
 def rivet(s, y, x=16.2, r=2.6):
     for sg in (-1, 1): loft('main', [[(sg * (x - 1), y + v, s + u) for u, v in circle(r, 6)], [(sg * (x + .9), y + v * .6, s + u * .6) for u, v in circle(r, 6)]], COVER)
 
+# ------------------------------------------------------------ Picatinny-Schiene
+def rail(s0, s1, at, turn=0, base=4.0, pitch=12.0):
+    """Schiene von s0 bis s1. at = (x, y) der Unterseite, turn = Vierteldrehungen (0 oben, 1 links, 2 unten, 3 rechts)."""
+    co, si = ((1, 0), (0, 1), (-1, 0), (0, -1))[turn]
+    put = lambda q, s: [(at[0] + u * co - v * si, at[1] + u * si + v * co, s) for u, v in q]
+    body = [(-7.5, -1), (7.5, -1), (7.5, base), (-7.5, base)]
+    tooth = [(-7.5, base - 1.2), (7.5, base - 1.2), (10.6, base + 1.6), (8.6, base + 4), (-8.6, base + 4), (-10.6, base + 1.6)]
+    loft('main', [put(body, s0), put(body, s1)], DARK)
+    n = max(1, round((s1 - s0 + pitch * .42) / pitch)); step = (s1 - s0 + pitch * .42) / n
+    for i in range(n):
+        s = s0 + i * step; loft('main', [put(tooth, s), put(tooth, s + step * .58)], RAIL)
+def panel(s0, s1, at, turn, base=4.0):
+    """Gummierte Abdeckung auf einer Schiene, mit Querrippen."""
+    co, si = ((1, 0), (0, 1), (-1, 0), (0, -1))[turn]
+    put = lambda k, h, s: [(at[0] + u * co - v * si, at[1] + u * si + v * co, s) for u, v in ((-12.2 * k, base - 1), (12.2 * k, base - 1), (12.2 * k, base + 3), (8.5 * k, base + h), (-8.5 * k, base + h), (-12.2 * k, base + 3))]
+    R, s = [put(.93, 5, s0), put(1, 6, s0 + 2)], s0 + 8
+    while s < s1 - 9: R += [put(1, 6, s), put(1, 7.6, s + 1.5), put(1, 7.6, s + 5), put(1, 6, s + 6.5)]; s += 13
+    loft('main', R + [put(1, 6, s1 - 2), put(.93, 5, s1)], POLY, 1, 1.0)
+
 # ------------------------------------------------------------ Lauf, Gassystem, Visier
 def barrel():
-    tube('main', 24, 440, 7.5, col=STEEL)
-    # schräge Mündungsbremse: unten länger als oben
-    ring = lambda r, f: [(u, v, f(v)) for u, v in circle(r)]
-    loft('main', [ring(9.2, lambda v: 7 + v * .75), ring(10.4, lambda v: 9 + v * .75), ring(10.4, lambda v: 28), ring(9, lambda v: 30)], DARK)
-    loft('main', [ring(6.2, lambda v: 6.6 + v * .75), ring(6.2, lambda v: 9 + v * .75)], BLACK, 0)
+    tube('main', 50, 440, 7.5, col=STEEL, n=10)
+    # zweikammerige Mündungsbremse im Stil der AK-74
+    c = lambda s, r: [(u, v, s) for u, v in circle(r)]
+    loft('main', [c(0, 9), c(2, 11), c(8, 11), c(9, 9.5), c(12, 9.5), c(13, 12.6), c(50, 12.6), c(52, 11), c(62, 11), c(63, 9)], DARK)
+    loft('main', [c(-.5, 6), c(2, 6)], BLACK, 0)
+    for sg in (-1, 1):
+        box('main', sg * 12, 0, 21, 2.2, 13, 9, BLACK, .5, 0, 1); box('main', sg * 12, 0, 38, 2.2, 10, 6, BLACK, .5, 0, 1)
     # Kornträger mit zwei Schutzohren und Kornstift
-    tube('main', 40, 74, 11.5, bev=1.5, col=DARK)
-    slab('main', [(42, 6), (72, 6), (66, 24), (64, 31), (46, 31), (44, 24)], 13, DARK, 1.5)
-    for sg in (-1, 1): slab('main', [(46, 28), (64, 28), (62, 50), (58, 55), (52, 55), (48, 50)], 2.6, DARK, .7, x=sg * 7.6)
-    loft('main', [[(u, y, 55 + v) for u, v in circle(r, 8)] for y, r in ((28, 3.2), (36, 3.2), (37, 1.9), (48.5, 1.6))], BLACK, 0)
-    tube('main', 44, 236, 2.3, y=-13.5, col=BRIGHT, n=6)                    # Putzstock
-    # Gasblock mit schrägem Kanal, Gasrohr
-    tube('main', 176, 206, 11, bev=1.5, col=DARK)
-    slab('main', [(178, 4), (204, 4), (212, 14), (212, 32), (190, 32), (184, 27)], 15, DARK, 2)
-    tube('main', 188, 216, 9.6, y=22, bev=1.5, col=DARK)
-    tube('main', 214, 392, 7.6, y=22, col=STEEL)
-    slab('main', [(186, -8), (200, -8), (200, -18), (186, -18)], 7, DARK, 1)
+    tube('main', 64, 100, 11.5, bev=1.5, col=DARK)
+    slab('main', [(67, 6), (98, 6), (92, 26), (90, 33), (72, 33), (70, 26)], 13, DARK, 1.5)
+    for sg in (-1, 1): slab('main', [(72, 30), (90, 30), (88, 52), (84, 57), (78, 57), (74, 52)], 2.6, DARK, .7, x=sg * 7.6)
+    loft('main', [[(u, y, 81 + v) for u, v in circle(r, 6)] for y, r in ((30, 3.2), (38, 3.2), (39, 1.9), (SIGHT, 1.6))], BLACK, 0)
+    # kurzer, gerader Gasblock mit Bajonettwarze, Gasrohr
+    tube('main', 176, 208, 11, bev=1.5, col=DARK)
+    slab('main', [(180, 4), (208, 4), (208, 32), (184, 32), (180, 28)], 15, DARK, 2)
+    tube('main', 176, 212, 9.4, y=22, bev=1.5, col=DARK)
+    slab('main', [(178, -8), (200, -8), (200, -20), (190, -20), (178, -14)], 7, DARK, 1)
+    tube('main', 210, 392, 7.6, y=22, col=STEEL, n=8)
     # Visierblock und Kimme (die Kimme ist ein eigenes Teil und verschwindet unter Optiken)
-    slab('main', [(382, -16), (446, -16), (446, 27), (438, 33), (396, 33), (382, 27)], 27, DARK, 2.5)
-    for sg in (-1, 1): slab('main', [(392, 30), (436, 30), (430, 37), (398, 37)], 3, DARK, .8, x=sg * 9)
-    sweep('irear', [(394, 34), (420, 39), (437, 42)], 13, 4, STEEL)
-    box('irear', 0, 39, 425, 17, 6, 6, DARK, 1)                             # Schieber
-    for sg in (-1, 1): box('irear', sg * 7.3, 43.5, 435, 3.6, 7, 4, BLACK, .6, 0, 1)
-    box('irear', 0, 40, 435, 18, 4, 4, BLACK, .6, 0, 1)
+    slab('main', [(382, -16), (446, -16), (446, 27), (438, 34), (396, 34), (382, 27)], 27, DARK, 2.5)
+    for sg in (-1, 1): slab('main', [(392, 31), (436, 31), (430, 38), (398, 38)], 3, DARK, .8, x=sg * 9)
+    sweep('irear', [(394, 35), (420, 40), (437, 43)], 13, 4, STEEL)
+    box('irear', 0, 40, 425, 17, 6, 6, DARK, 1)                             # Schieber
+    for sg in (-1, 1): box('irear', sg * 7.3, SIGHT - 5, 435, 3.6, 7, 4, BLACK, .6, 0, 1)
+    box('irear', 0, SIGHT - 8.5, 435, 18, 4, 4, BLACK, .6, 0, 1)
 
-# ------------------------------------------------------------ Handschutz
+def hole(R, side):
+    """Aufgesetzte schwarze Fläche als Loch, Vorderseite nach side (+1 rechts, -1 links)."""
+    for i in range(1, len(R) - 1):
+        a, b, c = R[0], R[i], R[i + 1]
+        if ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) * side < 0: b, c = c, b
+        parts['main'].append((T(a), T(b), T(c), BLACK, 0))
+
+# ------------------------------------------------------------ Schienen-Handschutz
 def handguard():
-    prof = [(-13, -25), (13, -25), (20, -17), (21, -6), (19, 6), (15, 10), (-15, 10), (-19, 6), (-21, -6), (-20, -17)]
-    sc = lambda kx, dy: [(u * kx, v + (dy if v < -10 else 0)) for u, v in prof]
-    loft('main', along(None, [(232, 0, sc(.86, 3)), (238, 0, sc(.95, 0)), (275, 0, sc(1, 0)), (300, 0, sc(1.05, -1)), (335, 0, sc(1.12, -4)), (358, 0, sc(1.12, -5)), (374, 0, sc(1.02, -2)), (380, 0, sc(.95, 0))]), WOOD, 1, 1.05, .07)
-    for sg in (-1, 1):                                                       # Griffrillen, folgen der Wölbung
-        for y in (-5, -13): loft('main', [[(sg * x + u, y + v, s) for u, v in rrect(1.6, 3.6, .4)] for s, x in ((256, 20.2), (275, 20.7), (300, 21.7), (335, 23.2), (350, 23.2))], WOOD2, 1)
-    box('main', 0, 12, 308, 24, 8, 146, BLACK, 1, 0, 1)                       # Schattenfuge zwischen den Holzteilen
-    up = [(-15, 13), (15, 13), (16.5, 20), (14, 30), (7, 35.5), (-7, 35.5), (-14, 30), (-16.5, 20)]
+    # Unterteil: kantiger Aluminiumkörper, Schienen links, rechts und unten
+    low = [(-10, -22), (10, -22), (16.5, -15), (16.5, 5), (13, 10), (-13, 10), (-16.5, 5), (-16.5, -15)]
+    sc = lambda k: [(u * k, -6 + (v + 6) * k) for u, v in low]
+    loft('main', along(None, [(222, 0, sc(.9)), (225, 0, sc(1)), (381, 0, sc(1)), (384, 0, sc(.93))]), POLY2, 1, 1.12)
+    rail(230, 380, (0, -21.5), 2, 2.5)
+    for turn, x in ((1, -16), (3, 16)):
+        rail(230, 262, (x, -5), turn, 2.5); rail(352, 380, (x, -5), turn, 2.5); panel(264, 350, (x, -5), turn, 2.5)
+    # Oberteil: Lüftungslöcher in den Schrägen, Schiene obenauf
+    up = [(-13, 11), (13, 11), (16, 16), (15.5, 24), (9, 32), (-9, 32), (-15.5, 24), (-16, 16)]
     us = lambda k: [(u * k, 20 + (v - 20) * k) for u, v in up]
-    loft('main', along(None, [(240, 0, us(.88)), (246, 0, us(1)), (310, 0, us(1.03)), (366, 0, us(1)), (372, 0, us(.88))]), WOOD, 1, 1.06, .07)
-    # Haltebleche vorn und hinten
-    loft('main', along(None, [(222, 0, sc(.8, 5)), (226, 0, sc(.98, 0)), (234, 0, sc(.98, 0)), (235, 0, sc(.9, 0))]), STEEL)
-    loft('main', along(None, [(232, 0, us(.95)), (242, 0, us(1.02))]), STEEL)
-    loft('main', along(None, [(370, 0, us(1.02)), (384, 0, us(.98))]), STEEL)
-    loft('main', along(None, [(379, 0, sc(.98, 0)), (386, 0, sc(.92, 0))]), STEEL)
+    loft('main', along(None, [(228, 0, us(.92)), (231, 0, us(1)), (377, 0, us(1)), (380, 0, us(.92))]), POLY2, 1, 1.12)
+    nx, ny = 8 / math.hypot(8, 6.5), 6.5 / math.hypot(8, 6.5)                # Normale der Schräge
+    for sg in (-1, 1):
+        for i in range(8):
+            s = 243 + i * 17.5
+            hole([(sg * (12.25 + nx * .5 - ny * v), 28 + ny * .5 + nx * v, s + u * 1.35) for u, v in circle(3.1, 6)], sg)
+            hole([(sg * 16.5, 20 + v, s + 8 + u * 1.35) for u, v in circle(2.6, 6)], sg)
+    box('main', 0, 10.5, 304, 23, 5, 150, BLACK, 1, 0, 1)                    # Schattenfuge zwischen Ober- und Unterteil
+    rail(232, 377, (0, 31.5), 0, 2.5)
+    for s in (240, 372):
+        for sg in (-1, 1): loft('main', [[(sg * x, 7 + v, s + u) for u, v in circle(r, 6)] for x, r in ((13, 3), (17.6, 3), (18.2, 2))], BRIGHT)   # Klemmschrauben
 
 # ------------------------------------------------------------ Gehäuse
 def receiver():
@@ -149,7 +185,14 @@ def receiver():
     secs = [(474, 0, ds(.97)), (477, 0, ds(1))]
     for s in (580, 606, 632, 658): secs += [(s, 0, ds(1)), (s + 3, 0, ds(1.05)), (s + 9, 0, ds(1.05)), (s + 12, 0, ds(1))]
     loft('main', along(None, secs + [(690, 0, ds(1)), (703, 0, ds(.94, .72)), (708, 0, ds(.82, .3))]), COVER, 1, 1.08)
-    box('main', 0, 22, 708, 9, 8, 8, DARK, 1.2)                             # Deckelknopf
+    box('main', 0, 20, 708, 9, 8, 8, DARK, 1.2)                             # Deckelknopf
+    # Optikschiene über dem Deckel, links am Gehäuse verschraubt
+    rail(478, 690, (0, 30.5), 0, 3.5)
+    slab('main', [(530, -12), (640, -12), (632, 8), (616, 33), (548, 33), (538, 8)], 3.4, DARK, .9, x=-18)
+    slab('main', [(548, 28), (616, 28), (616, 34), (548, 34)], 14, DARK, .8, x=-12.5)
+    slab('main', [(526, -20), (646, -20), (646, -9), (526, -9)], 5, COVER, 1.2, x=-18.5)
+    for s in (545, 585, 625): loft('main', [[(-x, -14.5 + v, s + u) for u, v in circle(r, 6)] for x, r in ((20, 4), (22.6, 4), (23.2, 3))], BRIGHT)
+    for s in (562, 602): loft('main', [[(-x, 12 + v, s + u) for u, v in circle(6, 8)] for x in (19, 20.1)], BLACK, 0)   # Erleichterungsbohrungen
     # Auswurffenster mit Verschluss (rechts) und Schlitz für den Spannhebel
     box('main', 15.4, 15, 523, 1.6, 12, 78, BLACK, .4, 0, 1)
     box('main', 15.8, 15, 512, 1.6, 8.5, 46, BRIGHT, .4, 1, 1.1)
@@ -158,6 +201,7 @@ def receiver():
     sweep('main', [(662, 0), (640, 0), (600, 2), (566, 3)], 2.2, 8, COVER, .7, x=17)
     box('main', 18.6, 3, 570, 4, 8, 7, COVER, .8)
     loft('main', [[(x, v, 658 + u) for u, v in circle(r, 10)] for x, r in ((14, 7), (18.6, 7), (19.2, 6))], COVER)
+    for s, c in ((548, WHITE), (556, RED)): box('main', 16.3, -3, s, 1, 3, 3, c, .3, 0, 1)   # Markierungen am Sicherungshebel
     # Magazinmulde, Nieten, Blech am Magazinschacht
     for sg in (-1, 1): sweep('main', [(484, -16), (536, -16)], 1.6, 13, DARK, .6, x=sg * 16.2, edge=1.5)
     for s, y in ((450, -6), (450, -25), (463, -28), (556, -29), (600, -29), (678, -26), (696, -8), (696, 3)): rivet(s, y)
@@ -169,17 +213,27 @@ def receiver():
     slab('main', [(620, -34), (688, -34), (684, -41), (624, -41)], 27, DARK, 1.5)
 
 def furniture():
-    # Pistolengriff: oben schmal, Fingermulde, unten ausgestellt
-    sweep('main', [(646, -36, 25, 42), (650, -48, 26, 39), (657, -68, 29, 35), (666, -92, 30, 36), (675, -118, 31, 39), (680, -132, 30, 38), (682, -137, 24, 30)], 0, 0, WOOD, 7, grain=.05, edge=1.08)
+    # Pistolengriff aus Kunststoff: Fingermulden vorn, Daumenauflage, geriffelte Seiten
+    sweep('main', [(650, -36, 26, 46), (653, -47, 27, 41), (658, -60, 30, 40), (662, -70, 31, 36), (667, -82, 31, 39), (671, -92, 31, 36), (676, -104, 32, 40), (681, -120, 32, 40), (684, -131, 31, 41), (685, -136, 27, 36)], 0, 0, POLY, 8, edge=1.12)
     for sg in (-1, 1):
-        for o in (-9, 0, 9): sweep('main', [(660 + o, -72), (672 + o, -112)], 1.6, 3.2, WOOD2, .5, x=sg * 15.2)
-    # Schaft mit Fasen, leicht abfallend; hinten Stahlkappe
-    def sec(s, top, bot, w, b): return (s, (top + bot) / 2, rrect(w, top - bot, b))
-    loft('main', along(None, [sec(702, 6, -33, 27, 6), sec(722, 3, -37, 29, 8), sec(752, -3, -47, 33, 10), sec(800, -9, -70, 36, 11), sec(850, -16, -96, 38, 12), sec(884, -20, -113, 38, 12)]), WOOD, 1, 1.08, .06)
-    loft('main', along(None, [sec(883, -18, -115, 39.5, 12), sec(889, -18, -116, 39.5, 12), sec(892, -21, -113, 35, 11)]), DARK, 1, 1.25)
-    slab('main', [(700, 8.5), (730, 3.5), (730, -2), (700, 2)], 15, DARK, 1)       # Laschen zum Gehäuse
-    slab('main', [(700, -30), (734, -39), (734, -43), (700, -36)], 15, DARK, 1)
-    sweep('main', [(816, -76), (818, -89), (844, -103), (848, -94)], 5, 3, STEEL, .6)   # Riemenöse
+        for o in range(5): y = -62 - o * 12; s = 662 - (y + 62) * .33; sweep('main', [(s - 11, y + 3), (s + 11, y - 3)], 1.8, 5, PAD, .6, x=sg * 15.6, edge=1.5)
+    # Schubschaft: Adapter, Rohr mit Rasten, Sicherungsmutter
+    slab('main', [(700, 9), (716, 9), (720, 4), (720, -30), (712, -35), (700, -33)], 28, DARK, 2)
+    tube('main', 718, 868, 13, y=-8, col=STEEL, n=10)
+    tube('main', 720, 730, 16.5, y=-8, bev=1.5, col=DARK, n=10)
+    slab('main', [(730, -20), (760, -20), (760, -25), (730, -25)], 8, DARK, .8)
+    # Schaftkörper mit seitlichen Batteriefächern und Gummikappe
+    slab('main', [(752, 8), (880, 8), (884, 4), (884, -112), (872, -112), (860, -96), (842, -62), (820, -44), (790, -36), (762, -34), (752, -27)], 24, POLY, 2.5)
+    for sg in (-1, 1):
+        tube('main', 758, 882, 9.5, y=1, bev=2, col=POLY2, n=8, x=sg * 13)
+        slab('main', [(772, -14), (872, -14), (872, -92), (854, -62), (832, -36), (800, -27), (772, -25)], 3, POLY2, 1, x=sg * 12)
+        slab('main', [(846, -28), (864, -28), (864, -60), (846, -36)], 1.6, BLACK, .4, 0, 1, x=sg * 13.6)              # Riemenschlitz
+    slab('main', [(764, -30), (806, -36), (806, -43), (770, -42), (764, -38)], 12, PAD, 1.2, edge=1.5)                # Entriegelung
+    pad = [(883, 11), (890, 11), (895, 6), (897, -50), (894, -114), (888, -118), (883, -116)]
+    slab('main', pad, 36, PAD, 3, edge=1.5)
+    for y in range(-104, 4, 12): box('main', 0, y, 895.2, 27, 4, 4, BLACK, .8, 0)
+    # Riemenbügel hinten am Gehäuse
+    sweep('main', [(706, -4), (712, -14), (720, -14), (724, -4)], 3, 3, BRIGHT, .6, x=-20)
 
 # ------------------------------------------------------------ Magazin und Verschluss
 def magazine():
@@ -212,9 +266,9 @@ def build():
     box3 = lambda tr: [r4(f(p[k] for t in tr for p in t[:3])) for f in (min, max) for k in range(3)]
     b, m = box3(sum(parts.values(), [])), box3(parts['mag'])
     at = lambda y, s: [r4(v) for v in T((0, y, s))[1:]]
-    under = at(-29, 318); mc = [r4((m[k] + m[k + 3]) / 2) for k in range(3)]
-    return parts, {'bbox': b, 'grip': list(GRIP), 'scale': K, 'muz': [r4(BORE_Y), b[2]], 'sightY': at(48.5, 0)[0], 'irz': 0.0,
-                   'rail': at(31, 560), 'under': under, 'hand': [0, r4(under[0] - 0.025), under[1]],
+    under = at(-28, 306); mc = [r4((m[k] + m[k + 3]) / 2) for k in range(3)]
+    return parts, {'bbox': b, 'grip': list(GRIP), 'scale': K, 'muz': [r4(BORE_Y), b[2]], 'sightY': at(SIGHT - .5, 0)[0], 'irz': 0.0,
+                   'rail': at(37.5, 585), 'under': under, 'hand': [0, r4(under[0] - 0.025), under[1]],
                    'magC': mc, 'magB': [m[1], mc[2]], 'magSize': [r4(m[k + 3] - m[k]) for k in range(3)]}
 
 def pack(tris):

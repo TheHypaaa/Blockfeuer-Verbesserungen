@@ -5485,7 +5485,7 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
   { t: 'Neues AR-47-Modell', d: '22.12.2026', items: [
-    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: Holzschaft und Handschutz mit Griffrillen, geripptes Magazin, Gehäuse mit Nieten und Auswurffenster, schräge Mündungsbremse und eine offene Kimme mit Korn.']
+    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: moderne, taktische Ausführung in Schwarz mit Picatinny-Schienen, Schienen-Handschutz, Schubschaft, Kunststoffgriff und neuer Mündungsbremse.']
   ] },
   { t: 'Multiplayer-Fix, Fenstersprung & neues Werk', d: '17.12.2026', items: [
     ['f', 'Suchen & Zerstören mit Freunden: Wer kurz nach dem Start beitritt oder noch im Loadout steht, startet jetzt sofort in der Kaufphase – niemand hängt mehr in der Lobby oder in der Vogelperspektive. Wer später kommt, schaut einem Mitspieler zu.'],
