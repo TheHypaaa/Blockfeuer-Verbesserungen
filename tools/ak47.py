@@ -22,15 +22,14 @@ def barrel():
     slab('main', [(202, 6), (222, 6), (218, 18), (217, 34), (205, 34), (204, 18)], 12, STEEL, 1.5)
     for sg in (-1, 1): slab('main', [(203, 32), (219, 32), (221, 42), (221, 53), (217, 56), (205, 56), (201, 53), (201, 42)], 2.6, DARK, .7, x=sg * 7.6)
     loft('main', [[(u, y, 211 + v) for u, v in circle(r, 6)] for y, r in ((32, 3.2), (38, 3.2), (39, 1.9), (SIGHT, 1.6))], BLACK, 0)
-    shift(-60)
+    shift(0)
     # Gasblock, Gasrohr, Putzstock mit Halterungen
     tube('main', 250, 274, 10.5, bev=1.5, col=DARK)
     slab('main', [(254, 4), (274, 4), (274, 30), (258, 30), (254, 26)], 14, DARK, 2)
     tube('main', 246, 278, 9.6, y=22, bev=1.5, col=DARK)
-    shift(0)
-    tube('main', 216, 392, 7.6, y=22, col=STEEL, n=8)
-    tube('main', 74, 242, 2.6, y=-14, col=BRIGHT, n=6)
-    for s in (84, 202): slab('main', [(s - 5, -7), (s + 5, -7), (s + 4, -18), (s - 4, -18)], 7, DARK, 1)
+    tube('main', 276, 392, 7.6, y=22, col=STEEL, n=8)
+    tube('main', 74, 294, 2.6, y=-14, col=BRIGHT, n=6)
+    for s in (84, 262): slab('main', [(s - 5, -7), (s + 5, -7), (s + 4, -18), (s - 4, -18)], 7, DARK, 1)
     # Visierblock und Kimme (die Kimme ist ein eigenes Teil und verschwindet unter Optiken)
     slab('main', [(382, 6), (446, 6), (446, 27), (438, 34), (396, 34), (382, 27)], 27, DARK, 2.5)
     for sg in (-1, 1): slab('main', [(392, 31), (436, 31), (430, 38), (398, 38)], 3, DARK, .8, x=sg * 9)
@@ -43,24 +42,22 @@ def barrel():
 def handguard():
     # Unterteil: glatt, hinten nach unten gezogen, darunter eine Schiene
     low = lambda k, d, w=18.5: [(-11 * k, -30 - d), (11 * k, -30 - d), (w * k, -21 - d * .8), (w * k, 5), (14 * k, 11), (-14 * k, 11), (-w * k, 5), (-w * k, -21 - d * .8)]
-    loft('main', along(None, [(236, 0, low(.9, -3)), (240, 0, low(1, 0)), (392, 0, low(1, 0)), (410, 0, low(1.02, 5)), (437, 0, low(1.02, 7)), (441, 0, low(.94, 5))]), TAN, 1, 1.06, .03)
-    rail(242, 398, (0, -30), 2, 2.5, col=TAN2, foot=DARK)
-    for sg in (-1, 1): sweep('main', [(248, -24.5), (396, -24.5)], 1.2, 1.8, SEAM, .3, 0, x=sg * 17.6, edge=1)      # Fuge über der Schiene
+    loft('main', along(None, [(288, 0, low(.9, -3)), (292, 0, low(1, 0)), (392, 0, low(1, 0)), (410, 0, low(1.02, 5)), (437, 0, low(1.02, 7)), (441, 0, low(.94, 5))]), TAN, 1, 1.06, .03)
+    rail(294, 398, (0, -30), 2, 2.5, col=TAN2, foot=DARK)
+    for sg in (-1, 1): sweep('main', [(300, -24.5), (396, -24.5)], 1.2, 1.8, SEAM, .3, 0, x=sg * 17.6, edge=1)      # Fuge über der Schiene
     # Oberteil: kantiger Block mit Fenstern, Schiene obenauf
     up = [(-15, 12), (15, 12), (17.5, 15), (17.5, 27), (12, 33), (-12, 33), (-17.5, 27), (-17.5, 15)]
     us = lambda k: [(u * k, 22 + (v - 22) * k) for u, v in up]
-    loft('main', along(None, [(236, 0, us(.9)), (239, 0, us(1)), (380, 0, us(1)), (383, 0, us(.92))]), TAN, 1, 1.06, .03)
-    box('main', 0, 11.5, 310, 28, 3, 144, BLACK, .5, 0, 1)                    # Schattenfuge
-    rail(238, 382, (0, 32.5), 0, 2.5, col=TAN2, foot=SEAM)
+    loft('main', along(None, [(288, 0, us(.9)), (291, 0, us(1)), (380, 0, us(1)), (383, 0, us(.92))]), TAN, 1, 1.06, .03)
+    box('main', 0, 11.5, 336, 28, 3, 92, BLACK, .5, 0, 1)                    # Schattenfuge
+    rail(290, 382, (0, 32.5), 0, 2.5, col=TAN2, foot=SEAM)
     for sg in (-1, 1):
-        for a, b in ((248, 270), (298, 320), (352, 368)):
+        for a, b in ((300, 322), (354, 368)):
             hole([(sg * 17.9, y, s) for s, y in ((a, 13.5), (b, 13.5), (b, 19), (b - 2, 21), (a + 2, 21), (a, 19))], sg)
-        for s in range(246, 380, 13): hole([(sg * 17.9, y, s + u) for u, y in ((0, 24), (6, 24), (6, 26.5), (0, 26.5))], sg)
+        for s in range(298, 380, 13): hole([(sg * 17.9, y, s + u) for u, y in ((0, 24), (6, 24), (6, 26.5), (0, 26.5))], sg)
     # Riemenöse vorn links
-    shift(-52)
     loft('main', [[(-x, -9 + v, 303 + u) for u, v in circle(r, 8)] for x, r in ((17, 7.5), (22, 7.5), (23.5, 5.5))], DARK)
     sweep('main', [(300, -14), (292, -20), (294, -29), (304, -31), (310, -25), (306, -15)], 2.6, 2.6, STEEL, .6, x=-21.5)
-    shift(0)
 
 # ------------------------------------------------------------ Gehäuse
 def receiver():
@@ -149,7 +146,7 @@ def bolt():
 def build():
     start(0.00104, 0.00106, 0.034, 650, 47)
     barrel(); handguard(); receiver(); furniture(); magazine(); bolt()
-    return finish(0.00104, SIGHT - .5, 0.0, rail=(38.8, 578), under=(-36, 325))
+    return finish(0.00104, SIGHT - .5, 0.0, rail=(38.8, 578), under=(-36, 346))
 
 if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
