@@ -308,7 +308,7 @@ const FACES = (x0, y0, z0, x1, y1, z1) => [
 ];
 const worldBuf = gl.createBuffer();
 let solidVerts = 0, allVerts = 0;
-// ------------------------------------------- 3D-Modelle (Kenney City Kit, Quaternius Gun Pack, eigene AK47 aus tools/ak47.py)
+// ------------------------------------------- 3D-Modelle (Kenney City Kit, Quaternius Gun Pack, eigene AK47 und M4 aus tools/)
 // assets/models.bin: 20 Byte je Vertex (f32 x,y,z | i8 Normale | u8 Flag | u8 r,g,b | 0), danach 2 Farbvarianten der Stadt
 const MD = { ok: false, json: null, dv: null, gbuf: null, guns: {}, acc: {} };
 function loadModels() {
@@ -5092,7 +5092,7 @@ function vmPose(t) {
   return { key, mk: mk_, G, st, P, an, hand, rhand, extra, hide: gripHide };
 }
 // Spannhebel (Waffenkoordinaten) für das Leer-Nachladen: M4 oben hinten, AR-47 rechts, Viper und Brute links
-const CHG = { smg: [-0.03, 0.035, -0.1], m4: [-0.03, 0.055, 0.03], ak: [0.03, 0.045, -0.1], lmg: [-0.03, 0.06, -0.1] };
+const CHG = { smg: [-0.03, 0.035, -0.1], m4: [-0.025, 0.061, 0.1], ak: [0.03, 0.045, -0.1], lmg: [-0.03, 0.06, -0.1] };
 function drawArm(m, hp, sleeve, right) {
   // Handschuh mit Knöcheln, Bündchen und Tarnärmel (Ärmel als verjüngte Röhre vom Handgelenk zum Ellbogen)
   const sc = Math.hypot(m[0], m[1], m[2]), sl = mixC(sleeve, [0.36, 0.36, 0.3], 0.28);
@@ -5484,8 +5484,9 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // News-Feed im Hauptmenü: die letzten zwei Updates (bei jedem neuen Update oben einfügen, das älteste entfernen)
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS = [
-  { t: 'Neues AR-47-Modell', d: '22.12.2026', items: [
-    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: kurze, taktische Ausführung mit Picatinny-Schienen, Optikhalterung und Schubschaft – Schaft, Griff, Magazin und Handschutz in Sandfarbe.']
+  { t: 'Neue Modelle für AR-47 und M4', d: '22.12.2026', items: [
+    ['v', 'Die AR-47 hat ein komplett neues 3D-Modell: kurze, taktische Ausführung mit Picatinny-Schienen, Optikhalterung und Schubschaft – Schaft, Griff, Magazin und Handschutz in Sandfarbe.'],
+    ['v', 'Auch der M4 Karabiner ist neu: Schienen-Handschutz mit Abdeckungen, durchgehende Picatinny-Schiene, Klappvisier mit Lochkimme, sandfarbenes Unterteil und Schubschaft, Magazin mit schwarzem Griffband.']
   ] },
   { t: 'Multiplayer-Fix, Fenstersprung & neues Werk', d: '17.12.2026', items: [
     ['f', 'Suchen & Zerstören mit Freunden: Wer kurz nach dem Start beitritt oder noch im Loadout steht, startet jetzt sofort in der Kaufphase – niemand hängt mehr in der Lobby oder in der Vogelperspektive. Wer später kommt, schaut einem Mitspieler zu.'],

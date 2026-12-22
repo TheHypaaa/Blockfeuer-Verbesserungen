@@ -21,13 +21,14 @@ GUNS = {
   'revolver': dict(file='Revolver_2', len=0.30, grip=[0, 11], cyl=[2], railC=[5], twohand=[-0.012, -0.075, 0.07], irz=0.07),
   'smg':      dict(file='SubmachineGun_2', len=0.62, grip=[2], gripPt=[0.05, 0.1], mag=[5], handPt=[1.45, 0.42], railC=list(range(12, 24)), irz=0.1),
   'shotgun':  dict(file='Shotgun_3', len=1.0, gripPt=[0.12, -0.08], pump=[1], handPt=[2.1, -0.14], railC=[2], irz=0.06),
-  'm4':       dict(file='AssaultRifle2_1', len=0.92, grip=[0], mag=[3], handPt=[1.75, 0.46], railC=list(range(10, 18)), irear=[9], irz=0.08),
-  'ak':       None,   # eigenes Modell, siehe ak47.py
+  'm4':       None,   # eigenes Modell, siehe OWN
+  'ak':       None,   # eigenes Modell, siehe OWN
   'lmg':      dict(file='Bullpup_1', len=0.86, grip=[28], mag=[27], handPt=[2.03, 0.04], railC=list(range(2, 22)), irz=0.1),
   'scout':    dict(file='SniperRifle_6', len=1.15, gripPt=[0.0, -0.12], scope=[2], handPt=[1.6, 0.02], railC=list(range(3, 16)), irz=-0.05),
   'longbow':  dict(file='SniperRifle_3', len=1.3, gripPt=[0.05, -0.05], scope=[1], handPt=[1.7, 0.1], railC=list(range(2, 15)), irz=-0.06),
   'knife':    dict(file='Accessories/Bayonet', len=0.3, grip=[0]),
 }
+OWN = {'ak': 'ak47', 'm4': 'm4a1'}   # aus Code gebaute Modelle (tools/ak47.py, tools/m4a1.py)
 GRIP_OFF = (-0.055, 0.06)   # Griffpunkt liegt im Spiel bei y=-0.055, z=+0.06 (wie bei den Kastenmodellen)
 ACC = { 'sup': 'Accessories/Silencer_1', 'vgrip': 'Accessories/Grip', 'laser': 'Accessories/Flashlight' }
 NOSKIN = {'Black', 'Glass'}
@@ -57,9 +58,8 @@ def gun_tris(name, rot=True):
 out = {'version': 2, 'guns': {}, 'acc': {}, 'city': {}}
 R4 = lambda v: round(v, 4)
 for key, cfg in GUNS.items():
-    if key == 'ak':
-        import ak47
-        tris, meta = ak47.build()
+    if cfg is None:
+        tris, meta = __import__(OWN[key]).build()
         out['guns'][key] = {'parts': {n: emit(t) for n, t in tris.items()}, 'meta': meta}
         continue
     V, tris, mats, comp = gun_tris(cfg['file'])
