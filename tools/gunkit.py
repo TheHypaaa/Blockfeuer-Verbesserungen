@@ -1,4 +1,4 @@
-"""Baukasten für eigene Waffenmodelle (ak47.py, m4a1.py): Grundformen, Picatinny-Schienen und Austausch in assets/.
+"""Baukasten für eigene Waffenmodelle (ak47.py, m4a1.py) und Aufsätze (attachments.py): Grundformen, Picatinny-Schienen und Austausch in assets/.
    Maße in Millimetern: x = rechts, y = über der Laufachse, s = Abstand nach hinten (Mündung vorn)."""
 import json, math, os, random, struct
 
@@ -12,7 +12,7 @@ def start(k, kq, bore, s0, seed):
     """Neues Modell: k/kq = mm -> Spieleinheiten längs/quer, bore = Höhe der Laufachse, s0 = s-Wert am Griff."""
     global T, rng, OFF
     OFF = 0; T = lambda p: (p[0] * kq, bore + p[1] * kq, GRIP[1] + (p[2] + OFF - s0) * k)
-    rng = random.Random(seed); parts.clear(); parts.update(main=[], mag=[], irear=[], bolt=[])
+    rng = random.Random(seed); parts.clear(); parts.update(main=[], mag=[], irear=[], bolt=[], magx=[])
 
 def shift(ds):
     """Alle folgenden Formen um ds mm nach hinten (negativ: nach vorn) setzen."""
@@ -23,7 +23,7 @@ def finish(scale, sight, irz, rail, under):
     """-> (Teile: Name -> Dreiecke (p0, p1, p2, Farbe, Flag), Metadaten wie in models.json). rail/under = (y, s)"""
     r4 = lambda v: round(v, 4)
     box3 = lambda tr: [r4(f(p[k] for t in tr for p in t[:3])) for f in (min, max) for k in range(3)]
-    b, m = box3(sum(parts.values(), [])), box3(parts['mag'])
+    b, m = box3(sum((t for k, t in parts.items() if k != 'magx'), [])), box3(parts['mag'])
     at = lambda y, s: [r4(v) for v in T((0, y, s))[1:]]
     under = at(*under); mc = [r4((m[k] + m[k + 3]) / 2) for k in range(3)]
     return dict(parts), {'bbox': b, 'grip': list(GRIP), 'scale': scale, 'muz': [at(0, 0)[0], b[2]], 'sightY': at(sight, 0)[0], 'irz': irz,
@@ -165,3 +165,20 @@ def patch(folder, key, build):
     open(bp, 'wb').write(B[:start * 20] + data + B[end * 20:])
     json.dump(J, open(jp, 'w', encoding='utf8'), separators=(',', ':'))
     print(key + ':', {k: r[1] // 3 for k, r in ranges.items()}, 'Dreiecke', json.dumps(meta))
+
+def patch_acc(folder, tris):
+    """Tauscht das gesamte Zubehör (Visiere und Aufsätze) aus. tris = {Name: Dreiecke}; box = Ausdehnung je Teil."""
+    jp, bp = os.path.join(folder, 'models.json'), os.path.join(folder, 'models.bin')
+    J, B = json.load(open(jp, encoding='utf8')), open(bp, 'rb').read()
+    old = [r for k, r in J['acc'].items() if not k.endswith('_box')]; start = min(r[0] for r in old); end = start + sum(r[1] for r in old)
+    assert end == max(r[0] + r[1] for r in old) == J['cityStart'], 'Zubehör liegt nicht am Stück vor den Stadtmodellen'
+    data, acc = bytearray(), {}
+    for k, t in tris.items():
+        acc[k] = [start + len(data) // 20, len(t) * 3]; data += pack(t)
+        acc[k + '_box'] = [round(f(p[i] for q in t for p in q[:3]), 4) for f in (min, max) for i in range(3)]
+    d = len(data) // 20 - (end - start)
+    for c in J['city'].values(): c['r'][0] += d
+    J['acc'] = acc; J['cityStart'] += d; J['nverts'] += d; J['varOffset'] = [o + d * 20 for o in J['varOffset']]
+    open(bp, 'wb').write(B[:start * 20] + data + B[end * 20:])
+    json.dump(J, open(jp, 'w', encoding='utf8'), separators=(',', ':'))
+    print({k: len(t) for k, t in tris.items()}, 'Dreiecke zusammen', sum(map(len, tris.values())))

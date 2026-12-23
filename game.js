@@ -144,6 +144,7 @@ void main(){
 varying vec3 vW, vN, vC; varying vec2 vMA; varying vec4 vL; varying vec3 vO, vNo;
 uniform vec3 uCol2;
 uniform vec3 uCam, uSun, uSunCol, uAmbT, uAmbB, uFog, uSkyZ, uSkyH;
+uniform float uHot; // Wärmebild: 1 = warmer Körper, leuchtet weiß
 uniform float uFogD, uEmis, uAlpha, uShadowOn, uShade, uSMS, uSMR;
 uniform vec4 uFlash;
 uniform sampler2D uSM;
@@ -338,6 +339,7 @@ void main(){
   col = pow(aces(col), vec3(1.0 / 2.2));
   float d = length(vW - uCam);
   col = mix(col, uFog, (1.0 - exp(-d * d * uFogD * uFogD)) * (1.0 - uEmis * 0.5));
+  if (uHot > 0.5) col = vec3(0.8 + 0.2 * abs(dot(N, V)));
   gl_FragColor = vec4(col, uAlpha);
 }`;
 const PW = program(PWVS, PWFS, ['aPos', 'aNor', 'aCol', 'aMA']);
@@ -469,6 +471,19 @@ function splitBolts(j, data) {
     g.meta.boltC = [0, inn[1] / ni, inn[2] / ni]; g.meta.boltK = kn.map(v => v / nk);
   }
 }
+// Brute LMG: der fest angebaute Vordergriff wird ein eigenes Teil (ugrip) und weicht den Unterlauf-Aufsätzen
+function splitGrip(j, data) {
+  const g = j.guns.lmg; if (!g || g.parts.ugrip) return;
+  const [s, n] = g.parts.main, keep = [], grip = [];
+  for (let t = 0; t < n / 3; t++) {
+    let inn = true;
+    for (let v = 0; v < 3; v++) { const o = (s + t * 3 + v) * 11; if (data[o + 1] > 0.037 || data[o + 2] < -0.284 || data[o + 2] > -0.239) inn = false; }
+    (inn ? grip : keep).push(t);
+  }
+  const src = data.slice(s * 11, (s + n) * 11); let o = s * 11;
+  for (const t of keep.concat(grip)) { data.set(src.subarray(t * 33, t * 33 + 33), o); o += 33; }
+  g.parts.main = [s, keep.length * 3]; g.parts.ugrip = [s + keep.length * 3, grip.length * 3];
+}
 function initModels(j, b) {
   const dv = new DataView(b), n = j.cityStart, data = new Float32Array(n * 11);
   for (let i = 0, o = 0; i < n; i++) {
@@ -478,7 +493,7 @@ function initModels(j, b) {
     data[o++] = dv.getUint8(q + 16) / 255; data[o++] = dv.getUint8(q + 17) / 255; data[o++] = dv.getUint8(q + 18) / 255;
     data[o++] = 14; data[o++] = flag ? -200 : -100;
   }
-  splitBolts(j, data);
+  splitBolts(j, data); splitGrip(j, data);
   MD.gbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, MD.gbuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
   MD.json = j; MD.dv = dv; MD.acc = j.acc;
@@ -581,7 +596,7 @@ function drawZombiesGL(t, shadow, U) {
     gl.uniform3fv(P.u.uFog, U.env.fog); gl.uniform1f(P.u.uFogD, U.env.fogD); gl.uniform3fv(P.u.uSkyZ, U.env.skyZ); gl.uniform3fv(P.u.uSkyH, U.env.skyH);
     gl.uniform4f(P.u.uFlash, U.lp[0], U.lp[1], U.lp[2], U.flashI);
     gl.uniform1f(P.u.uShadowOn, U.shadows ? 1 : 0); gl.uniform1f(P.u.uShade, 1); gl.uniform1f(P.u.uSMS, U.shadows ? 0.75 / SH.size : 0); gl.uniform1f(P.u.uSMR, U.shadows ? SH.size : 1); gl.uniform1f(P.u.uNO, U.shadows ? 125 / SH.size : 0.06);
-    gl.uniform1i(P.u.uSM, 0); gl.uniform1f(P.u.uAlpha, 1);
+    gl.uniform1i(P.u.uSM, 0); gl.uniform1f(P.u.uAlpha, 1); gl.uniform1f(P.u.uHot, kcOv === 'thermal' || (overlayNow() && stOf(curKey()).sight === 'thermal') ? 1 : 0);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, ZM.vbuf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ZM.ibuf);
   for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i);
@@ -916,6 +931,13 @@ function drawPrim(m, pr, col, emis, mat) {
   }
   gl.drawArrays(gl.TRIANGLES, pr[0], pr[1]);
 }
+// Glas eines Visiers: rund (Zylinder) oder eckig, leicht getönt
+function drawGlass(L) {
+  const p = L.round ? PRIM.cyl : [0, 36];
+  gl.uniformMatrix4fv(PW.u.uM, false, L.m); gl.uniform1f(PW.u.uEmis, 0); gl.uniform1f(PW.u.uAlpha, 0.13); curEmis = 0; curAlpha = 0.13;
+  gl.vertexAttrib3f(2, L.c[0], L.c[1], L.c[2]); gl.vertexAttrib2f(3, 9, -100);
+  gl.drawArrays(gl.TRIANGLES, p[0], p[1]);
+}
 function part(parent, p, emis, dx, dy, dz) { drawBox(M.box(parent, p[0] + (dx || 0), p[1] + (dy || 0), p[2] + (dz || 0), p[3], p[4], p[5], TMP), p[6], emis, 1, p[8] || 0); }
 
 // ====================================================== Waffenmodelle
@@ -992,14 +1014,21 @@ for (const k in GUN) {
   for (const p of ms) { y0 = Math.min(y0, p[1] - p[4] / 2); y1 = Math.max(y1, p[1] + p[4] / 2); }
   GUN[k].magSize = [ms[0][3], y1 - y0, ms[0][5]];
 }
-// Optiken: Teile relativ zur Schiene (y über Schiene, z relativ zur Schienenmitte)
+// Optiken (Modelle: tools/attachments.py, Ursprung = Oberkante der Schiene). y: Höhe der Visierlinie, eye: Abstand der Optik
+// vor dem Bezugspunkt des Auges (kleiner = näher), glass: Gläser [y, z, Breite, Höhe, rund], solid = von außen dunkel vergütet
+const MMU = 0.00106;
 const OPTIC = {
-  reddot: { y: 0.036, parts: [[0, 0.008, 0, 0.028, 0.016, 0.05, K.dark], [-0.019, 0.036, -0.01, 0.006, 0.042, 0.014, K.dark2], [0.019, 0.036, -0.01, 0.006, 0.042, 0.014, K.dark2], [0, 0.059, -0.01, 0.044, 0.007, 0.014, K.dark2]], lens: [0, 0.036, -0.01, 0.032, 0.04, 0.002] },
-  holo: { y: 0.047, parts: [[0, 0.012, 0.01, 0.042, 0.024, 0.09, K.dark], [-0.027, 0.047, -0.02, 0.007, 0.05, 0.03, K.dark2], [0.027, 0.047, -0.02, 0.007, 0.05, 0.03, K.dark2], [0, 0.074, -0.02, 0.06, 0.008, 0.032, K.dark2]], lens: [0, 0.047, -0.02, 0.046, 0.046, 0.002] },
-  acog: { y: 0.042, parts: [[0, 0.01, 0, 0.03, 0.02, 0.06, K.dark], [0, 0.042, 0, 0.046, 0.046, 0.15, K.dark2], [0, 0.042, -0.09, 0.056, 0.056, 0.04, K.dark2], [0, 0.042, 0.085, 0.05, 0.05, 0.025, K.dark]], lens: [0, 0.042, -0.111, 0.044, 0.044, 0.002] },
-  scope: { y: 0.048, parts: [[0, 0.012, -0.06, 0.02, 0.024, 0.02, K.dark], [0, 0.012, 0.06, 0.02, 0.024, 0.02, K.dark], [0, 0.048, 0, 0.034, 0.034, 0.3, K.black], [0, 0.048, -0.17, 0.05, 0.05, 0.07, K.black], [0, 0.048, 0.15, 0.044, 0.044, 0.05, K.black]], lens: [0, 0.048, -0.206, 0.042, 0.042, 0.002] }
+  reddot:  { y: 34, eye: -0.05, glass: [[34, -30, 33, 33, 1], [34, 27, 33, 33, 1]], coat: [0.75, 0.42, 0.38] },
+  holo:    { y: 44, eye: -0.04, glass: [[44, -6, 37, 33, 0]], coat: [0.5, 0.68, 0.8] },
+  mini:    { y: 24, eye: -0.05, riser: 7, glass: [[24, -15.5, 26, 27, 0]], coat: [0.45, 0.75, 0.62] },
+  prism:   { y: 37, eye: -0.05, glass: [[37, -47, 33, 33, 1], [37, 36, 37, 37, 1]], coat: [0.55, 0.5, 0.85] },
+  acog:    { y: 40, eye: 0.05, glass: [[40, -76, 38, 38, 1], [40, 60, 31, 31, 1]], coat: [0.62, 0.42, 0.2], solid: true },
+  thermal: { y: 42, eye: 0.05, glass: [[42, -72, 37, 37, 1], [42, 64, 30, 30, 1]], coat: [0.42, 0.2, 0.5], solid: true },
+  scope:   { y: 39, eye: 0.05, glass: [[39, -164, 47, 47, 1], [39, 140, 33, 33, 1]], coat: [0.25, 0.32, 0.6], solid: true }
 };
-function sightY(key, sight) { const G = GUN[key]; if (sight === 'scope' && G.scopeY !== undefined && MD.guns[key]) return G.scopeY; return sight === 'iron' || !OPTIC[sight] ? G.sightY : G.rail[0] + OPTIC[sight].y; }
+// Höhe des Sockels unter dem Mini-Reflex: Pistolen tragen es direkt auf dem Schlitten
+const riserY = (key, O) => O.riser && WEAPONS[key].cls !== 'pistol' ? O.riser : 0;
+function sightY(key, sight) { const G = GUN[key], O = OPTIC[sight]; return O ? G.rail[0] + (O.y + riserY(key, O)) * MMU : G.sightY; }
 // Längsausdehnung (für Vorschau und Glückspaket)
 function gunZR(k) {
   const G = GUN[k]; if (MD.guns[k] && G.bbox) return [G.bbox[2], G.bbox[5]];
@@ -1008,23 +1037,36 @@ function gunZR(k) {
 }
 const T4 = (P, x, y, z) => M.mul(P, M.trans(x, y, z));
 // 3D-Modell einer Waffe zeichnen; bewegliche Teile (Magazin, Schlitten, Pumpe, Trommel) mit den Animationswerten
+const DRUM = { smg: [-0.05, -0.0621], m4: [-0.05, -0.085], ak: [-0.028, -0.082] }; // Schachtunterkante [y, z] für das Trommelmagazin
+// Magazin samt Magazin-Aufsatz; auch für weggeworfene Magazine
+function drawMag(m, key, kind, emis, F) {
+  const pr = MD.guns[key], G = GUN[key], A = MD.acc;
+  if (kind === 'drum' && DRUM[key]) { drawMesh(T4(m, 0, DRUM[key][0] + 0.04, DRUM[key][1]), A.drum, emis, F); return; }
+  if (kind === 'ext' && pr.magx) { drawMesh(m, pr.magx, emis, F); return; }
+  if (kind === 'ext' && G.magC) { // ohne eigenes langes Modell: nach unten strecken
+    const top = G.magC[1] + G.magSize[1] / 2;
+    m = M.mul(M.box(m, 0, top, 0, 1, 1.4, 1), M.trans(0, -top, 0));
+  }
+  drawMesh(m, pr.mag, emis, F);
+  if (kind === 'fast' && G.magSize) { // Doppelmagazin: zweites Magazin daneben, mit Klammern verbunden
+    const w = G.magSize[0], h = G.magSize[1], d = w + 0.005, c = COUPLE[key] || [0, 0, 0.055];
+    drawMesh(T4(m, d, -h * 0.12, 0), pr.mag, emis, F);
+    for (const k of [0.02, -0.2]) drawMesh(M.box(m, d / 2, G.magC[1] + h * k - h * 0.06, G.magC[2] + c[0] + c[1] * k, (d + w + 0.004) / (100 * MMU), 0.75, c[2] / (100 * MMU), TMP), A.couple, emis);
+  }
+}
+const COUPLE = { m4: [0.006, 0.05, 0.078], ak: [0.012, 0.12, 0.078] }; // Klammern: [Versatz z, Neigung, Tiefe]
 function drawGunMesh(P, key, att, an, emis, F, optic) {
   const pr = MD.guns[key], G = GUN[key];
   drawMesh(P, pr.main, emis, F);
+  if (pr.ugrip && !(att && att.under !== 'none')) drawMesh(P, pr.ugrip, emis, F);
   for (const tag of ['slide', 'pump', 'cyl', 'mag']) {
     if (!pr[tag]) continue;
     const o = an[tag]; if (o === 'hide') continue;
-    let m = o ? T4(P, o[0], o[1], o[2]) : P;
-    if (tag === 'mag' && att && att.mag === 'ext' && G.magC) { // längeres Magazin: nach unten strecken
-      const top = G.magC[1] + G.magSize[1] / 2;
-      m = M.mul(M.box(m, 0, top, 0, 1, 1.4, 1), M.trans(0, -top, 0));
-    }
-    drawMesh(m, pr[tag], emis, F);
-    if (tag === 'mag' && att && att.mag === 'fast' && G.magSize) drawMesh(T4(m, G.magSize[0] + 0.006, 0, 0), pr.mag, emis, F);
+    const m = o ? T4(P, o[0], o[1], o[2]) : P;
+    if (tag === 'mag') drawMag(m, key, att && att.mag, emis, F); else drawMesh(m, pr[tag], emis, F);
   }
   if (pr.bolt) { const o = an.bolt; drawMesh(o && o !== 'hide' ? boltM(P, G, o) : P, pr.bolt, emis, F); }
   if (pr.irear && !optic) drawMesh(P, pr.irear, emis, F);
-  if (pr.scope && optic === 'scope') drawMesh(P, pr.scope, emis, F);
 }
 // Kammerstängel: o = [dx, dy, dz, Drehung um die Laufachse]
 function boltM(P, G, o) {
@@ -1033,12 +1075,19 @@ function boltM(P, G, o) {
   if (o[3]) m = M.mul(m, M.rotZ(o[3]));
   return T4(m, -c[0], -c[1], -c[2]);
 }
-function sightZ(key, sight) { const G = GUN[key]; return sight === 'iron' || !OPTIC[sight] ? G.irz : G.rail[1] + 0.05; }
-function muzzleZ(key, att) { const G = GUN[key]; if (!G.muz) return 0; return G.muz[1] - (att && att.muzzle === 'sup' ? (WEAPONS[key].cls === 'pistol' ? 0.12 : 0.18) : att && att.muzzle === 'comp' ? 0.06 : 0); }
+function sightZ(key, sight) { const G = GUN[key], O = OPTIC[sight]; return O ? G.rail[1] + O.eye : G.irz; }
+const MUZL = { sup: 0.18, comp: 0.064, flash: 0.07, longb: 0.16 }; // Länge der Mündungsaufsätze
+const muzK = key => WEAPONS[key].cls === 'pistol' ? 0.72 : 1;       // Pistolen tragen kleinere Aufsätze
+function muzzleZ(key, att) { const G = GUN[key]; if (!G.muz) return 0; return G.muz[1] - (att && MUZL[att.muzzle] || 0) * muzK(key); }
+// Unterlauf-Halterung [y, z]; beim LMG sitzen Aufsätze anstelle des Vordergriffs direkt am Gehäuse
+function underAt(key, att) { return key === 'lmg' && att && att.under !== 'none' && MD.guns.lmg ? [0.022, -0.23] : GUN[key].under; }
 function handPos(key, att) {
   const G = GUN[key]; if (!G.hand) return null;
-  if (att && att.under === 'vgrip') return [0, G.under[0] - 0.06, G.under[1]];
-  if (att && att.under === 'agrip') return [0, G.under[0] - 0.04, G.under[1] + 0.01];
+  const u = underAt(key, att), k = att && att.under;
+  if (k === 'vgrip') return [0, u[0] - 0.06, u[1]];
+  if (k === 'agrip') return [0, u[0] - 0.04, u[1] + 0.01];
+  if (k === 'stop') return [0, u[0] - 0.03, u[1] + 0.035];
+  if (u !== G.under) return [0, u[0] - 0.03, u[1] + 0.05];
   return G.hand.slice();
 }
 // zeichnet eine Waffe samt Aufsätzen. an: Tag -> [dx,dy,dz] oder 'hide'. lenses: Liste für transparente Gläser
@@ -1054,7 +1103,7 @@ function drawWeapon(P, key, att, an, emis, lenses, skin) {
   if (key === 'tomahawk') { if (an.toma !== 'hide') drawTomahawkModel(P, emis, F); return; }
   const mesh = !!MD.guns[key];
   let optic = att && att.sight && att.sight !== 'iron' ? att.sight : null;
-  if (mesh && !att && MD.guns[key].scope) optic = 'scope';
+  if (!att && WEAPONS[key].scope) optic = 'scope';
   if (mesh) drawGunMesh(P, key, att, an, emis, F, optic);
   else for (const p of G.parts) {
     const tag = p[7];
@@ -1072,30 +1121,26 @@ function drawWeapon(P, key, att, an, emis, lenses, skin) {
     drawBox(M.box(P, p[0] + (o ? o[0] : 0), cy + (o ? o[1] : 0), p[2] + (o ? o[2] : 0), p[3], sy, p[5], TMP), sk ? F.c : p[6], emis, 1, sk ? F.m : 0);
     if (tag === 'mag' && att && att.mag === 'fast') drawBox(M.box(P, p[0] + p[3] + 0.006 + (o ? o[0] : 0), cy + (o ? o[1] : 0), p[2] + (o ? o[2] : 0), p[3], sy, p[5], TMP), K.olive, emis);
   }
+  if (!MD.ok) return;
+  if (optic) drawOptic(P, key, optic, emis, lenses);
   if (!att) return;
-  if (optic && !(mesh && optic === 'scope' && MD.guns[key].scope)) {
-    const O = OPTIC[optic], ry = G.rail[0], rz = G.rail[1];
-    for (const p of O.parts) drawBox(M.box(P, p[0], ry + p[1], rz + p[2], p[3], p[4], p[5], TMP), p[6], emis);
-    if (lenses) lenses.push(M.box(P, O.lens[0], ry + O.lens[1], rz + O.lens[2], O.lens[3], O.lens[4], O.lens[5]));
-    else drawBox(M.box(P, O.lens[0], ry + O.lens[1], rz + O.lens[2], O.lens[3], O.lens[4], O.lens[5], TMP), [0.2, 0.3, 0.38], emis, 1, 9);
-  }
-  const my = G.muz[0], mz = G.muz[1], pistol = WEAPONS[key].cls === 'pistol', A = MD.ok ? MD.acc : null;
-  if (att.muzzle === 'sup' && A && A.sup) { const k = (pistol ? 0.12 : 0.18) / (A.sup_box[2] - A.sup_box[5]) * -1; drawMesh(M.box(P, 0, my, mz + 0.004, k, k, k, TMP), A.sup, emis); }
-  else if (att.muzzle === 'sup') drawBox(M.box(P, 0, my, mz - (pistol ? 0.06 : 0.09), pistol ? 0.032 : 0.04, pistol ? 0.032 : 0.04, pistol ? 0.12 : 0.18, TMP), K.black, emis);
-  else if (att.muzzle === 'comp') { drawBox(M.box(P, 0, my, mz - 0.03, 0.036, 0.036, 0.06, TMP), K.steel2, emis); drawBox(M.box(P, 0, my + 0.019, mz - 0.03, 0.02, 0.004, 0.04, TMP), K.black, emis); }
-  const pump = key === 'shotgun' && an.pump && an.pump !== 'hide' ? an.pump[2] : 0, uy = G.under[0], uz = G.under[1] + pump;
-  if (att.under === 'vgrip' && A && A.vgrip) { const k = 0.11 / (A.vgrip_box[4] - A.vgrip_box[1]); drawMesh(M.box(P, 0, uy + 0.004, uz, k, k, k, TMP), A.vgrip, emis); }
-  else if (att.under === 'vgrip') drawBox(M.box(P, 0, uy - 0.06, uz, 0.03, 0.1, 0.035, TMP), K.black, emis);
-  else if (att.under === 'agrip') drawBox(M.box(P, 0, uy - 0.025, uz + 0.01, 0.03, 0.04, 0.08, TMP), K.black, emis);
-  else if (att.under === 'laser') {
-    if (A && A.laser) {
-      const L = pistol ? 0.06 : 0.08, k = L / (A.laser_box[5] - A.laser_box[2]), hy = (A.laser_box[4] - A.laser_box[1]) * k;
-      drawMesh(M.box(P, 0, uy + 0.004, uz, k, k, k, TMP), A.laser, emis);
-      drawBox(M.box(P, 0, uy + 0.004 - hy * 0.55, uz - L / 2 - 0.001, 0.012, 0.012, 0.004, TMP), K.red, 1);
-    } else {
-      drawBox(M.box(P, 0, uy - 0.02, uz, pistol ? 0.026 : 0.03, pistol ? 0.026 : 0.03, pistol ? 0.05 : 0.07, TMP), K.dark2, emis);
-      drawBox(M.box(P, 0, uy - 0.02, uz - (pistol ? 0.026 : 0.036), 0.012, 0.012, 0.004, TMP), K.red, 1);
-    }
+  const A = MD.acc, pistol = WEAPONS[key].cls === 'pistol', my = G.muz[0], mz = G.muz[1], mk = muzK(key);
+  if (MUZL[att.muzzle]) drawMesh(M.box(P, 0, my, mz, mk, mk, mk, TMP), A[att.muzzle], emis);
+  const pump = key === 'shotgun' && an.pump && an.pump !== 'hide' ? an.pump[2] : 0, ua = underAt(key, att), uy = ua[0], uz = ua[1] + pump;
+  if (att.under === 'laser') { const k = pistol ? 0.66 : 0.9; drawMesh(M.box(P, 0, uy, uz - (pistol ? 0 : 0.03), k, k, k, TMP), A.laser, emis); drawBox(M.box(P, -9.5 * MMU * k, uy - 18 * MMU * k, uz - (pistol ? 0 : 0.03) - 44.6 * MMU * k, 0.005 * k, 0.005 * k, 0.001, TMP), K.red, 1); }
+  else if (att.under === 'bipod') {
+    const m = T4(P, 0, uy, uz - 0.05), k = an.bipod || 0; drawMesh(m, A.bipod, emis);
+    for (const s of [-1, 1]) drawMesh(M.mul(M.mul(T4(m, s * 16.5 * MMU, -15 * MMU, 0), M.rotZ(s * 0.38 * k)), M.rotX(1.5 * (1 - k) + 0.12 * k)), A.bileg, emis);
+  } else if (att.under !== 'none' && A[att.under]) drawMesh(T4(P, 0, uy, uz), A[att.under], emis);
+}
+// Visier samt Gläsern; att = null: nur die Optik (Waffen auf Karten und im Shop)
+function drawOptic(P, key, optic, emis, lenses) {
+  const O = OPTIC[optic], G = GUN[key], r = riserY(key, O), m = T4(P, 0, G.rail[0] + r * MMU, G.rail[1]);
+  if (r) drawMesh(T4(P, 0, G.rail[0], G.rail[1]), MD.acc.riser, emis);
+  drawMesh(m, MD.acc[optic], emis);
+  for (const g of O.glass) {
+    const L = T4(m, 0, g[0] * MMU, g[1] * MMU), w = g[2] * MMU, h = g[3] * MMU, q = g[4] ? M.mul(L, M.rotX(Math.PI / 2)) : L, l = { m: g[4] ? M.box(q, 0, 0, 0, w, 0.0008, h) : M.box(q, 0, 0, 0, w, h, 0.0008), round: g[4], c: O.coat };
+    if (lenses && !O.solid) lenses.push(l); else { const c = O.solid ? O.coat.map(v => v * 0.45) : [0.2, 0.3, 0.38]; if (l.round) drawPrim(l.m, PRIM.cyl, c, emis, 9); else drawBox(l.m, c, emis, 1, 9); }
   }
 }
 const NADE_COL = { he: K.green, flash: K.gray, smoke: K.olive, molo: [0.35, 0.55, 0.3] };
@@ -2126,7 +2171,7 @@ const NET = {
   },
   shot(m, t) {
     const p = players.get(m.id); if (!p || !p.alive) return;
-    p.fireT = t; p.protUntil = 0; if (!m.s) p.loudT = t;
+    p.fireT = t; p.protUntil = 0; const quiet = m.s === 1; if (!quiet) p.loudT = t; // m.s: 1 = Schalldämpfer, 2 = Feuerdämpfer (nur ohne Mündungsfeuer)
     const ks = p.kshots || (p.kshots = []); ks.push({ t, w: m.w, s: m.s, e: Array.isArray(m.e) ? m.e.slice(0, 9) : [] }); while (ks.length && t - ks[0].t > 6) ks.shift();
     if (m.a && m.a.tk && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { addArrow(m.a.o, m.a.v, false, 0, p.id, '', 'toma'); Snd.sword(m.a.o); return; } // geworfener Tomahawk
     if (WEAPONS[m.w] && WEAPONS[m.w].melee) { if (m.w === 'sword') { const F = p.lo && p.lo.skin && S.FINISHES[p.lo.skin.sword]; if (F && F.laser) Snd.saber(p.pos); else Snd.sword(p.pos); } else if (m.w === 'tomahawk') Snd.sword(p.pos); else Snd.knife(p.pos); return; }
@@ -2140,8 +2185,8 @@ const NET = {
       Snd.bow(m.a.o, 0.8); return;
     }
     const g = gunPos(p);
-    for (const e of m.e) { if (!m.s) addTracer(g, e); impactFx(e, surfAt(e, dirTo(g, e))); }
-    Snd.shot(m.w, g, !!m.s);
+    for (const e of m.e) { if (!quiet) addTracer(g, e); impactFx(e, surfAt(e, dirTo(g, e))); }
+    Snd.shot(m.w, g, quiet);
     if (!m.s) { parts.push({ p: g.slice(), v: [0, 0, 0], life: 0.05, max: 0.05, s0: 0.38, s1: 0.5, c: [1, 0.82, 0.45], a: 0.95, add: true, soft: 0.1, g: 0, star: rnd(0.1, 6) }); setFlash(g, t, 0.7); }
     const w = WEAPONS[m.w];
     if (w && w.rk === 'mag' && !w.bolt) { const b = basis(p.yaw, p.pitch); ejectCasing(g, b, [0, 0, 0], false); }
@@ -2539,12 +2584,13 @@ function fireGun(t, key, w, st) {
     }
     if (!st.sup) addTracer(mz, end);
   }
-  const kick = w.kick * st.recoil * (1 - 0.2 * a) * rnd(0.8, 1.2);
+  const rc = st.recoil * (st.bipod && me.crouch && me.onGround && !me.slide ? 0.5 : 1); // Zweibein stützt im Ducken
+  const kick = w.kick * rc * (1 - 0.2 * a) * rnd(0.8, 1.2);
   me.pitch = clamp(me.pitch + kick, -1.55, 1.55); me.recoilAcc += kick;
-  me.yaw += w.kick * st.recoil * 0.4 * rnd(-1, 1) + (w.auto ? Math.sin(t * 2.2) * w.kick * 0.25 : 0);
+  me.yaw += w.kick * rc * 0.4 * rnd(-1, 1) + (w.auto ? Math.sin(t * 2.2) * w.kick * 0.25 : 0);
   me.bloom = Math.min(me.bloom + w.bloom, w.bloom * 9);
   Snd.shot(key, null, st.sup);
-  if (!st.sup) setFlash(mz, t, w.pattern ? 2.6 : 1.6);
+  if (!st.sup && !st.noflash) setFlash(mz, t, w.pattern ? 2.6 : 1.6);
   if (w.pattern) { // Breacher: Rauchwolke vor der Mündung, kurzer Rumms in der Kamera
     me.shake = Math.max(me.shake || 0, 0.07);
     for (let i = 0; i < 5; i++) parts.push({ p: [mz[0] + b.f[0] * 0.25, mz[1] + b.f[1] * 0.25, mz[2] + b.f[2] * 0.25], v: [b.f[0] * rnd(1.5, 3.5) + rnd(-0.3, 0.3), b.f[1] * 2 + rnd(0.1, 0.5), b.f[2] * rnd(1.5, 3.5) + rnd(-0.3, 0.3)],
@@ -3118,7 +3164,7 @@ function dropMag(key) {
   const G = GUN[key], sz = G.magSize || [0.024, 0.075, 0.06];
   const b = basis(me.yaw, me.pitch), p = vmWorldPos(0.35, 0.1, 0.3);
   addObj(p, [me.v[0] * 0.5 + b.r[0] * 0.3, -1.2, me.v[2] * 0.5 + b.r[2] * 0.3], sz.map(v => v * 1.1), K.dark, 10);
-  if (MD.guns[key] && MD.guns[key].mag && G.magC) objs[objs.length - 1].mesh = key;
+  if (MD.guns[key] && MD.guns[key].mag && G.magC) { const o = objs[objs.length - 1], a = stOf(key).att; o.mesh = key; o.mk = a && a.mag === 'fast' ? 'std' : a && a.mag; }
 }
 const RLB = [0.64, 0.93]; // Leer-Nachladen der Repetierer: Kammerstängel in diesem Abschnitt
 function reloadTick(t) {
@@ -3627,7 +3673,7 @@ function kcWeapon(t, camW, lenses, V) {
   const att = st ? st.att : null;
   drawWeapon(m, key, att, key === 'bow' ? { draw: (V.sm.fl & 2) ? 0.8 : 0, vm: true } : null, 0, lenses, kp.lo && kp.lo.skin && kp.lo.skin[key]);
   if (key !== 'bow') { const gr = G.grip || [-0.05, 0.03]; drawArm(m, [0, gr[0], gr[1]], kp.col, true); const hp = handPos(key, att); if (hp && !(w && w.melee)) drawArm(m, hp, kp.col, false); }
-  if (w && !w.melee && G.muz && rt - ls < 0.045 && !(st && st.sup)) return M.pt(m, 0, G.muz[0], muzzleZ(key, att) - 0.05);
+  if (w && !w.melee && G.muz && rt - ls < 0.045 && !(st && (st.sup || st.noflash))) return M.pt(m, 0, G.muz[0], muzzleZ(key, att) - 0.05);
   return null;
 }
 // Schüsse des Gegners in der Killcam nachspielen (Leuchtspur, Einschlag, Geräusch)
@@ -3639,8 +3685,8 @@ function kcShots(t, V, eye, b) {
     const w = WEAPONS[s.w]; if (!w) continue;
     if (w.melee) { if (s.w === 'sword') Snd.sword(null); else Snd.knife(null); continue; }
     const mz = [eye[0] + b.f[0] * 0.7 + b.r[0] * 0.14 * (1 - V.ads) - b.u[0] * 0.1, eye[1] + b.f[1] * 0.7 + b.r[1] * 0.14 * (1 - V.ads) - b.u[1] * 0.1, eye[2] + b.f[2] * 0.7 + b.r[2] * 0.14 * (1 - V.ads) - b.u[2] * 0.1];
-    for (const e of s.e || []) { if (!s.s) addTracer(mz, e); impactFx(e, null); }
-    Snd.shot(s.w, null, !!s.s); if (!s.s) setFlash(mz, t, w.pattern ? 2.6 : 1.6);
+    for (const e of s.e || []) { if (s.s !== 1) addTracer(mz, e); impactFx(e, null); }
+    Snd.shot(s.w, null, s.s === 1); if (!s.s) setFlash(mz, t, w.pattern ? 2.6 : 1.6);
   }
 }
 
@@ -5096,9 +5142,10 @@ function hud(t, dt) {
   const ov = overlayNow() || !!kcOv, sightNow = kcOv || (st && st.sight);
   setDisp('scope', ov && sightNow === 'scope' ? 'block' : 'none');
   setDisp('acog', ov && sightNow === 'acog' ? 'block' : 'none');
+  setDisp('thermal', ov && sightNow === 'thermal' ? 'block' : 'none');
+  if ((ov && sightNow === 'thermal') !== hc.heat) { hc.heat = ov && sightNow === 'thermal'; canvas.style.filter = hc.heat ? 'grayscale(1) brightness(.72) contrast(1.15)' : ''; }
   setDisp('br', KC && t >= KC.t0 ? 'none' : 'block');
-  setOp('rdot', me.alive && st && st.sight === 'reddot' ? clamp((a - 0.6) / 0.35, 0, 1) : 0);
-  setOp('holo', me.alive && st && st.sight === 'holo' ? clamp((a - 0.6) / 0.35, 0, 1) : 0);
+  for (const k of ['reddot', 'mini', 'holo', 'prism']) setOp('r_' + k, me.alive && st && st.sight === k ? clamp((a - 0.6) / 0.35, 0, 1) : 0);
   fx.hit = Math.max(0, fx.hit - dt * 4); setOp('hit', fx.hit);
   fx.dmgNum = Math.max(0, fx.dmgNum - dt * 1.6); setOp('dmgnum', Math.min(1, fx.dmgNum * 2)); $('dmgnum').style.transform = 'translateY(' + (-(1 - fx.dmgNum) * 26) + 'px)';
   fx.vign = Math.max(me.alive && me.hp < 30 ? 0.3 : 0, fx.vign - dt * 1.2); setOp('vign', fx.vign);
@@ -5781,13 +5828,14 @@ function drawPlayer(p, t, seat) {
     const fx = hd[0] - el[0], fy = hd[1] - el[1], fz = hd[2] - el[2], fl = Math.hypot(fx, fy, fz) || 1;
     LB([hd[0] - fx / fl * 0.02, hd[1] - fy / fl * 0.02, hd[2] - fz / fl * 0.02], [hd[0] + fx / fl * 0.085, hd[1] + fy / fl * 0.085, hd[2] + fz / fl * 0.085], 0.046, PRIM.rbox, CH.glove, 33);
   }
-  if (!dead && key) drawWeapon(WP, key, p.lo && p.lo.att[key], bow ? { draw: (p.fl & 2) ? 0.7 : 0 } : null, em, null, p.lo && p.lo.skin && p.lo.skin[key]);
+  if (!dead && key) drawWeapon(WP, key, p.lo && p.lo.att[key], bow ? { draw: (p.fl & 2) ? 0.7 : 0 } : { bipod: p.crK || 0 }, em, null, p.lo && p.lo.skin && p.lo.skin[key]);
 }
 // Pose und Animation der eigenen Waffe
 function vmPose(t) {
   const key = curKey(), mk_ = key || (me.slot === 6 ? toolKey() : NADE_KEYS[me.slot - 3]), G = GUN[mk_], st = key ? stOf(key) : null, w = key ? WEAPONS[key] : null;
   const P = { x: 0.16, y: -0.16, z: -0.4, rx: 0, ry: 0, rz: 0 }, an = {};
   let hand = key ? handPos(key, st && st.att) : null, gripHide = false, rhand = null, extra = null;
+  if (st && st.bipod) an.bipod = smooth(seg(me.eyeH, PLAYER.EYE, PLAYER.EYEC));
   const a = smooth(me.ads);
   if (st && a > 0 && !w.melee) { P.x = lerp(P.x, 0, a); P.y = lerp(P.y, -sightY(key, st.sight) * VMS, a); P.z = lerp(P.z, -0.24 - sightZ(key, st.sight) * VMS, a); }
   const hs = Math.hypot(me.v[0], me.v[2]) / PLAYER.RUN, bobK = 1 - 0.85 * a;
@@ -5946,7 +5994,7 @@ function drawViewmodel(t, camW, lenses) {
   if (X && X.mag) drawBox(M.box(m, X.mag[0], X.mag[1], X.mag[2], 0.024, 0.075, 0.058, TMP), K.dark, 0);
   if (X && X.shell) { const p = X.shell; drawBox(M.box(m, p[0], p[1], p[2], 0.024, 0.024, 0.062, TMP), [0.72, 0.12, 0.1], 0); drawBox(M.box(m, p[0], p[1], p[2] + 0.036, 0.026, 0.026, 0.014, TMP), K.brass, 0, 1, 14); }
   if (X && X.rounds) for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283, p = X.rounds; drawBox(M.box(m, p[0] + Math.cos(an) * 0.012, p[1] + Math.sin(an) * 0.012, p[2], 0.009, 0.009, 0.03, TMP), K.brass, 0, 1, 14); }
-  if (V.key && V.key !== 'knife' && t - fx.vmFlash < 0.045 && !V.st.sup) return M.pt(m, 0, V.G.muz[0], muzzleZ(V.key, att) - 0.05);
+  if (V.key && V.key !== 'knife' && t - fx.vmFlash < 0.045 && !V.st.sup && !V.st.noflash) return M.pt(m, 0, V.G.muz[0], muzzleZ(V.key, att) - 0.05);
   return null;
 }
 function drawPreview(t, camW, asp, lenses) {
@@ -6159,7 +6207,10 @@ function frame() {
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
   curEmis = curAlpha = -1;
   kcApply(t);
+  const heat = (kcOv || (overlayNow() && st && st.sight)) === 'thermal';
+  if (heat) gl.uniform1f(PW.u.uHot, 1);
   for (const p of players.values()) if ((p.id !== myId || selfVis) && (p.alive || !kcOn)) drawPlayer(p, t);
+  if (heat) gl.uniform1f(PW.u.uHot, 0);
   kcRestore();
   for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < 260) drawVehicle(v, t);
   drawGads(t); drawRockets(t); if (mode === 'zombies') drawZWorld(t);
@@ -6202,7 +6253,7 @@ function frame() {
   for (const n of nades) { const m = M.mul(M.mul(M.trans(n.p[0], n.p[1], n.p[2]), M.rotY(n.spin + t * 9)), M.rotX(t * 7)); drawBox(M.box(m, 0, 0, 0, 0.12, 0.16, 0.12, TMP), NADE_COL[n.k], 0.1); }
   for (const o of objs) {
     const m = M.mul(M.mul(M.trans(o.p[0], o.p[1], o.p[2]), M.rotY(o.ry)), M.rotX(o.rx));
-    if (o.mesh) { const c = GUN[o.mesh].magC; drawMesh(M.box(m, -c[0] * 1.1, -c[1] * 1.1, -c[2] * 1.1, 1.1, 1.1, 1.1, TMP), MD.guns[o.mesh].mag, 0, null); }
+    if (o.mesh) { const c = GUN[o.mesh].magC; drawMag(M.box(m, -c[0] * 1.1, -c[1] * 1.1, -c[2] * 1.1, 1.1, 1.1, 1.1), o.mesh, o.mk, 0, null); }
     else drawBox(M.box(m, 0, 0, 0, o.size[0], o.size[1], o.size[2], TMP), o.col, 0, 1, 14);
   }
   // Leuchtspuren
@@ -6265,7 +6316,7 @@ function frame() {
     else if (LO.open) drawPreview(t, camW, asp, lenses);
     const mz = LO.open || PK.open ? null : KV ? kcWeapon(t, camW, lenses, KV) : drawViewmodel(t, camW, lenses);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    for (const L of lenses) drawBox(L, [0.45, 0.65, 0.8], 0, 0.22, 9);
+    for (const L of lenses) drawGlass(L);
     if (mz) { const star = rnd(0.1, 6), sz = rnd(0.09, 0.14); // gezackte Flamme mit hellem Kern
       drawBillboards([{ p: mz, s: sz, c: [1, 0.55, 0.16], a: 0.8, soft: 0.1, add: true, star }, { p: mz, s: sz * 0.62, c: [1, 0.86, 0.5], a: 1, soft: 0.1, add: true, star: star + 0.6 }, { p: mz, s: sz * 0.22, c: [1, 1, 0.9], a: 1, soft: 0.1, add: true }], vmVP, b); }
     hud(t, dt);
@@ -6367,6 +6418,11 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Neue Visiere und Aufsätze', d: '23.12.2026', items: [
+    ['n', 'Drei neue Visiere: Mini-Reflex mit grünem Punkt (auch für Pistolen), Prisma 2× mit Hufeisen-Absehen und Wärmebild, in dem Gegner weiß leuchten.'],
+    ['n', 'Fünf neue Aufsätze: Feuerdämpfer, Langer Lauf, Handstopp, Zweibein (LMG und Scharfschützengewehre, wirkt im Ducken) und Trommelmagazin (Viper, M4, AR-47).'],
+    ['v', 'Alle bisherigen Visiere und Aufsätze haben neue 3D-Modelle im Stil von AR-47 und M4: Rotpunkt, Holo, ACOG, Zielfernrohr, Schalldämpfer, Kompensator, Griffe, Laser und Magazine. Dazu neue Absehen in allen Visieren.']
+  ] },
   { t: 'Schönere Oberflächen auf der Karte Werk', d: '23.12.2026', items: [
     ['v', 'Werk: Beton, Asphalt, Ziegel, Holz und Blech haben jetzt Körnung, Fugen, Risse, Maserung und Schmutz am Sockel. In Raumecken, unter Dächern und neben Kisten liegen weiche Schatten (Grafik „Mittel“ und „Hoch“).'],
     ['v', 'Alle Karten: Einschusslöcher passen zum Material (Putz, Blech, Holz, Glas), Metall sprüht Funken, Holz splittert, Stein staubt. Auch Schüsse anderer Spieler hinterlassen Löcher. Neues Mündungsfeuer und feinere Treffer-Effekte.']

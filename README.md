@@ -5,7 +5,7 @@ Ein 3D-Shooter im Stil von CS, der komplett im Browser läuft. Über **GitHub Pa
 - **Spielmodi:** **Suchen & Zerstören** (wie in CS: Bombe legen/entschärfen, ein Leben pro Runde, Kaufmenü, 7 Runden gewinnen), **Duell** (alle mit derselben Zufallswaffe, ein Leben, 5 Runden gewinnen), Gun Game (zwei Kills = nächste Waffe, auf der letzten Stufe gewinnt ein Tomahawk-Kill), Deathmatch (freie Waffenwahl, 40 Kills gewinnen) und **Punkt erobern** (Team Blau gegen Rot, 180 Punkte gewinnen)
 - **Karten:** **Werk** (Industriegelände im CS-Stil: A-Lang, begehbare Lagerhalle mit Hochregalen, Mitte mit Pförtnerhaus, Gleis B mit begehbarem Güterwagen, Werkstätten mit Fenstern), Altstadt (mit Kenney-Stadthäusern, Straßen, Platz, Park, Parkplatz, Baustelle und begehbaren Häusern), Wüstendorf (klein und schnell), **Gutshof** (kleine, spiegelsymmetrische Karte für Punkt erobern: ummauerter Hof mit überdachtem Brunnen, Scheune mit Heuböden, zweistöckiges Gasthaus mit Laubengang, Wehrturm, Wachhäuser mit Dachterrasse, Bauernhaus und Schmiede – begehbare Häuser, Treppen und erhöhte Positionen) und **Küstenland** (groß und hügelig: Dorf, zwei Stützpunkte, Bahnhof, Hafen mit Containern und Frachtschiff, Waldstück – fünf Eroberungspunkte)
 - **3D-Modelle:** Waffen aus dem *Ultimate Gun Pack* von Quaternius (AR-47 und M4 sind eigene Modelle aus `tools/ak47.py` und `tools/m4a1.py`), Gebäude und Skyline aus dem *City Kit (Commercial)* von Kenney, animierte Zombies, Fahrzeuge und Endzeit-Requisiten aus dem *Zombie Apocalypse Kit* (Quaternius), Bäume, Kakteen und Felsen aus dem *Ultimate Nature Pack* (Quaternius), Autos, Ampeln und Müllcontainer aus *KayKit City Builder Bits*, Möbel aus dem *Furniture Kit* (Kenney) und Laternen aus *City Kit Roads* (Kenney) – alle CC0
-- **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen**, **Langschwert** und **Tomahawk**), Visier (Kimme & Korn, Rotpunkt, Holo, ACOG, Zielfernrohr), Mündung (Schalldämpfer, Kompensator), Unterlauf (Vertikalgriff, Winkelgriff, Laser) und Magazin (erweitert, Schnellzieh)
+- **Loadout vor jedem Spawn:** Primär- und Sekundärwaffe (auch **Jagdbogen**, **Langschwert** und **Tomahawk**), Visier (Kimme & Korn, Mini-Reflex, Rotpunkt, Holo, Prisma 2×, ACOG, Wärmebild, Zielfernrohr), Mündung (Schalldämpfer, Kompensator, Feuerdämpfer, Langer Lauf), Unterlauf (Vertikalgriff, Winkelgriff, Handstopp, Zweibein, Laser) und Magazin (erweitert, Trommel, Schnellzieh)
 - **Zielen über das Visier** mit Rechtsklick, **Nachladeanimationen** (Magazin fällt zu Boden und wird eingeschlagen, Spannhebel beim Leer-Nachladen, Patronen einzeln aus der Hand, Revolver-Schnelllader, Pumpe, Kammerstängel mit der Hand – bei Scharfschützengewehren zeigt ein Ring am Fadenkreuz, wann wieder geschossen werden kann)
 - **Spielerfiguren:** Soldaten aus runden Formen mit Tarnmuster in der Spielerfarbe, Plattenträger mit Magazintaschen, Rucksack, Armbinde, Helm mit Schutzbrille; Arme greifen per IK an die Waffe, Beine laufen mit Kniegelenken, eigene Posen für Ducken, Springen und Rutschen
 - **Grafik:** Low-Poly-Stil mit flächigen Materialien, auf der Karte Werk mit Oberflächenstruktur und weichen Raumschatten (`env.detail` der Karte in shared.js, ab Grafikstufe Mittel), Einschusslöcher je Material, Echtzeit-Schatten, spiegelnde Fenster, Himmel mit Wolken, drei Qualitätsstufen (Standard: Mittel)
@@ -120,13 +120,21 @@ Nach jedem Tod (und beim Beitreten) öffnet sich der Loadout-Bildschirm. Im Deat
 | Aufsatz | Wirkung |
 |---|---|
 | Rotpunkt / Holo | klares Absehen, 1,25–1,3-facher Zoom, Holo zielt etwas schneller |
+| Mini-Reflex | grüner Punkt, 10 % schneller im Ziel, auch für Pistolen |
+| Prisma 2× | Hufeisen-Absehen, 1,8-facher Zoom, freie Sicht am Rand |
+| Wärmebild | Gegner leuchten weiß, 2,2-facher Zoom, langsamstes Visier; sieht nicht durch Wände oder Rauch (Sturmgewehre, LMG, Scharfschützen) |
 | ACOG 3,5× | starker Zoom für weite Distanzen, langsameres Zielen |
 | Zielfernrohr | nur Scharfschützengewehre, sehr starker Zoom |
 | Schalldämpfer | leiser, keine Leuchtspur, kein Mündungsfeuer, −15 % Reichweite |
 | Kompensator | −25 % Rückstoß |
+| Feuerdämpfer | kein Mündungsfeuer, −10 % Rückstoß |
+| Langer Lauf | +25 % Reichweite, 12 % langsamer zielen (nicht für Pistolen und Schrotflinte) |
 | Vertikalgriff / Winkelgriff | −20 % Rückstoß bzw. 30 % schneller zielen |
+| Handstopp | 15 % schneller zielen, −15 % Streuung aus der Hüfte |
+| Zweibein | im Ducken −50 % Rückstoß, 10 % langsamer zielen (LMG, Scharfschützen) |
 | Laser | −35 % Streuung aus der Hüfte – aber der Strahl ist für alle sichtbar |
 | Erweitertes / Schnellzieh-Magazin | +50 % Munition bzw. 30 % schneller nachladen |
+| Trommel | doppelte Munition, 40 % langsameres Nachladen, 12 % langsamer zielen (Viper, M4, AR-47) |
 
 ## Killserien
 
@@ -350,6 +358,7 @@ Die Seite merkt selbst, ob sie von diesem Server kommt, und zeigt dann statt „
 | `assets/zombies.bin` | Animierte Zombies (Skinning auf der Grafikkarte; wird im Hintergrund nachgeladen) |
 | `tools/build_assets.py` | Erzeugt `assets/` aus den Original-Paketen (siehe unten) |
 | `tools/ak47.py`, `tools/m4a1.py` | Bauen AR-47 und M4 aus Code und tauschen sie in `assets/` aus, z. B. `python3 tools/ak47.py assets` |
+| `tools/attachments.py` | Baut alle Visiere und Aufsätze aus Code und tauscht sie in `assets/` aus: `python3 tools/attachments.py assets` |
 | `tools/gunkit.py` | Baukasten für eigene Waffenmodelle (Grundformen, Picatinny-Schienen, Austausch in `assets/`) |
 | `version.txt` | Aktuelle Spielversion. Muss bei jedem Update zusammen mit `VERSION` in `shared.js` und den `?v=`-Angaben der Skripte in `index.html` erhöht werden (sonst lädt der Browser alte Dateien bzw. der Host lehnt Spieler ab) |
 

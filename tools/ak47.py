@@ -121,23 +121,23 @@ def furniture():
     shift(0)
 
 # ------------------------------------------------------------ Magazin und Verschluss
-def magazine():
+def magazine(part='mag', L=186):
     pts, s, y = [], 514.0, -22.0
-    N, A0, A1, L = 8, .06, .74, 186
+    N, A0, A1 = 8, .06, .74 * (L / 186) ** .5
     for i in range(N + 1):
         a = A0 + (A1 - A0) * i / N; pts.append((s, y, a)); s -= math.sin(a) * L / N; y -= math.cos(a) * L / N
     def ring(p, w, d, b, off=0, x=0):  # d = Tiefe vorn–hinten, senkrecht zur Bahn
         s, y, a = p; return [(x + u, y - (v + off) * math.sin(a), s + (v + off) * math.cos(a)) for u, v in rrect(w, d, b)]
-    loft('mag', [ring(p, 25, 62, 4) for p in pts], TAN, 1, 1.06, .02)
-    loft('mag', [ring(p, 27.5, 13, 3, 27) for p in pts[1:]], TAN, 1, 1.08)       # Rücken und Vorderkante
-    loft('mag', [ring(p, 16, 4, 1.2, -31) for p in pts[1:]], TAN2, 1, 1.1)
+    loft(part, [ring(p, 25, 62, 4) for p in pts], TAN, 1, 1.06, .02)
+    loft(part, [ring(p, 27.5, 13, 3, 27) for p in pts[1:]], TAN, 1, 1.08)       # Rücken und Vorderkante
+    loft(part, [ring(p, 16, 4, 1.2, -31) for p in pts[1:]], TAN2, 1, 1.1)
     for sg in (-1, 1):                                                          # Längssicken
-        for off in (-23, -14, -5, 4, 13): loft('mag', [ring(p, 1.8, 3.4, .6, off, sg * 12.3) for p in pts[1:]], TAN2, 1, 1.1)
+        for off in (-23, -14, -5, 4, 13): loft(part, [ring(p, 1.8, 3.4, .6, off, sg * 12.3) for p in pts[1:]], TAN2, 1, 1.1)
         for i, off in ((2, 24), (5, 6), (7, -10)):
-            s, y, a = pts[i]; loft('mag', [[(sg * x, y - off * math.sin(a) + v, s + off * math.cos(a) + u) for u, v in circle(2.2, 6)] for x in (12, 14.4)], SEAM, 0)
+            s, y, a = pts[i]; loft(part, [[(sg * x, y - off * math.sin(a) + v, s + off * math.cos(a) + u) for u, v in circle(2.2, 6)] for x in (12, 14.4)], SEAM, 0)
     e = pts[-1]; dn = lambda k: (e[0] - math.sin(e[2]) * k, e[1] - math.cos(e[2]) * k, e[2])
-    loft('mag', [ring(dn(-1), 27.5, 66, 4), ring(dn(3), 27.5, 66, 4), ring(dn(5), 24, 62, 3)], TAN2, 1, 1.1)
-    loft('mag', [[(u, -13 + v, s) for u, v in circle(r, 8)] for s, r in ((492, 1.5), (500, 4), (508, 5.6), (540, 5.6))], BRASS, 0)   # oberste Patrone
+    loft(part, [ring(dn(-1), 27.5, 66, 4), ring(dn(3), 27.5, 66, 4), ring(dn(5), 24, 62, 3)], TAN2, 1, 1.1)
+    loft(part, [[(u, -13 + v, s) for u, v in circle(r, 8)] for s, r in ((492, 1.5), (500, 4), (508, 5.6), (540, 5.6))], BRASS, 0)   # oberste Patrone
 
 def bolt():
     loft('bolt', [[(x, 11 + v, 497 + u) for u, v in circle(r, 8)] for x, r in ((12, 4), (27, 3.6), (31, 4.6), (37, 4.6), (39, 3))], BRIGHT)
@@ -146,6 +146,7 @@ def bolt():
 def build():
     start(0.00104, 0.00106, 0.034, 650, 47)
     barrel(); handguard(); receiver(); furniture(); magazine(); bolt()
+    magazine('magx', 258)                # erweitertes Magazin
     return finish(0.00104, SIGHT - .5, 0.0, rail=(38.8, 578), under=(-36, 346))
 
 if __name__ == '__main__':

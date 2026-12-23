@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.23-1';
+  const VERSION = '2026.12.23-2';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -97,26 +97,34 @@
   const ATT = {
     sight: {
       iron:   { n: 'Kimme & Korn', d: 'Freie Sicht, leichter Zoom.', zoom: 1.15 },
+      mini:   { n: 'Mini-Reflex',  d: 'Grüner Punkt, 10 % schneller im Ziel. Passt auch auf Pistolen.', zoom: 1.2, ads: 0.9 },
       reddot: { n: 'Rotpunkt',     d: 'Klarer Leuchtpunkt, 1,3-fach.', zoom: 1.3, ads: 1.05 },
       holo:   { n: 'Holo',         d: 'Ring-Absehen, schnell im Ziel.', zoom: 1.25, ads: 0.95 },
+      prism:  { n: 'Prisma 2×',    d: 'Hufeisen-Absehen für mittlere Distanzen, freie Sicht am Rand.', zoom: 1.8, ads: 1.15 },
       acog:   { n: 'ACOG 3,5×',    d: 'Für weite Distanzen, langsamer.', zoom: 2.4, ads: 1.3 },
+      thermal: { n: 'Wärmebild',   d: 'Gegner leuchten weiß, auch im Dunkeln. Sieht nicht durch Wände oder Rauch, langsamstes Visier.', zoom: 2.2, ads: 1.4 },
       scope:  { n: 'Zielfernrohr', d: 'Starker Zoom, nur Scharfschützen.', zoom: 0, ads: 1.15 }
     },
     muzzle: {
       none: { n: 'Keine',         d: 'Standard.' },
       sup:  { n: 'Schalldämpfer', d: 'Leise, keine Leuchtspur, −15 % Reichweite.', range: 0.85, recoil: 0.95 },
-      comp: { n: 'Kompensator',   d: '−25 % Rückstoß.', recoil: 0.75 }
+      comp: { n: 'Kompensator',   d: '−25 % Rückstoß.', recoil: 0.75 },
+      flash: { n: 'Feuerdämpfer', d: 'Kein Mündungsfeuer, −10 % Rückstoß. Leuchtspur und Knall bleiben.', recoil: 0.9 },
+      longb: { n: 'Langer Lauf', d: '+25 % Reichweite, 12 % langsamer zielen.', range: 1.25, ads: 1.12 }
     },
     under: {
       none:  { n: 'Keiner',        d: 'Standard.' },
       vgrip: { n: 'Vertikalgriff', d: '−20 % Rückstoß.', recoil: 0.8, ads: 1.05 },
       agrip: { n: 'Winkelgriff',   d: '30 % schneller zielen.', ads: 0.7 },
+      stop:  { n: 'Handstopp',     d: '15 % schneller zielen, −15 % Streuung aus der Hüfte.', ads: 0.85, hip: 0.85 },
+      bipod: { n: 'Zweibein',      d: 'Im Ducken −50 % Rückstoß, 10 % langsamer zielen.', ads: 1.1 },
       laser: { n: 'Laser',         d: '−35 % Streuung aus der Hüfte. Der Strahl ist für alle sichtbar!', hip: 0.65 }
     },
     mag: {
       std:  { n: 'Standard',     d: 'Standardmagazin.' },
       ext:  { n: 'Erweitert',    d: '+50 % Munition, 15 % langsameres Nachladen.', mag: 1.5, reload: 1.15 },
-      fast: { n: 'Schnellzieh',  d: '30 % schneller nachladen.', reload: 0.7 }
+      fast: { n: 'Schnellzieh',  d: '30 % schneller nachladen.', reload: 0.7 },
+      drum: { n: 'Trommel',      d: 'Doppelte Munition, 40 % langsameres Nachladen, 12 % langsamer zielen.', mag: 2, reload: 1.4, ads: 1.12 }
     }
   };
   const ATT_SLOTS = ['sight', 'muzzle', 'under', 'mag'];
@@ -124,10 +132,12 @@
   function compat(key) {
     const c = WEAPONS[key] && WEAPONS[key].cls;
     if (!c || c === 'knife' || c === 'sword' || c === 'axe' || c === 'bow' || c === 'launcher' || WEAPONS[key].mounted) return null; // Nahkampf und Bogen: keine Aufsätze
-    if (c === 'pistol') return { sight: ['iron', 'reddot'], muzzle: ['none', 'sup', 'comp'], under: ['none', 'laser'], mag: ['std', 'ext', 'fast'] };
-    if (c === 'shotgun') return { sight: ['iron', 'reddot', 'holo'], muzzle: ['none', 'comp'], under: ['none', 'vgrip', 'agrip', 'laser'], mag: ['std', 'ext', 'fast'] };
-    if (c === 'sniper') return { sight: ['scope', 'acog', 'reddot'], muzzle: ['none', 'sup', 'comp'], under: ['none', 'vgrip', 'laser'], mag: ['std', 'ext', 'fast'] };
-    return { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: ['none', 'sup', 'comp'], under: ['none', 'vgrip', 'agrip', 'laser'], mag: ['std', 'ext', 'fast'] };
+    const mag = ['std', 'ext', 'fast'];
+    if (c === 'pistol') return { sight: ['iron', 'mini', 'reddot'], muzzle: ['none', 'sup', 'comp', 'flash'], under: ['none', 'laser'], mag };
+    if (c === 'shotgun') return { sight: ['iron', 'mini', 'reddot', 'holo'], muzzle: ['none', 'comp', 'flash'], under: ['none', 'vgrip', 'agrip', 'stop', 'laser'], mag };
+    if (c === 'sniper') return { sight: ['scope', 'thermal', 'acog', 'prism', 'reddot'], muzzle: ['none', 'sup', 'comp', 'flash', 'longb'], under: ['none', 'vgrip', 'bipod', 'laser'], mag };
+    return { sight: ['iron', 'mini', 'reddot', 'holo', 'prism', 'acog'].concat(c === 'smg' ? [] : ['thermal']), muzzle: ['none', 'sup', 'comp', 'flash', 'longb'],
+      under: ['none', 'vgrip', 'agrip', 'stop'].concat(c === 'lmg' ? ['bipod'] : [], ['laser']), mag: c === 'lmg' ? mag : mag.concat('drum') };
   }
   // effektive Werte einer Waffe mit Aufsätzen
   function stats(key, a) {
@@ -148,7 +158,7 @@
       if (o.range) range *= o.range;
     }
     const zoom = sel.sight === 'scope' ? 74 / w.scope : ATT.sight[sel.sight].zoom;
-    return { mag, reload, recoil, ads, hip, range, zoom, sight: sel.sight, sup: sel.muzzle === 'sup', overlay: sel.sight === 'scope' || sel.sight === 'acog', laser: sel.under === 'laser', att: sel };
+    return { mag, reload, recoil, ads, hip, range, zoom, sight: sel.sight, sup: sel.muzzle === 'sup', overlay: sel.sight === 'scope' || sel.sight === 'acog' || sel.sight === 'thermal', noflash: sel.muzzle === 'flash', bipod: sel.under === 'bipod', laser: sel.under === 'laser', att: sel };
   }
   function sanitizeLoadout(lo) {
     lo = lo && typeof lo === 'object' ? lo : {};

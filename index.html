@@ -47,9 +47,12 @@
   #kblist { display: grid; grid-template-columns: 1fr 170px; gap: 6px 14px; align-items: center; font-size: 14px; color: var(--dim); }
   #kblist button { padding: 6px 10px; font-size: 13px; }
   #kblist button.wait { background: var(--acc); color: #1b1203; }
-  #rdot { left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 6px 2px rgba(255, 40, 30, .7); opacity: 0; }
-  #holo { left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; border: 2px solid rgba(255, 70, 50, .9); box-shadow: 0 0 6px rgba(255, 40, 30, .6), inset 0 0 6px rgba(255, 40, 30, .5); opacity: 0; }
-  #holo:after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ff3b2f; }
+  /* Absehen der offenen Visiere, Größe folgt der Bildhöhe wie das Visier selbst */
+  .ret { left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%); background: center / contain no-repeat; }
+  #r_reddot, #r_mini { width: max(5px, .62vh); height: max(5px, .62vh); border-radius: 50%; background: #ff4a3a; box-shadow: 0 0 .5vh .12vh rgba(255, 40, 30, .75); }
+  #r_mini { background: #6dff7a; box-shadow: 0 0 .5vh .12vh rgba(60, 255, 90, .7); }
+  #r_holo { width: 9.6vh; height: 9.6vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23ff3b2a' stroke-width='2.6'%3E%3Ccircle cx='50' cy='50' r='38'/%3E%3Cpath d='M50 2 V14' transform='rotate(0 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(90 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(180 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(270 50 50)'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='2.6' fill='%23ff3b2a'/%3E%3C/svg%3E"); filter: drop-shadow(0 0 .3vh rgba(255, 50, 30, .8)); }
+  #r_prism { width: 9.4vh; height: 9.4vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23ff3b2a' stroke-width='3.4'%3E%3Cpath d='M24 76 A37 37 0 1 1 76 76'/%3E%3Cpath d='M41 60 L50 50 L59 60' stroke-width='4' stroke-linejoin='miter'/%3E%3C/g%3E%3Cg stroke='%23111' stroke-width='1.6'%3E%3Cpath d='M50 68 V96 M44 76 H56 M46 85 H54'/%3E%3C/g%3E%3C/svg%3E"); filter: drop-shadow(0 0 .25vh rgba(255, 50, 30, .6)); }
   /* Repetier-Anzeige: Ring füllt sich, bis die Waffe wieder schussbereit ist (grün = bereit) */
   #cyc { left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; --p: 0; opacity: 0;
     background: conic-gradient(rgba(255, 196, 70, .95) calc(var(--p) * 1turn), rgba(255, 255, 255, .16) 0);
@@ -64,14 +67,14 @@
   #tag { left: 50%; top: 50%; margin-top: 34px; transform: translateX(-50%); font-size: 15px; color: #ffd9d4; letter-spacing: .04em; opacity: 0; transition: opacity .12s; white-space: nowrap; }
 
   /* Overlays */
-  #scope, #acog { inset: 0; display: none; }
-  #scope { background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(46vh - 2px), #000 46vh); }
-  #scope:before, #scope:after { content: ""; position: absolute; background: #000; }
-  #scope:before { left: 0; right: 0; top: 50%; height: 1px; }
-  #scope:after { top: 0; bottom: 0; left: 50%; width: 1px; }
-  #acog { background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(40vh - 2px), rgba(0,0,0,.92) 40vh, #000 52vh); }
-  #acog i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin-left: -9px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 14px solid #ff4b30; filter: drop-shadow(0 0 3px rgba(255, 60, 40, .8)); }
-  #acog b { position: absolute; left: 50%; top: calc(50% + 18px); width: 2px; height: 22vh; margin-left: -1px; background: rgba(0, 0, 0, .8); }
+  #scope, #acog, #thermal { inset: 0; display: none; }
+  /* Blick durchs Rohr: dunkler Rand, weiche Abschattung am Glas, leichter Farbsaum der Vergütung */
+  #scope { background: radial-gradient(circle at 50% 50%, transparent 0, transparent 37vh, rgba(8, 12, 26, .35) 43vh, rgba(60, 80, 150, .5) 45.4vh, #000 46vh); }
+  #acog { background: radial-gradient(circle at 50% 50%, transparent 0, transparent 33vh, rgba(20, 12, 4, .32) 38vh, rgba(170, 100, 40, .5) 39.6vh, #060606 40.2vh, #101012 44vh, #000 52vh); }
+  #thermal { background: repeating-linear-gradient(rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, #000 calc(50% - 60vh), transparent calc(50% - 60vh) calc(50% + 60vh), #000 calc(50% + 60vh)); }
+  #scope:before, #acog:before, #thermal:before { content: ""; position: absolute; left: 50%; top: 50%; width: 92vh; height: 92vh; transform: translate(-50%, -50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23000' fill='%23000'%3E%3Cpath stroke-width='.14' d='M0 50 H100 M50 0 V100'/%3E%3Cpath stroke-width='.9' d='M0 50 H24 M76 50 H100 M50 76 V100'/%3E%3Ccircle cx='46' cy='50' r='.34'/%3E%3Ccircle cx='54' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='46' r='.34'/%3E%3Ccircle cx='50' cy='54' r='.34'/%3E%3Ccircle cx='42' cy='50' r='.34'/%3E%3Ccircle cx='58' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='42' r='.34'/%3E%3Ccircle cx='50' cy='58' r='.34'/%3E%3Ccircle cx='38' cy='50' r='.34'/%3E%3Ccircle cx='62' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='38' r='.34'/%3E%3Ccircle cx='50' cy='62' r='.34'/%3E%3Ccircle cx='34' cy='50' r='.34'/%3E%3Ccircle cx='66' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='34' r='.34'/%3E%3Ccircle cx='50' cy='66' r='.34'/%3E%3Ccircle cx='30' cy='50' r='.34'/%3E%3Ccircle cx='70' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='30' r='.34'/%3E%3Ccircle cx='50' cy='70' r='.34'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='.3' fill='%23ff3020'/%3E%3C/svg%3E") center / contain no-repeat; }
+  #acog:before { width: 80vh; height: 80vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 50 L54.4 57.6 H51.9 L50 54.3 L48.1 57.6 H45.6 Z' fill='%23ff3b2a'/%3E%3Cg stroke='%230a0a0a' stroke-width='.5' fill='none'%3E%3Cpath d='M50 58 V84 M44.5 64 H55.5 M45.7 70 H54.3 M46.7 76 H53.3 M47.5 82 H52.5'/%3E%3C/g%3E%3Cg fill='%230a0a0a' font-family='sans-serif' font-size='2.4'%3E%3Ctext x='56.4' y='64.9'%3E4%3C/text%3E%3Ctext x='55.2' y='70.9'%3E5%3C/text%3E%3Ctext x='54.2' y='76.9'%3E6%3C/text%3E%3C/g%3E%3C/svg%3E"); }
+  #thermal:before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23fff' stroke-width='.5'%3E%3Cpath d='M6 16 V6 H16'/%3E%3Cpath d='M84 6 H94 V16'/%3E%3Cpath d='M94 84 V94 H84'/%3E%3Cpath d='M16 94 H6 V84'/%3E%3Cpath d='M50 30 V44 M50 56 V70 M30 50 H44 M56 50 H70'/%3E%3Cpath stroke-width='.3' d='M34 48.6 V51.4 M38 48.6 V51.4 M62 48.6 V51.4 M66 48.6 V51.4 M48.6 62 H51.4 M48.6 66 H51.4'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='.5' fill='%23fff'/%3E%3Cg fill='%23fff' font-family='monospace' font-size='2.6'%3E%3Ctext x='8' y='91'%3EWEISS = WARM%3C/text%3E%3Ctext x='82' y='12'%3E2.2X%3C/text%3E%3C/g%3E%3C/svg%3E"); }
   #flash { inset: 0; background: #fff; opacity: 0; }
   #smokeov { inset: 0; background: #b9bcb8; opacity: 0; }
   #vign { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(210, 20, 10, .7) 100%); }
@@ -459,7 +462,8 @@
 <div id="hud">
   <div class="hud" id="lens"></div>
   <div class="hud" id="scope"></div>
-  <div class="hud" id="acog"><b></b><i></i></div>
+  <div class="hud" id="thermal"></div>
+  <div class="hud" id="acog"></div>
   <div class="hud" id="smokeov"></div>
   <div class="hud" id="vign"></div>
   <div class="hud" id="flash"></div>
@@ -469,8 +473,10 @@
   <canvas class="hud" id="radar" width="190" height="190"></canvas>
   <div class="hud" id="bactbar"><span id="bacttxt"></span><i></i></div>
   <div class="hud" id="kcbar"></div>
-  <div class="hud" id="rdot"></div>
-  <div class="hud" id="holo"></div>
+  <div class="hud ret" id="r_reddot"></div>
+  <div class="hud ret" id="r_mini"></div>
+  <div class="hud ret" id="r_holo"></div>
+  <div class="hud ret" id="r_prism"></div>
   <div class="hud" id="hit"></div>
   <div class="hud mono" id="dmgnum"></div>
   <div class="hud" id="tag"></div>

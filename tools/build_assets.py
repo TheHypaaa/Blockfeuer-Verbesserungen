@@ -30,7 +30,6 @@ GUNS = {
 }
 OWN = {'ak': 'ak47', 'm4': 'm4a1'}   # aus Code gebaute Modelle (tools/ak47.py, tools/m4a1.py)
 GRIP_OFF = (-0.055, 0.06)   # Griffpunkt liegt im Spiel bei y=-0.055, z=+0.06 (wie bei den Kastenmodellen)
-ACC = { 'sup': 'Accessories/Silencer_1', 'vgrip': 'Accessories/Grip', 'laser': 'Accessories/Flashlight' }
 NOSKIN = {'Black', 'Glass'}
 
 verts = bytearray()
@@ -127,20 +126,10 @@ for key, cfg in GUNS.items():
     out['guns'][key] = {'parts': parts, 'meta': meta}
     print(key.ljust(9), cfg['file'].ljust(22), {k: v[1] // 3 for k, v in parts.items()}, json.dumps(meta))
 
-# Zubehör: Ursprung am Montagepunkt, in Originaleinheiten * 0.17 (wird je Waffe nachskaliert)
-for key, f in ACC.items():
-    V, tris, mats = load_obj(SRC_G + f + '.obj')
-    xs = [v[0] for v in V]; ys = [v[1] for v in V]
-    if key == 'sup': o = [min(xs), sum(ys) / len(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    elif key == 'vgrip': o = [(min(xs) + max(xs)) / 2, max(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    else: o = [(min(xs) + max(xs)) / 2, max(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    g = []
-    for t in tris:
-        col = [min(1, c * 1.18 + 0.03) for c in lin2srgb(mats.get(t[3], [0.3]*3))]
-        g.append((T(V[t[0]]), T(V[t[1]]), T(V[t[2]]), col, 0))
-    out['acc'][key] = emit(g)
-    PV = [T(v) for v in V]
-    out['acc'][key + '_box'] = [round(min(p[k] for p in PV), 4) for k in range(3)] + [round(max(p[k] for p in PV), 4) for k in range(3)]
+# Visiere und Aufsätze: aus Code gebaut (tools/attachments.py)
+for key, t in __import__('attachments').build().items():
+    out['acc'][key] = emit(t)
+    out['acc'][key + '_box'] = [round(f(p[i] for q in t for p in q[:3]), 4) for f in (min, max) for i in range(3)]
 
 # Stadt: GLB lesen, Textur pro Vertex abtasten (3 Farbvarianten)
 texs = [Image.open(SRC_C + p).convert('RGB') for p in ('GLB format/Textures/colormap.png', 'Textures/variation-a.png', 'Textures/variation-b.png')]

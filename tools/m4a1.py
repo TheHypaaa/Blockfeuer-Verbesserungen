@@ -104,22 +104,22 @@ def furniture():
     slab('main', [(864, 7), (874, 7), (885, 0), (891, -14), (891, -50), (886, -104), (878, -157), (866, -157), (864, -120)], 39, TAN2, 3, edge=1.12)
     shift(0)
 
-def magazine():
+def magazine(part='mag', L=172):
     # leicht gebogen: oben graugrün mit Sicken, unten schwarzes Griffband und heller Boden
     pts, s, y = [], 474.0, -26.0
-    N, A0, A1, L = 9, .03, .24, 172
+    N, A0, A1 = 9, .03, .24 * L / 172
     for i in range(N + 1):
         a = A0 + (A1 - A0) * i / N; pts.append((s, y, a)); s -= math.sin(a) * L / N; y -= math.cos(a) * L / N
     def sec(p, w, d, b, off=0, x=0):
         s, y, a = p; return [(x + u, y - (v + off) * math.sin(a), s + (v + off) * math.cos(a)) for u, v in rrect(w, d, b)]
-    loft('mag', [sec(p, 23, 64, 4) for p in pts[:7]], GREEN, 1, 1.15)
+    loft(part, [sec(p, 23, 64, 4) for p in pts[:7]], GREEN, 1, 1.15)
     for sg in (-1, 1):
-        for off in (-19, -4, 11): loft('mag', [sec(p, 2.4, 7, 1, off, sg * 11.4) for p in pts[2:7]], GREEN2, 1, 1.3)
-    loft('mag', [sec(pts[6], 24.5, 65.5, 4), *[sec(p, 26, 67, 4) for p in pts[6:9]]], BLACK, 0, 1.3)
-    for p in pts[6:9]: loft('mag', [sec((p[0], p[1] - o, p[2]), 27, 68, 4) for o in (5, 9)], DARK, 1, 1.2)
+        for off in (-19, -4, 11): loft(part, [sec(p, 2.4, 7, 1, off, sg * 11.4) for p in pts[2:7]], GREEN2, 1, 1.3)
+    loft(part, [sec(pts[6], 24.5, 65.5, 4), *[sec(p, 26, 67, 4) for p in pts[6:9]]], BLACK, 0, 1.3)
+    for p in pts[6:9]: loft(part, [sec((p[0], p[1] - o, p[2]), 27, 68, 4) for o in (5, 9)], DARK, 1, 1.2)
     e = pts[-1]; dn = lambda k: (e[0] - math.sin(e[2]) * k, e[1] - math.cos(e[2]) * k, e[2])
-    loft('mag', [sec(pts[8], 25, 66, 4), sec(dn(-6), 27, 70, 4), sec(dn(2), 27, 70, 4), sec(dn(5), 23, 64, 3)], GREEN, 1, 1.2)
-    loft('mag', [[(u, -20 + v, s) for u, v in circle(r, 8)] for s, r in ((448, 1.2), (456, 3), (464, 4.6), (498, 4.6))], BRASS, 0)   # oberste Patrone
+    loft(part, [sec(pts[8], 25, 66, 4), sec(dn(-6), 27, 70, 4), sec(dn(2), 27, 70, 4), sec(dn(5), 23, 64, 3)], GREEN, 1, 1.2)
+    loft(part, [[(u, -20 + v, s) for u, v in circle(r, 8)] for s, r in ((448, 1.2), (456, 3), (464, 4.6), (498, 4.6))], BRASS, 0)   # oberste Patrone
 
 def sights():
     # klappbare Lochkimme mit Stellrädern (eigenes Teil, verschwindet unter Optiken)
@@ -137,6 +137,7 @@ def bolt():
 def build():
     start(0.00106, 0.00107, 0.0333, 603, 4)
     barrel(); handguard(); receiver(); furniture(); magazine(); sights(); bolt()
+    magazine('magx', 238)                # erweitertes Magazin
     return finish(0.00106, SIGHT, 0.045, rail=(40.3, 540), under=(-32.5, 325))
 
 if __name__ == '__main__':

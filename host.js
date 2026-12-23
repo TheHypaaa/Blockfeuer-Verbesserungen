@@ -383,7 +383,7 @@ function voteOpts() {
           broadcast({ t: 'shot', id: pl.id, e: [], w: key, s: 1, a: sk ? { o: o.map(r2), v, sk, vs: vs.slice(1) } : { o: o.map(r2), v } }, pl);
           return;
         }
-        broadcast({ t: 'shot', id: pl.id, e: ends, w: key, s: st.sup ? 1 : 0 }, pl);
+        broadcast({ t: 'shot', id: pl.id, e: ends, w: key, s: st.sup ? 1 : st.noflash ? 2 : 0 }, pl);
         if (!Array.isArray(m.hits)) return;
         const acc = new Map();
         for (const h of m.hits.slice(0, w.pellets)) {
@@ -1218,7 +1218,7 @@ function voteOpts() {
         acc.set(hit, a);
       }
     }
-    broadcast({ t: 'shot', id: b.id, e: ends, w: key, s: st.sup ? 1 : 0 });
+    broadcast({ t: 'shot', id: b.id, e: ends, w: key, s: st.sup ? 1 : st.noflash ? 2 : 0 });
     ai.mag--;
     const iv = 60000 / w.rpm;
     ai.nextFire = t + (w.auto ? iv : iv * rnd(1.5, 2.3));
