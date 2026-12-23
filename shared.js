@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.22-1';
+  const VERSION = '2026.12.23-1';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -2848,7 +2848,7 @@
     return {
       HX, HZ, spawns, items: [[0, 1, -23.6], [2, 1, 20.8], [-20, 1, 0], [24, 1, 0]], point: [-1, 0, 0, 4.5],
       sd: { sites: [[-24, -21.5, 4.6, 'A'], [-24, 21, 4.6, 'B']] },
-      env: { sun: [0.6, 0.62, -0.42], sunCol: [3.1, 2.8, 2.35], ambT: [0.3, 0.35, 0.45], ambB: [0.2, 0.19, 0.17], fog: [0.75, 0.75, 0.74], fogD: 0.0085, skyZ: [0.32, 0.47, 0.72], skyH: [0.84, 0.82, 0.78], sunC: [1, 0.88, 0.66], clouds: 0.6 }
+      env: { sun: [0.6, 0.62, -0.42], sunCol: [3.1, 2.8, 2.35], ambT: [0.3, 0.35, 0.45], ambB: [0.2, 0.19, 0.17], fog: [0.75, 0.75, 0.74], fogD: 0.0085, skyZ: [0.32, 0.47, 0.72], skyH: [0.84, 0.82, 0.78], sunC: [1, 0.88, 0.66], clouds: 0.6, detail: 1 }
     };
   }
 
@@ -5894,6 +5894,6 @@
     ZPOW, ZBOX, WEAPONS, LADDER, PRIMARY, SECONDARY, CLASS_NAME, ATT, ATT_SLOTS, ATT_SLOT_NAME, NADES, PLAYER, MODES, MAPS, MAT, MAP,
     compat, stats, sanitizeLoadout, randomLoadout, slotWeapon, setMap, groundAt,
     rayBoxes, rayPlayer, losClear, segSphere, collide, pointSolid, stepNade, falloff, zoneMult,
-    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace, VERSION, CQB_LEVELS, ACHIEVEMENTS
+    SD, DUEL, SDSHOP, shieldBox, dynSet, dynDel, dynClear, penTrace, seeded, VERSION, CQB_LEVELS, ACHIEVEMENTS
   };
 });
