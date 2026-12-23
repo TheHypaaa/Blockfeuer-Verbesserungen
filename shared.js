@@ -5705,13 +5705,13 @@
       hull([[x0, y + h * 0.7, z0], [x1, y + h * 0.7, z0], [x1, y + h * 0.7, z1], [x0, y + h * 0.7, z1]], [[x0 + 0.2, y + h, z0 + 0.2], [x1 - 0.2, y + h * 0.96, z0 + 0.2], [x1 - 0.2, y + h, z1 - 0.2], [x0 + 0.2, y + h * 0.95, z1 - 0.2]], SN, M.sand);
     };
     const mauer = (x0, z0, x1, z1, h) => { B(x0, z0, x1, z1, -0.3, h, ST, M.stone); cap(x0, z0, x1, z1, h, 0.16); };
-    const holz = (x, z, ax, len, h, d) => { // Holzstapel mit runden Stirnseiten
+    const holz = (x, z, ax, len, h, d, innen) => { // Holzstapel mit runden Stirnseiten
       d = d || 0.9; ab(N, x, z, ax, -len / 2, len / 2, -d / 2, d / 2, 0, h, HO, M.wood);
       const r = 0.15; let k = 0; for (let y = r; y < h - 0.02; y += r * 1.8, k++) for (let u = -len / 2 + r + (k % 2) * r; u < len / 2 - r * 0.5; u += r * 2) for (const [a, b] of [[r * 0.95, r * 0.6], [r * 0.6, r * 0.95]]) {
         const c = dk(HO, 0.8 + 0.3 * ((k * 7 + Math.round(u * 10)) % 5) / 5); ab(D, x, z, ax, u - a, u + a, -d / 2 + 0.03, d / 2 - 0.03, y - b, y + b, c, M.wood); for (const s of [-1, 1]) ab(D, x, z, ax, u - a * 0.75, u + a * 0.75, s < 0 ? -d / 2 : d / 2 - 0.03, s < 0 ? -d / 2 + 0.03 : d / 2, y - b * 0.75, y + b * 0.75, HOl, M.plain);
       }
       for (const u of [-len / 2 - 0.05, len / 2 + 0.05]) ab(D, x, z, ax, u - 0.05, u + 0.05, -0.05, 0.05, 0, h + 0.25, HOd, M.wood);
-      const f = ax === 'x' ? [x - len / 2, z - d / 2, x + len / 2, z + d / 2] : [x - d / 2, z - len / 2, x + d / 2, z + len / 2]; cap(f[0], f[1], f[2], f[3], h, 0.2);
+      const f = ax === 'x' ? [x - len / 2, z - d / 2, x + len / 2, z + d / 2] : [x - d / 2, z - len / 2, x + d / 2, z + len / 2]; if (!innen) cap(f[0], f[1], f[2], f[3], h, 0.2);
     };
     const laterne = (x, z, y) => {
       y = y === undefined ? H(x, z) : y; B(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y - 0.3, y + 3, DK, M.metal); D(x - 0.14, z - 0.14, x + 0.14, z + 0.14, y, y + 0.35, DK, M.metal);
@@ -5856,7 +5856,7 @@
       B(-8.0, 10.6, -7.2, 13.0, 0, 1.08, HO, M.wood); D(-8.1, 10.5, -7.1, 13.1, 1.08, 1.15, HOl, M.wood); clut(-7.9, 10.8, -7.4, 12.7, 1.15, 5);
       for (const y of [1.3, 1.75, 2.2]) { fq('z', x0 + 0.3, 1, 10.4, 13.1, 0, 0.25, y, y + 0.04, HOl, M.wood); for (let z = 10.5; z < 13; z += 0.17) fq('z', x0 + 0.3, 1, z, z + 0.08, 0.08, 0.16, y + 0.04, y + 0.28, pick([C.green, C.cO, C.glassL, C.cR, GOLD]), M.paint); }
       for (const [x, z] of [[-3.6, 12.4], [1, 12.4], [-3.4, 16.8], [1.2, 16.8]]) { tisch(x, z, 1.9, 0.95); bank(x, z - 0.8, 'x', 1.8); bank(x, z + 0.8, 'x', 1.8); haenge(x, z, h - 0.2, 0.6); }
-      B(4.4, 13.6, 5.8, 15.0, 0, h, ST, M.stone); D(4.3, 13.5, 5.9, 15.1, 0, 0.4, STd, M.stone); D(4.36, 13.9, 4.4, 14.7, 0.5, 1.2, DK, M.metal); D(4.34, 14.0, 4.36, 14.6, 0.56, 1.05, [1, 0.5, 0.15], M.lamp); holz(5.2, 15.7, 'x', 1.3, 0.8, 0.5);
+      B(4.4, 13.6, 5.8, 15.0, 0, h, ST, M.stone); D(4.3, 13.5, 5.9, 15.1, 0, 0.4, STd, M.stone); D(4.36, 13.9, 4.4, 14.7, 0.5, 1.2, DK, M.metal); D(4.34, 14.0, 4.36, 14.6, 0.56, 1.05, [1, 0.5, 0.15], M.lamp); holz(5.2, 15.7, 'x', 1.3, 0.8, 0.5, 1);
       B(-8.6, 18.1, -7.2, 19.0, 0, 1.9, HOd, M.wood); barrel(-8.3, 15.9); pic('x', z1 - 0.3, -1, 0.2, 1.6, 1.4, 2.2); pic('z', x0 + 0.3, 1, 15.3, 16.3, 1.5, 2.2); clock('x', z0 + 0.3, 1, -3, 2.65); for (const x of [-4, 2]) fq('x', z1 - 0.3, -1, x - 0.4, x + 0.4, 0, 0.12, 2.3, 2.6, HOd, M.wood);
       // Zimmer oben: Zwischenwand mit Tür, Betten, Schränke
       wall('x', 14.0, 14.16, x0 + 0.3, 6.9, Y2, h2, [DR(-5, -3.7), DR(1.6, 2.9)], HOl, M.wood, { ins: 1, nrad: true, fr: HOd, dc: HOd }); wall('z', -1.3, -1.14, 14.16, z1 - 0.3, Y2, h2, [DR(16.2, 17.4)], HOl, M.wood, { ins: 1, nrad: true, fr: HOd, dc: HOd });
@@ -6128,7 +6128,7 @@
       for (let i = 0, n = 0; i < 260 && n < 62; i++) { const x = rr(-9, 31), z = rr(-24, 24); if (Math.abs(x) < 10.2 && Math.abs(z) < 14 || bach(x, z) < 2.2 || S0(x, z, 0.5)) continue; if (x < 10 && (z < 0 ? x < -1.8 : x < 1)) continue; n++; if (n % 5) farn(x, z, rr(0.45, 1.0)); else Q(pick(['nt:Bush_1', 'nt:Plant_1', 'nt:Plant_2', 'nt:Bush_2', 'nt:Flowers']), x, z, rr(0, 6), rr(0.5, 0.9), { y: 0 }); }
       // ---- Dschungel hinter den Felswänden (nur Kulisse)
       for (let i = 0, n = 0; i < 400 && n < 56; i++) { const a = rr(-Math.PI / 2, Math.PI / 2), d = T01(X), x = Math.cos(a) * (HX + 4 + d * 30), z = Math.sin(a) * (HZ + 6 + d * 32) * 1.15; if (x < HX + 2.5 && Math.abs(z) < HZ + 3 || Math.abs(z) > HZ && Math.abs(x - bx(z)) < 3.4 && Math.abs(z) < HZ + 8) continue; n++; const y = H(x, z), h = rr(8, 14), r = rr(2.6, 4.4), c = pick(LAUB); beam([x, y - 0.5, z], [x + rr(-0.6, 0.6), y + h * 0.75, z], 0.6, RINDE, M.wood); X.blob(x, y + h * 0.5, z, r, r * 0.9, c); X.blob(x + rr(-1.6, 1.6), y + h * 0.72, z + rr(-1.6, 1.6), r * 0.72, r * 0.75, pick(LAUB)); if (n % 3 === 0) X.blob(x + rr(-3, 3), y - 0.4, z + rr(-3, 3), 1.8, 1.7, pick(LAUB)); }
-      for (let i = 0; i < 26; i++) { const s = i < 13, a = s ? rr(-22, 22) : rr(0, 30), x = s ? HX + rr(0.6, 1.6) : a, z = s ? a : (i % 2 ? 1 : -1) * (HZ + rr(0.6, 1.6)); if (!s && Math.abs(x - bx(z)) < 3) continue; const y = H(x, z); X.blob(x, y - 0.4, z, rr(0.7, 1.4), rr(0.8, 1.5), pick(LAUB)); } // Büsche auf der Kante
+      for (let i = 0; i < 26; i++) { const s = i < 13, a = s ? rr(-22, 22) : rr(0, 30), x = s ? HX + rr(1.9, 3.1) : a, z = s ? a : (i % 2 ? 1 : -1) * (HZ + rr(1.9, 3.1)); if (!s && Math.abs(x - bx(z)) < 3) continue; const y = H(x, z); X.blob(x, y - 0.4, z, rr(0.7, 1.4), rr(0.8, 1.5), pick(LAUB)); } // Büsche auf der Kante
     };
     const T01 = X => X.R(), Kx0 = (X, a, b, c) => X.F([a, b, c], DK, M.plain, [a[0] + 1, 0, a[2]]);
     const S0 = (x, z, r) => { for (const b of boxes) if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) return true; return false; }; // Platz belegt?
