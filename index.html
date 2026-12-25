@@ -47,9 +47,12 @@
   #kblist { display: grid; grid-template-columns: 1fr 170px; gap: 6px 14px; align-items: center; font-size: 14px; color: var(--dim); }
   #kblist button { padding: 6px 10px; font-size: 13px; }
   #kblist button.wait { background: var(--acc); color: #1b1203; }
-  #rdot { left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 6px 2px rgba(255, 40, 30, .7); opacity: 0; }
-  #holo { left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; border: 2px solid rgba(255, 70, 50, .9); box-shadow: 0 0 6px rgba(255, 40, 30, .6), inset 0 0 6px rgba(255, 40, 30, .5); opacity: 0; }
-  #holo:after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ff3b2f; }
+  /* Absehen der offenen Visiere, Größe folgt der Bildhöhe wie das Visier selbst */
+  .ret { left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%); background: center / contain no-repeat; }
+  #r_reddot, #r_mini { width: max(5px, .62vh); height: max(5px, .62vh); border-radius: 50%; background: #ff4a3a; box-shadow: 0 0 .5vh .12vh rgba(255, 40, 30, .75); }
+  #r_mini { background: #6dff7a; box-shadow: 0 0 .5vh .12vh rgba(60, 255, 90, .7); }
+  #r_holo { width: 9.6vh; height: 9.6vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23ff3b2a' stroke-width='2.6'%3E%3Ccircle cx='50' cy='50' r='38'/%3E%3Cpath d='M50 2 V14' transform='rotate(0 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(90 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(180 50 50)'/%3E%3Cpath d='M50 2 V14' transform='rotate(270 50 50)'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='2.6' fill='%23ff3b2a'/%3E%3C/svg%3E"); filter: drop-shadow(0 0 .3vh rgba(255, 50, 30, .8)); }
+  #r_prism { width: 9.4vh; height: 9.4vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23ff3b2a' stroke-width='3.4'%3E%3Cpath d='M24 76 A37 37 0 1 1 76 76'/%3E%3Cpath d='M41 60 L50 50 L59 60' stroke-width='4' stroke-linejoin='miter'/%3E%3C/g%3E%3Cg stroke='%23111' stroke-width='1.6'%3E%3Cpath d='M50 68 V96 M44 76 H56 M46 85 H54'/%3E%3C/g%3E%3C/svg%3E"); filter: drop-shadow(0 0 .25vh rgba(255, 50, 30, .6)); }
   /* Repetier-Anzeige: Ring füllt sich, bis die Waffe wieder schussbereit ist (grün = bereit) */
   #cyc { left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; --p: 0; opacity: 0;
     background: conic-gradient(rgba(255, 196, 70, .95) calc(var(--p) * 1turn), rgba(255, 255, 255, .16) 0);
@@ -64,14 +67,14 @@
   #tag { left: 50%; top: 50%; margin-top: 34px; transform: translateX(-50%); font-size: 15px; color: #ffd9d4; letter-spacing: .04em; opacity: 0; transition: opacity .12s; white-space: nowrap; }
 
   /* Overlays */
-  #scope, #acog { inset: 0; display: none; }
-  #scope { background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(46vh - 2px), #000 46vh); }
-  #scope:before, #scope:after { content: ""; position: absolute; background: #000; }
-  #scope:before { left: 0; right: 0; top: 50%; height: 1px; }
-  #scope:after { top: 0; bottom: 0; left: 50%; width: 1px; }
-  #acog { background: radial-gradient(circle at 50% 50%, transparent 0, transparent calc(40vh - 2px), rgba(0,0,0,.92) 40vh, #000 52vh); }
-  #acog i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin-left: -9px; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 14px solid #ff4b30; filter: drop-shadow(0 0 3px rgba(255, 60, 40, .8)); }
-  #acog b { position: absolute; left: 50%; top: calc(50% + 18px); width: 2px; height: 22vh; margin-left: -1px; background: rgba(0, 0, 0, .8); }
+  #scope, #acog, #thermal { inset: 0; display: none; }
+  /* Blick durchs Rohr: dunkler Rand, weiche Abschattung am Glas, leichter Farbsaum der Vergütung */
+  #scope { background: radial-gradient(circle at 50% 50%, transparent 0, transparent 37vh, rgba(8, 12, 26, .35) 43vh, rgba(60, 80, 150, .5) 45.4vh, #000 46vh); }
+  #acog { background: radial-gradient(circle at 50% 50%, transparent 0, transparent 33vh, rgba(20, 12, 4, .32) 38vh, rgba(170, 100, 40, .5) 39.6vh, #060606 40.2vh, #101012 44vh, #000 52vh); }
+  #thermal { background: repeating-linear-gradient(rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, #000 calc(50% - 60vh), transparent calc(50% - 60vh) calc(50% + 60vh), #000 calc(50% + 60vh)); }
+  #scope:before, #acog:before, #thermal:before { content: ""; position: absolute; left: 50%; top: 50%; width: 92vh; height: 92vh; transform: translate(-50%, -50%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg stroke='%23000' fill='%23000'%3E%3Cpath stroke-width='.14' d='M0 50 H100 M50 0 V100'/%3E%3Cpath stroke-width='.9' d='M0 50 H24 M76 50 H100 M50 76 V100'/%3E%3Ccircle cx='46' cy='50' r='.34'/%3E%3Ccircle cx='54' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='46' r='.34'/%3E%3Ccircle cx='50' cy='54' r='.34'/%3E%3Ccircle cx='42' cy='50' r='.34'/%3E%3Ccircle cx='58' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='42' r='.34'/%3E%3Ccircle cx='50' cy='58' r='.34'/%3E%3Ccircle cx='38' cy='50' r='.34'/%3E%3Ccircle cx='62' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='38' r='.34'/%3E%3Ccircle cx='50' cy='62' r='.34'/%3E%3Ccircle cx='34' cy='50' r='.34'/%3E%3Ccircle cx='66' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='34' r='.34'/%3E%3Ccircle cx='50' cy='66' r='.34'/%3E%3Ccircle cx='30' cy='50' r='.34'/%3E%3Ccircle cx='70' cy='50' r='.34'/%3E%3Ccircle cx='50' cy='30' r='.34'/%3E%3Ccircle cx='50' cy='70' r='.34'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='.3' fill='%23ff3020'/%3E%3C/svg%3E") center / contain no-repeat; }
+  #acog:before { width: 80vh; height: 80vh; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 50 L54.4 57.6 H51.9 L50 54.3 L48.1 57.6 H45.6 Z' fill='%23ff3b2a'/%3E%3Cg stroke='%230a0a0a' stroke-width='.5' fill='none'%3E%3Cpath d='M50 58 V84 M44.5 64 H55.5 M45.7 70 H54.3 M46.7 76 H53.3 M47.5 82 H52.5'/%3E%3C/g%3E%3Cg fill='%230a0a0a' font-family='sans-serif' font-size='2.4'%3E%3Ctext x='56.4' y='64.9'%3E4%3C/text%3E%3Ctext x='55.2' y='70.9'%3E5%3C/text%3E%3Ctext x='54.2' y='76.9'%3E6%3C/text%3E%3C/g%3E%3C/svg%3E"); }
+  #thermal:before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='none' stroke='%23fff' stroke-width='.5'%3E%3Cpath d='M6 16 V6 H16'/%3E%3Cpath d='M84 6 H94 V16'/%3E%3Cpath d='M94 84 V94 H84'/%3E%3Cpath d='M16 94 H6 V84'/%3E%3Cpath d='M50 30 V44 M50 56 V70 M30 50 H44 M56 50 H70'/%3E%3Cpath stroke-width='.3' d='M34 48.6 V51.4 M38 48.6 V51.4 M62 48.6 V51.4 M66 48.6 V51.4 M48.6 62 H51.4 M48.6 66 H51.4'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='.5' fill='%23fff'/%3E%3Cg fill='%23fff' font-family='monospace' font-size='2.6'%3E%3Ctext x='8' y='91'%3EWEISS = WARM%3C/text%3E%3Ctext x='82' y='12'%3E2.2X%3C/text%3E%3C/g%3E%3C/svg%3E"); }
   #flash { inset: 0; background: #fff; opacity: 0; }
   #smokeov { inset: 0; background: #b9bcb8; opacity: 0; }
   #vign { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(210, 20, 10, .7) 100%); }
@@ -382,6 +385,73 @@
   .pcard.won { outline: 2px solid var(--rc); box-shadow: 0 0 24px var(--rc); }
   #pkresult { font-size: 30px; font-weight: 700; letter-spacing: .06em; min-height: 40px; margin: 18px 0 4px; text-transform: uppercase; }
   .pk .row { justify-content: center; margin-top: 8px; }
+
+  /* Native Dialoge (Häuserkampf-Auswahl & Erfolge) */
+  dialog.bfdlg { padding: 0; border: 1px solid var(--line); border-top: 3px solid var(--acc); background: rgba(16, 19, 24, .97); color: var(--txt); width: min(920px, 94vw); max-height: 92vh; overflow: auto; box-shadow: 0 18px 48px rgba(0, 0, 0, .65); }
+  dialog.bfdlg[open] { display: flex; flex-direction: column; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(6, 8, 12, .78); overflow: hidden; overscroll-behavior: contain; }
+  .dlgbody { padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+  .dlghead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .dlghead h1 { margin: 0; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: var(--acc2); }
+  .dlgfoot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+  /* Häuserkampf-Level-Auswahl */
+  .cqbgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 720px) { .cqbgrid { grid-template-columns: 1fr; } }
+  .cqbcard { display: flex; flex-direction: column; gap: 8px; text-align: left; text-transform: none; letter-spacing: 0; padding: 16px 18px; background: #191d24; border: 1px solid var(--line); border-left: 4px solid var(--acc); transition: background .15s, border-color .15s, transform .12s; }
+  .cqbcard:hover { background: #232934; border-color: var(--acc2); transform: translateY(-1px); }
+  .cqbcard.cur { outline: 2px solid var(--acc2); background: rgba(255, 154, 31, .14); }
+  .cqbtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cqbtop b { font-size: 18px; color: #fff; }
+  .cqbbadge { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; }
+  .cqbbadge.leicht { background: rgba(100, 210, 100, .2); color: #7be06a; border: 1px solid rgba(123, 224, 106, .45); }
+  .cqbbadge.mittel { background: rgba(255, 200, 60, .2); color: #ffd24a; border: 1px solid rgba(255, 210, 74, .45); }
+  .cqbbadge.schwer { background: rgba(255, 130, 45, .2); color: #ff9a3c; border: 1px solid rgba(255, 154, 60, .45); }
+  .cqbbadge.experte { background: rgba(255, 70, 60, .22); color: #ff665c; border: 1px solid rgba(255, 102, 92, .5); }
+  .cqbbadge.elite { background: rgba(170, 90, 255, .24); color: #c99bff; border: 1px solid rgba(201, 155, 255, .55); }
+  .cqbdesc { font-size: 13px; color: #cfd6de; line-height: 1.4; }
+  .cqbtags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .cqbtags span { font-size: 11px; padding: 2px 7px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); color: var(--dim); }
+  .cqbmeta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--dim); padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .07); margin-top: auto; }
+  .cqbmed { font-weight: 700; letter-spacing: .04em; }
+  .cqbmed.gold { color: #ffd24a; } .cqbmed.silver { color: #d4dce6; } .cqbmed.bronze { color: #e09658; }
+
+  /* Erfolge (Achievements) */
+  .achprog { display: flex; align-items: center; gap: 14px; }
+  .achbar { flex: 1; height: 10px; background: rgba(255, 255, 255, .1); border-radius: 2px; overflow: hidden; }
+  .achbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--acc), var(--acc2)); width: 0; transition: width .25s; }
+  .achtabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .achtabs button { padding: 6px 12px; font-size: 12px; }
+  .achtabs button.on { background: var(--acc); color: #1b1203; border-color: var(--acc); font-weight: 700; }
+  .achgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 720px) { .achgrid { grid-template-columns: 1fr; } }
+  .achcard { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; padding: 12px 14px; background: #14181e; border: 1px solid var(--line); opacity: .72; }
+  .achcard.got { opacity: 1; background: linear-gradient(135deg, rgba(255, 154, 31, .14), rgba(20, 24, 30, .95)); border-color: rgba(255, 196, 65, .55); }
+  .achico { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(0, 0, 0, .38); border: 1px solid var(--line); filter: grayscale(1); }
+  .achcard.got .achico { filter: none; border-color: var(--acc); background: rgba(255, 154, 31, .2); }
+  .achinfo b { display: block; font-size: 15px; color: #fff; }
+  .achinfo small { display: block; font-size: 12px; color: var(--dim); line-height: 1.35; margin-top: 2px; }
+  .achmini { margin-top: 7px; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); }
+  .achmini .bar { flex: 1; height: 5px; background: rgba(255, 255, 255, .1); }
+  .achmini .bar i { background: var(--acc2); }
+  .achcard.got .achmini { color: #7be06a; }
+  .achbtn { margin-left: auto; border-color: rgba(255, 196, 65, .45); color: var(--acc2); }
+
+  /* Erfolge-Toast-Benachrichtigungen (popover="manual") */
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #achtoasts { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; flex-direction: column-reverse; gap: 10px; pointer-events: none; max-width: min(360px, calc(100vw - 24px)); }
+  .achtoast { margin: 0; inset: auto; position: relative; pointer-events: auto; background: rgba(16, 19, 24, .96); color: var(--txt); border: 1px solid var(--acc2); border-left: 4px solid var(--acc); padding: 12px 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, .6); display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; width: min(350px, calc(100vw - 24px)); opacity: 0; transform: translateX(18px); transition: opacity .25s ease, transform .25s ease, display .25s ease, overlay .25s ease; transition-behavior: allow-discrete; }
+  .achtoast[popover] { position: fixed; right: 16px; left: auto; top: auto; bottom: var(--ty, 16px); }
+  .achtoast.show, .achtoast[popover]:is(:popover-open, .\:popover-open) { opacity: 1; transform: translateX(0); }
+  @starting-style { .achtoast[popover]:popover-open { opacity: 0; transform: translateX(18px); } }
+  .achtoast .tico { font-size: 24px; text-align: center; }
+  .achtoast .tlbl { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--acc2); font-weight: 700; }
+  .achtoast .tnm { font-size: 15px; font-weight: 700; color: #fff; }
+  .achtoast .tdesc { font-size: 12px; color: var(--dim); line-height: 1.3; }
+  .achtoast .toastx { padding: 4px 8px; font-size: 15px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--dim); }
+  .achtoast .toastx:hover, .achtoast .toastx:focus-visible { color: #fff; border-color: var(--line); }
+  @media (prefers-reduced-motion: reduce) { .achtoast { transition: none; transform: none; } }
 </style>
 </head>
 <body>
@@ -392,7 +462,8 @@
 <div id="hud">
   <div class="hud" id="lens"></div>
   <div class="hud" id="scope"></div>
-  <div class="hud" id="acog"><b></b><i></i></div>
+  <div class="hud" id="thermal"></div>
+  <div class="hud" id="acog"></div>
   <div class="hud" id="smokeov"></div>
   <div class="hud" id="vign"></div>
   <div class="hud" id="flash"></div>
@@ -402,8 +473,10 @@
   <canvas class="hud" id="radar" width="190" height="190"></canvas>
   <div class="hud" id="bactbar"><span id="bacttxt"></span><i></i></div>
   <div class="hud" id="kcbar"></div>
-  <div class="hud" id="rdot"></div>
-  <div class="hud" id="holo"></div>
+  <div class="hud ret" id="r_reddot"></div>
+  <div class="hud ret" id="r_mini"></div>
+  <div class="hud ret" id="r_holo"></div>
+  <div class="hud ret" id="r_prism"></div>
   <div class="hud" id="hit"></div>
   <div class="hud mono" id="dmgnum"></div>
   <div class="hud" id="tag"></div>
@@ -438,16 +511,18 @@
 <div class="screen on" id="menu">
   <div class="card">
     <h1 class="logo">BLOCK<span>FEUER</span></h1>
-    <div class="tagline" id="tagline">Suchen &amp; Zerstören · Duell · Gun Game · Deathmatch · Punkt erobern · Zombies</div>
+    <div class="tagline" id="tagline">Suchen &amp; Zerstören · Duell · Gun Game · Deathmatch · Häuserkampf · Zombies</div>
     <div class="row">
       <input id="name" type="text" maxlength="16" placeholder="Dein Name" autocomplete="off">
       <button class="go" id="play">Spielen</button>
+      <button id="cqbbtn2" style="display:none">Häuserkampf</button>
       <button id="rangebtn2" style="display:none">Schießstand</button>
     </div>
     <div id="p2p" style="display:none">
       <div class="row">
         <button class="go" id="hostbtn">Spiel erstellen</button>
         <button id="solobtn">Allein gegen Bots</button>
+        <button id="cqbbtn">Häuserkampf</button>
         <button id="rangebtn">Schießstand</button>
       </div>
       <div class="row joinrow">
@@ -456,7 +531,7 @@
         <button id="joinbtn">Beitreten</button>
       </div>
     </div>
-    <div class="row" id="ctlrow"><span class="dim">Steuerung:</span><span class="seg"><button id="ctlmouse">Maus &amp; Tastatur</button><button id="ctltouch">Touch (iPad / Tablet)</button></span></div>
+    <div class="row" id="ctlrow"><span class="dim">Steuerung:</span><span class="seg"><button id="ctlmouse">Maus &amp; Tastatur</button><button id="ctltouch">Touch (iPad / Tablet)</button></span><button id="achbtn" class="achbtn" type="button">🏆 Erfolge</button></div>
     <div id="netinfo" class="dim"></div>
     <div id="err"></div>
     <div class="grid">
@@ -477,7 +552,7 @@
         </div>
         <div class="keys keyhelp">
           <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Laufen</span>
-          <span><kbd>Maus</kbd></span><span>Links schießen · Rechts zielen (Visier)</span>
+          <span><kbd>Maus</kbd></span><span>Links schießen · Rechts zielen (Visier) · mit Tomahawk: rechts werfen</span>
           <span><kbd>Leertaste</kbd></span><span>Springen</span>
           <span><kbd>Shift</kbd></span><span>Sprinten (nur vorwärts, ohne Zielen)</span>
           <span><kbd>Strg</kbd> / <kbd>C</kbd></span><span>Ducken</span>
@@ -503,15 +578,15 @@
           <li>Vor jedem Spawn wählst du dein <b>Loadout</b>: Waffen, Visiere und Aufsätze.</li>
           <li><b>Suchen &amp; Zerstören:</b> wie in CS – Bombe auf A oder B legen (E halten) oder entschärfen, ein Leben pro Runde, Waffen kaufen mit B, 7 Runden gewinnen.</li>
           <li><b>Duell:</b> alle mit derselben Zufallswaffe, ein Leben pro Runde, wer zuerst 5 Runden gewinnt, gewinnt.</li>
-          <li><b>Gun Game:</b> zwei Kills bringen die nächste Waffe, ein Messer-Kill auf der letzten Stufe gewinnt.</li>
+          <li><b>Gun Game:</b> zwei Kills bringen die nächste Waffe, auf der letzten Stufe gewinnt ein Tomahawk-Kill (Hieb oder Wurf).</li>
           <li><b>Deathmatch:</b> freie Waffenwahl, wer zuerst 40 Kills hat, gewinnt.</li>
-          <li><b>Bogenschützen:</b> nur Bogen und Schwert auf Altstadt oder Wüstendorf – 25 Kills gewinnen.</li>
+          <li><b>Bogenschützen:</b> nur Bogen und Schwert auf Altstadt, Wüstendorf, Bergstation oder Dschungeltempel – 25 Kills gewinnen.</li>
           <li><b>Lobby:</b> Wer ein Spiel erstellt, stellt dort Modus, Karte und Bots ein, teilt den Code und startet.</li>
           <li><b>Zombies:</b> gemeinsam Wellen überleben, mit Coins im Shop (B) Waffen, Munition, Granaten, Medipacks und Geschütztürme kaufen.</li>
-          <li><b>Schießstand:</b> alle Waffen testen, Zielscheiben-Challenge sowie Hüpf-Parkour &amp; Häuserkampf-Übung (E).</li>
+          <li><b>Häuserkampf:</b> sechs geführte Einsätze (Leicht bis Elite) – Raum für Raum in fester Reihenfolge, ein Pfeil zeigt den nächsten Raum; bewegliche, gepanzerte und zurückschießende Ziele, Medaillen und Bestzeiten.</li>
+          <li><b>Schießstand:</b> alle Waffen testen, Zielscheiben-Challenge sowie Hüpf-Parkour &amp; Übungshaus (E).</li>
           <li><b>Punkt erobern:</b> Team Blau gegen Rot. Steht nur dein Team im Ring in der Mitte, wird der Punkt erobert; gehalten bringt er 1 Punkt pro Sekunde – 180 gewinnen.</li>
-          <li>Pro Leben: 1 HE-, 1 Blend-, 1 Rauchgranate. Medipacks liegen auf der Karte.</li>
-          <li>Zielen über das Visier macht dich genauer, aber langsamer.</li>
+          <li><b>Erfolge:</b> Schalte 28 Erfolge über Kampf, Häuserkampf, Modi und Bewegung frei – Fortschritt wird im Browser gespeichert.</li>
           <li>Wer eine Runde gewinnt, öffnet ein <b>Glückspaket</b> mit einem zufälligen Waffen-Skin.</li>
         </ul>
       </div>
@@ -580,7 +655,7 @@
 <div class="screen" id="pause">
   <div class="card">
     <h2>PAUSE</h2>
-    <div class="row"><button class="go" id="resume">Weiterspielen</button><button id="editlo">Loadout bearbeiten</button><button id="fullbtn">Vollbild</button></div>
+    <div class="row"><button class="go" id="resume">Weiterspielen</button><button id="editlo">Loadout bearbeiten</button><button id="cqblevelbtn" style="display:none">Level wechseln</button><button id="achbtn2" type="button">🏆 Erfolge</button><button id="fullbtn">Vollbild</button></div>
     <h3>Einstellungen</h3>
     <div class="set">
       <span id="senslbl">Maus-Empfindlichkeit</span><input id="sens" type="range" min="0.2" max="3" step="0.05"><span id="sensv" class="mono"></span>
@@ -623,6 +698,40 @@
     <div class="row" style="margin-top:16px"><button class="go" id="keysok">Fertig</button><button id="keysreset">Standard wiederherstellen</button></div>
   </div>
 </div>
+
+<dialog id="cqbdlg" class="bfdlg" closedby="any" aria-labelledby="cqb-title">
+  <div class="dlgbody">
+    <div class="dlghead">
+      <h1 id="cqb-title">Häuserkampf – Level wählen</h1>
+      <span class="dim">Rot = treffen · Blau = Zivilist (+3 s) · B = Loadout · E = Zeitlauf starten</span>
+    </div>
+    <div id="cqbgrid" class="cqbgrid"></div>
+    <form method="dialog" class="dlgfoot"><button value="close" autofocus>Schließen</button></form>
+  </div>
+</dialog>
+
+<dialog id="achdlg" class="bfdlg" closedby="any" aria-labelledby="ach-title">
+  <div class="dlgbody">
+    <div class="dlghead">
+      <h1 id="ach-title">Erfolge</h1>
+      <span id="achsum" class="dim mono">0 / 28 freigeschaltet</span>
+    </div>
+    <div class="achprog"><div class="achbar"><i id="achbarfill"></i></div><span id="achpct" class="mono">0 %</span></div>
+    <div class="achtabs" id="achtabs">
+      <button type="button" data-cat="all" class="on">Alle</button>
+      <button type="button" data-cat="kampf">Kampf</button>
+      <button type="button" data-cat="cqb">Häuserkampf</button>
+      <button type="button" data-cat="modi">Modi</button>
+      <button type="button" data-cat="move">Bewegung</button>
+    </div>
+    <div id="achgrid" class="achgrid"></div>
+    <form method="dialog" class="dlgfoot"><button value="close" autofocus>Schließen</button></form>
+  </div>
+</dialog>
+
+<div id="achtoasts" role="region" aria-label="Erfolge"></div>
+<div id="achlive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
 <div id="rotate">Bitte das iPad quer halten ↻</div>
 <div id="touch">
   <div id="t_stick"><div id="t_knob"></div></div>
@@ -646,9 +755,9 @@
   <div class="tb sq hid" id="t_shop" data-act="key:KeyB"><b>B</b></div>
   <div id="t_hint">Links: laufen · Rechts: umschauen</div>
 </div>
-<script src="shared.js?v=2026.12.17-2"></script>
-<script src="host.js?v=2026.12.17-2"></script>
-<script src="net.js?v=2026.12.17-2"></script>
-<script src="game.js?v=2026.12.17-2"></script>
+<script src="shared.js?v=2026.12.25-1"></script>
+<script src="host.js?v=2026.12.25-1"></script>
+<script src="net.js?v=2026.12.25-1"></script>
+<script src="game.js?v=2026.12.25-1"></script>
 </body>
 </html>

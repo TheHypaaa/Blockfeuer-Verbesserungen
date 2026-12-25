@@ -21,15 +21,15 @@ GUNS = {
   'revolver': dict(file='Revolver_2', len=0.30, grip=[0, 11], cyl=[2], railC=[5], twohand=[-0.012, -0.075, 0.07], irz=0.07),
   'smg':      dict(file='SubmachineGun_2', len=0.62, grip=[2], gripPt=[0.05, 0.1], mag=[5], handPt=[1.45, 0.42], railC=list(range(12, 24)), irz=0.1),
   'shotgun':  dict(file='Shotgun_3', len=1.0, gripPt=[0.12, -0.08], pump=[1], handPt=[2.1, -0.14], railC=[2], irz=0.06),
-  'm4':       dict(file='AssaultRifle2_1', len=0.92, grip=[0], mag=[3], handPt=[1.75, 0.46], railC=list(range(10, 18)), irear=[9], irz=0.08),
-  'ak':       dict(file='AssaultRifle_2', len=0.92, grip=[1], mag=[3], handPt=[1.95, 0.36], railC=[11], irz=0.11),
+  'm4':       None,   # eigenes Modell, siehe OWN
+  'ak':       None,   # eigenes Modell, siehe OWN
   'lmg':      dict(file='Bullpup_1', len=0.86, grip=[28], mag=[27], handPt=[2.03, 0.04], railC=list(range(2, 22)), irz=0.1),
   'scout':    dict(file='SniperRifle_6', len=1.15, gripPt=[0.0, -0.12], scope=[2], handPt=[1.6, 0.02], railC=list(range(3, 16)), irz=-0.05),
   'longbow':  dict(file='SniperRifle_3', len=1.3, gripPt=[0.05, -0.05], scope=[1], handPt=[1.7, 0.1], railC=list(range(2, 15)), irz=-0.06),
   'knife':    dict(file='Accessories/Bayonet', len=0.3, grip=[0]),
 }
+OWN = {'ak': 'ak47', 'm4': 'm4a1'}   # aus Code gebaute Modelle (tools/ak47.py, tools/m4a1.py)
 GRIP_OFF = (-0.055, 0.06)   # Griffpunkt liegt im Spiel bei y=-0.055, z=+0.06 (wie bei den Kastenmodellen)
-ACC = { 'sup': 'Accessories/Silencer_1', 'vgrip': 'Accessories/Grip', 'laser': 'Accessories/Flashlight' }
 NOSKIN = {'Black', 'Glass'}
 
 verts = bytearray()
@@ -57,6 +57,10 @@ def gun_tris(name, rot=True):
 out = {'version': 2, 'guns': {}, 'acc': {}, 'city': {}}
 R4 = lambda v: round(v, 4)
 for key, cfg in GUNS.items():
+    if cfg is None:
+        tris, meta = __import__(OWN[key]).build()
+        out['guns'][key] = {'parts': {n: emit(t) for n, t in tris.items()}, 'meta': meta}
+        continue
     V, tris, mats, comp = gun_tris(cfg['file'])
     xs = [v[0] for v in V]; L = max(xs) - min(xs); s = cfg['len'] / L
     cb = {}
@@ -122,20 +126,10 @@ for key, cfg in GUNS.items():
     out['guns'][key] = {'parts': parts, 'meta': meta}
     print(key.ljust(9), cfg['file'].ljust(22), {k: v[1] // 3 for k, v in parts.items()}, json.dumps(meta))
 
-# Zubehör: Ursprung am Montagepunkt, in Originaleinheiten * 0.17 (wird je Waffe nachskaliert)
-for key, f in ACC.items():
-    V, tris, mats = load_obj(SRC_G + f + '.obj')
-    xs = [v[0] for v in V]; ys = [v[1] for v in V]
-    if key == 'sup': o = [min(xs), sum(ys) / len(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    elif key == 'vgrip': o = [(min(xs) + max(xs)) / 2, max(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    else: o = [(min(xs) + max(xs)) / 2, max(ys), 0]; T = lambda v: [v[2], v[1] - o[1], -(v[0] - o[0])]
-    g = []
-    for t in tris:
-        col = [min(1, c * 1.18 + 0.03) for c in lin2srgb(mats.get(t[3], [0.3]*3))]
-        g.append((T(V[t[0]]), T(V[t[1]]), T(V[t[2]]), col, 0))
-    out['acc'][key] = emit(g)
-    PV = [T(v) for v in V]
-    out['acc'][key + '_box'] = [round(min(p[k] for p in PV), 4) for k in range(3)] + [round(max(p[k] for p in PV), 4) for k in range(3)]
+# Visiere und Aufsätze: aus Code gebaut (tools/attachments.py)
+for key, t in __import__('attachments').build().items():
+    out['acc'][key] = emit(t)
+    out['acc'][key + '_box'] = [round(f(p[i] for q in t for p in q[:3]), 4) for f in (min, max) for i in range(3)]
 
 # Stadt: GLB lesen, Textur pro Vertex abtasten (3 Farbvarianten)
 texs = [Image.open(SRC_C + p).convert('RGB') for p in ('GLB format/Textures/colormap.png', 'Textures/variation-a.png', 'Textures/variation-b.png')]
