@@ -7,7 +7,7 @@
   'use strict';
   // Spielversion: Host und Freunde müssen dieselbe haben (sonst andere Karten/Modi). Bei jedem Update erhöhen –
   // gleicher Wert in version.txt und in den ?v=-Anhängen der Skripte in index.html (verhindert alte Dateien aus dem Browser-Cache).
-  const VERSION = '2026.12.23-2';
+  const VERSION = '2026.12.25-1';
 
   // ------------------------------------------------------------------ Waffen
   // dmg: Körperschaden, head: Kopf-Multiplikator, rpm: Schuss/Minute, ads: Zielzeit (s),
@@ -236,13 +236,13 @@
   const MODES = {
     gungame: { n: 'Gun Game', d: 'Zwei Kills = nächste Waffe. Letzte Stufe ist der Tomahawk: ein Tomahawk-Kill (Hieb oder Wurf) gewinnt. Messer-Kill klaut eine Stufe.', kpl: 2 },
     dm:      { n: 'Deathmatch', d: 'Freie Waffenwahl. Wer zuerst 40 Kills hat, gewinnt.', limit: 40, ffa: true },
-    sd:      { n: 'Suchen & Zerstören', d: 'Wie in CS: Angreifer legen die Bombe auf Platz A oder B, Verteidiger verhindern oder entschärfen sie. Jeder hat nur ein Leben pro Runde, Waffen kauft ihr zu Rundenbeginn mit Geld (Taste B). Nach 6 Runden werden die Seiten getauscht, wer zuerst 7 Runden gewinnt, gewinnt das Spiel. Nur auf Altstadt, Wüstendorf und Werk.', teams: true, rounds: true, maps: ['werk', 'stadt', 'wueste'] },
-    duel:    { n: 'Duell', d: 'Schnelle Runden mit nur einem Leben: Alle bekommen dieselbe Zufallswaffe, wer als Letzter steht, gewinnt die Runde. Wer zuerst 5 Runden gewinnt, gewinnt das Spiel. Zu zweit ein echtes 1-gegen-1.', ffa: true, rounds: true, maps: ['wueste', 'werk', 'stadt'] },
-    bogen:   { n: 'Bogenschützen', d: 'Jeder gegen jeden, nur mit Jagdbogen und Langschwert – keine Granaten, keine Werkzeuge, keine Killserien. Bogen spannen = anlegen, Rechtsklick zoomt. Wer zuerst 25 Kills hat, gewinnt. Nur auf Altstadt und Wüstendorf.', limit: 25, ffa: true, arch: true, maps: ['stadt', 'wueste'] },
+    sd:      { n: 'Suchen & Zerstören', d: 'Wie in CS: Angreifer legen die Bombe auf Platz A oder B, Verteidiger verhindern oder entschärfen sie. Jeder hat nur ein Leben pro Runde, Waffen kauft ihr zu Rundenbeginn mit Geld (Taste B). Nach 6 Runden werden die Seiten getauscht, wer zuerst 7 Runden gewinnt, gewinnt das Spiel. Nur auf Altstadt, Wüstendorf, Werk, Bergstation und Dschungeltempel.', teams: true, rounds: true, maps: ['werk', 'stadt', 'wueste', 'berg', 'tempel'] },
+    duel:    { n: 'Duell', d: 'Schnelle Runden mit nur einem Leben: Alle bekommen dieselbe Zufallswaffe, wer als Letzter steht, gewinnt die Runde. Wer zuerst 5 Runden gewinnt, gewinnt das Spiel. Zu zweit ein echtes 1-gegen-1.', ffa: true, rounds: true, maps: ['wueste', 'werk', 'stadt', 'tempel', 'berg'] },
+    bogen:   { n: 'Bogenschützen', d: 'Jeder gegen jeden, nur mit Jagdbogen und Langschwert – keine Granaten, keine Werkzeuge, keine Killserien. Bogen spannen = anlegen, Rechtsklick zoomt. Wer zuerst 25 Kills hat, gewinnt. Nur auf Altstadt, Wüstendorf, Bergstation und Dschungeltempel.', limit: 25, ffa: true, arch: true, maps: ['stadt', 'wueste', 'berg', 'tempel'] },
     zombies: { n: 'Zombies', d: 'Gemeinsam gegen Wellen von Zombies auf der Tankstelle. Kills bringen Coins – damit kauft ihr Waffen, Munition, Granaten, Medipacks und Geschütztürme (Taste B).', coop: true, map: 'tanke' },
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
     cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
-    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
+    ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof/Bergstation/Dschungeltempel: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
   const CQB_LEVELS = [
@@ -402,7 +402,7 @@
   // ------------------------------------------------------------------- Karten
   // Materialien (vom Shader als Muster gezeichnet)
   const MAT = { plain: 0, sand: 1, plaster: 2, brick: 3, concrete: 4, asphalt: 5, tiles: 6, wood: 7, metal: 8, glass: 9, stone: 10, roof: 11, grass: 12, lamp: 13, paint: 14, sky: 15, mark: 16 };
-  let boxes = [], deco = [], props = [], hid = 0;
+  let boxes = [], deco = [], props = [], tris = [], hid = 0;
   const MAP = { id: '', name: '', boxes: boxes, deco: deco, props: props, spawns: [], items: [], HX: 0, HZ: 0, env: null };
   // h = 1: Kasten ist nur Ersatzgrafik – wird nicht gezeichnet, wenn die 3D-Modelle geladen sind (Kollision bleibt immer gleich)
   function mk(x0, z0, x1, z1, y0, y1, c, m) {
@@ -437,7 +437,14 @@
       for (const [a, b] of [[x0, z0], [x1 - e, z0], [x0, z1 - e], [x1 - e, z1 - e]]) SD(a - o, b - o, a + e + o, b + e + o, y0 + 0.004, y1 - 0.004, d, MAT.wood);
       for (const yy of [y0 + 0.004, (y0 + y1) / 2 - e / 2, y1 - e]) SD(x0 - o, z0 - o, x1 + o, z1 + o, yy, yy + e - 0.004, d, MAT.wood);
     };
-    return { B, D, S, SD, P, SP, hide, Q, SQ, crate };
+    // einzelnes Dreieck (schräge Flächen, nur Optik): ref = Punkt auf der Innenseite, von dem die Normale wegzeigt
+    const T = (a, b, c, col, m, ref) => {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-7) return;
+      const s = ref && n[0] * (a[0] - ref[0]) + n[1] * (a[1] - ref[1]) + n[2] * (a[2] - ref[2]) < 0 ? -1 / l : 1 / l;
+      tris.push({ p: [a, b, c], n: [n[0] * s, n[1] * s, n[2] * s], c: col, m: m || 0 });
+    };
+    return { B, D, S, SD, P, SP, hide, Q, SQ, crate, T };
   }
   function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -5580,12 +5587,589 @@
     };
   }
 
+  // =========================================================================
+  // Zusatzbauteile für Bergstation und Dschungeltempel: schräge Flächen (MAP.tris), Satteldächer, Nadelbäume, Felsen, Seile
+  // =========================================================================
+  function schraegKit(K, T) {
+    const { B } = K, { ab, dk, N, rr } = T, M = MAT;
+    const mid = l => { const o = [0, 0, 0]; for (const p of l) for (let i = 0; i < 3; i++) o[i] += p[i] / l.length; return o; };
+    const F = (l, c, m, ref) => { for (let i = 1; i < l.length - 1; i++) K.T(l[0], l[i], l[i + 1], c, m, ref); }; // ebenes Vieleck
+    // Körper aus Grund- und Deckfläche (gleiche Eckenzahl)
+    const hull = (a, b, c, m, ct) => {
+      const ref = mid(a.concat(b)), n = a.length;
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; F([a[i], a[j], b[j], b[i]], c, m, ref); }
+      F(b, ct || c, m, ref); F(a, c, m, ref);
+    };
+    // Balken oder Seil zwischen zwei Punkten (quadratischer Querschnitt)
+    const beam = (p, q, w, c, m) => {
+      const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d) || 1, hz = Math.hypot(d[0], d[2]) || 1e-6;
+      const s = hz < 1e-3 ? [1, 0, 0] : [-d[2] / hz, 0, d[0] / hz], u = [(s[1] * d[2] - s[2] * d[1]) / l, (s[2] * d[0] - s[0] * d[2]) / l, (s[0] * d[1] - s[1] * d[0]) / l];
+      const R4 = o => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => [0, 1, 2].map(i => o[i] + (s[i] * a + u[i] * b) * w / 2));
+      hull(R4(p), R4(q), c, m === undefined ? M.metal : m);
+    };
+    // durchhängendes Seil; f(Punkt, i) setzt z. B. Lämpchen
+    const rope = (p, q, sag, w, c, n, f) => {
+      let a = p;
+      for (let i = 1; i <= n; i++) { const t = i / n, b = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t - sag * 4 * t * (1 - t), p[2] + (q[2] - p[2]) * t]; beam(a, b, w, c); if (f && i < n) f(b, i); a = b; }
+    };
+    // Satteldach mit echten Schrägen: First entlang ax, Überstand ov, optional Schneedecke; Kollision gestuft und unsichtbar
+    const dach = (x0, z0, x1, z1, y, rise, ax, col, o) => {
+      o = o || {};
+      const ov = o.ov === undefined ? 0.7 : o.ov, A0 = ax === 'x' ? x0 : z0, A1 = ax === 'x' ? x1 : z1, V0 = ax === 'x' ? z0 : x0, V1 = ax === 'x' ? z1 : x1, vm = (V0 + V1) / 2, hv = (V1 - V0) / 2, k = rise / hv;
+      const pt = (a, v, yy) => ax === 'x' ? [a, yy, v] : [v, yy, a];
+      const lay = (e, in0, d0, d1, c, m) => { for (const s of [-1, 1]) { // Schicht von d0 bis d1 über der Dachfläche, in0 = Rücksprung
+        const vo = vm + s * (hv + ov - in0), yo = y - (ov - in0) * k, a0 = A0 - e, a1 = A1 + e;
+        hull([pt(a0, vo, yo + d0), pt(a1, vo, yo + d0), pt(a1, vm, y + rise + d0), pt(a0, vm, y + rise + d0)], [pt(a0, vo, yo + d1), pt(a1, vo, yo + d1), pt(a1, vm, y + rise + d1), pt(a0, vm, y + rise + d1)], c, m);
+      } };
+      lay(ov, 0, 0, 0.18, col, M.wood);
+      if (o.snow) lay(ov - 0.06, 0.05, 0.18, 0.18 + o.snow, o.snowC, M.sand);
+      if (o.wall) for (const a of [A0 + 0.02, A1 - 0.02]) F([pt(a, V0, y), pt(a, V1, y), pt(a, vm, y + rise)], o.wall, o.wm === undefined ? M.wood : o.wm, pt((A0 + A1) / 2, vm, y));
+      const n = 6; for (let i = 0; i < n; i++) ab(N, 0, 0, ax, A0, A1, V0 + hv * i / n, V1 - hv * i / n, y + rise * i / n, y + rise * (i + 1) / n, col, M.wood);
+    };
+    // Zeltdach (Turm)
+    const spitz = (x, z, r, y, h, col, m, n) => {
+      n = n || 4; const l = []; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2; l.push([x + Math.cos(a) * r, y, z + Math.sin(a) * r]); }
+      for (let i = 0; i < n; i++) K.T(l[i], l[(i + 1) % n], [x, y + h, z], col, m, [x, y, z]);
+      F(l, dk(col, 0.7), m, [x, y + h, z]);
+    };
+    // Nadelbaum aus Kegeln; cs = Farbe der verschneiten Spitzen
+    const tanne = (x, z, h, y, cg, cs, o) => {
+      o = o || {}; const n = 7, r = h * (o.w || 0.27), a0 = rr(0, 6.3), tr = h * 0.022 + 0.05, L = o.l || 3;
+      beam([x, y - 0.3, z], [x, y + h * 0.3, z], tr * 2, [0.3, 0.21, 0.14], M.wood);
+      for (let l = 0; l < L; l++) {
+        const yb = y + h * (0.13 + 0.8 / L * l), R = r * (1 - l * 0.78 / L), yt = Math.min(y + h, yb + h * (1.35 / L)), c = dk(cg, 0.86 + 0.12 * l), tip = [x, yt, z], P = (k, i, j) => { const a = a0 + l * 0.4 + i / n * Math.PI * 2, q = 1 - k + (j ? 0.06 * (i % 2 ? 1 : -1) : 0); return [x + Math.cos(a) * R * q, yb + (yt - yb) * k, z + Math.sin(a) * R * q]; };
+        for (let i = 0; i < n; i++) {
+          const j = i + 1, ref = [x, yb, z];
+          F([P(0, i, 1), P(0, j === n ? 0 : j, 1), P(0.34, j, 0), P(0.34, i, 0)], c, M.grass, ref);
+          K.T(P(0.34, i, 0), P(0.34, j, 0), tip, cs || dk(c, 1.12), cs ? M.sand : M.grass, ref);
+          K.T(P(0, i, 1), P(0, j === n ? 0 : j, 1), [x, yb + 0.05, z], dk(c, 0.6), M.grass, tip);
+        }
+      }
+      if (o.solid) N(x - tr - 0.08, z - tr - 0.08, x + tr + 0.08, z + tr + 0.08, y - 0.5, y + h * 0.3, [0.3, 0.21, 0.14], M.wood);
+    };
+    // Felsblock mit Bruchflächen; cap = Farbe der Oberseite (Schnee, Moos)
+    const fels = (x, z, rx, rz, h, y, col, cap, solid) => {
+      const n = 7, a0 = rr(0, 6.3), ring = (k, yy) => { const l = []; for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2, q = k * rr(0.86, 1.1); l.push([x + Math.cos(a) * rx * q, yy + rr(-0.06, 0.06) * h, z + Math.sin(a) * rz * q]); } return l; };
+      const r0 = ring(1.04, y - 0.25), r1 = ring(1, y + h * 0.5), r2 = ring(0.66, y + h * 0.94), ref = [x, y + h * 0.3, z], top = [x, y + h, z];
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, c = dk(col, rr(0.86, 1.08)); F([r0[i], r0[j], r1[j]], c, M.sand, ref); K.T(r0[i], r1[j], r1[i], c, M.sand, ref); K.T(r1[i], r1[j], r2[j], dk(c, 1.06), M.sand, ref); K.T(r1[i], r2[j], r2[i], dk(c, 1.1), M.sand, ref); K.T(r2[i], r2[j], top, cap || c, M.sand, ref); }
+      if (solid !== false) { N(x - rx * 0.86, z - rz * 0.5, x + rx * 0.86, z + rz * 0.5, y - 0.3, y + h * 0.92, col, M.stone); N(x - rx * 0.5, z - rz * 0.86, x + rx * 0.5, z + rz * 0.86, y - 0.3, y + h * 0.92, col, M.stone); }
+    };
+    return { F, hull, beam, rope, dach, spitz, tanne, fels, mid };
+  }
+  const smst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // =========================================================================
+  // Karte „Bergstation“: verschneites Bergdorf am späten Nachmittag. Angreifer (Team 0) starten im Osten am Skibus, Verteidiger im Westen.
+  // Wege: Piste (Norden, über den Hügel) → Platz A in der Talstation; Dorfplatz mit Christbaum (Mitte) → Pension;
+  // Eisplatz und Dorfgasse (Süden, am Gasthof vorbei) → Platz B im Holzhof. Begehbar: Talstation, Pension, Skiverleih, Gasthof (zwei Etagen, Balkon).
+  // =========================================================================
+  function buildBerg(K) {
+    const { B, D, Q } = K, HX = 38, HZ = 28, M = MAT, T = cqbKit(K, 8101), S = schraegKit(K, T);
+    const { C, rr, dk, N, W, ab, fq, oct, pick, plaque, wall, slab, stair, railing, fakeWin, fakeDoor, room, books, clut, pic, clock, crate, barrel, wlamp, bench } = T;
+    const { hull, beam, rope, dach, spitz, tanne, fels } = S;
+    const SN = [0.9, 0.93, 0.98], SN2 = [0.8, 0.85, 0.93], HO = [0.47, 0.31, 0.19], HOd = [0.33, 0.21, 0.13], HOl = [0.62, 0.44, 0.27], ST = [0.56, 0.55, 0.54], STd = [0.44, 0.43, 0.43], PU = [0.88, 0.85, 0.78];
+    const TG = [0.16, 0.31, 0.22], ROT = [0.7, 0.15, 0.13], GRU = [0.18, 0.4, 0.26], BLA = [0.2, 0.36, 0.56], GOLD = [1, 0.8, 0.35], DK = [0.2, 0.15, 0.12], ROCK = [0.42, 0.42, 0.46], WARM = [1, 0.76, 0.42];
+    const wv = (x, z) => Math.sin(x * 0.31 + z * 0.17) * 0.5 + Math.sin(x * 0.13 - z * 0.29 + 2) * 0.5;
+
+    // ---------------------------------------------------------------- Gelände: flaches Dorf, Pistenhügel im Norden, Eisplatz, Berge ringsum
+    const DRIFT = [[-11, -4.8, 2.0, 0.4], [11.2, 7.5, 1.8, 0.45], [-29, 9.5, 2.6, 0.5], [30, 11.5, 3, 0.6], [25, -15.5, 2.6, 0.5], [-15.5, -11, 2.2, 0.45], [-34.5, 13, 2.5, 0.6], [33, -13, 3, 0.7], [-3, 23.5, 2.2, 0.35], [-16.5, 9, 2, 0.35], [11, -18, 2.6, 0.7], [-4, -19, 2.4, 0.6]];
+    const PX = 21, PZ = 19.6, RX = 8.4, RZ = 5.2;
+    const pond = (x, z) => Math.hypot((x - PX) / RX, (z - PZ) / RZ);
+    function H(x, z) {
+      let h = 3 * smst(-14.8, -22.5, z) * smst(-14, -5.5, x) * smst(24.5, 15, x);
+      for (const [a, b, r, k] of DRIFT) h += k * Math.exp(-((x - a) * (x - a) + (z - b) * (z - b)) / (r * r) * 2.2);
+      const p = pond(x, z); if (p < 1.35) h += (-0.16 - h) * smst(1.3, 1.02, p);
+      const d = Math.hypot(Math.max(0, Math.abs(x) - HX + 1.6), Math.max(0, Math.abs(z) - HZ + 1.6));
+      if (d > 0) {
+        const pis = smst(9, 5, Math.abs(x - 5)) * (z < 0 ? 1 : 0), far = Math.min(1, d / 24);
+        h += 1.9 * smst(0, 2, d) * (1 - pis * 0.6) + Math.min(46, Math.pow(d, 1.28) * 0.34) * (0.82 + 0.18 * Math.sin(x * 0.07 + z * 0.045 + 1)) + far * (1 - pis * 0.7) * (3.2 * Math.sin(x * 0.19 + z * 0.08) + 2.4 * Math.sin(z * 0.23 - x * 0.11));
+      }
+      return h;
+    }
+    const inR = (x, z, a, b, c, d) => x > a && x < c && z > b && z < d;
+    function paint(x, y, z, ny) {
+      const v = 1 + 0.028 * wv(x * 2, z * 2), cv = c => [c[0] * v, c[1] * v, c[2] * v], ot = Math.abs(x) > HX || Math.abs(z) > HZ;
+      if (pond(x, z) < 1.03) return { c: cv([0.56, 0.72, 0.82]), m: M.paint };
+      if (ny < (ot ? 0.66 : 0.5)) return { c: cv(ROCK), m: M.sand };
+      if (!ot) {
+        const q = Math.hypot(x, z * 1.15) + wv(x, z) * 0.7;
+        if (q < 9) return { c: cv([0.58, 0.58, 0.6]), m: M.stone };
+        if (Math.abs(z + wv(x, 3) * 0.5) < 2.7 && Math.abs(x) > 8 || Math.hypot(x - 32, z * 0.8) < 6.5 || Math.hypot(x + 32, z * 0.8) < 6) return { c: cv([0.72, 0.76, 0.83]), m: M.sand };
+        if (Math.abs(z - 21.3 + wv(x, z) * 0.4) < 1.3 && x < 12 || Math.abs(x + 11 + wv(z, x) * 0.4) < 1.5 && z > 2 || Math.abs(x - 11 + wv(z, x) * 0.4) < 1.5 && Math.abs(z) < 18) return { c: cv([0.76, 0.8, 0.87]), m: M.sand };
+      }
+      return { c: cv(y > 26 ? [0.94, 0.95, 0.99] : SN), m: M.sand };
+    }
+    W(-HX - 1, -HZ - 1, HX + 1, -HZ, -5, 40); W(-HX - 1, HZ, HX + 1, HZ + 1, -5, 40); W(-HX - 1, -HZ, -HX, HZ, -5, 40); W(HX, -HZ, HX + 1, HZ, -5, 40);
+
+    // ---------------------------------------------------------------- Bauteile
+    const cap = (x0, z0, x1, z1, y, h) => { D(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, y, y + h * 0.6, SN2, M.sand); D(x0 + 0.03, z0 + 0.03, x1 - 0.03, z1 - 0.03, y + h * 0.6, y + h, SN, M.sand); }; // Schneehaube
+    const drift = (ax, c, s, a0, a1, h) => { // Schneewehe an einer Wand (nur Optik)
+      const P = (a, d, y) => ax === 'x' ? [a, y, c + s * d] : [c + s * d, y, a], w = h * 1.7, m = (a0 + a1) / 2;
+      K.T(P(a0, 0, h), P(a1, 0, h * 0.8), P(m, w, 0.02), SN, M.sand, P(m, 0, -1)); K.T(P(a0, 0, h), P(m, w, 0.02), P(a0 - 0.3, w * 0.4, 0.02), SN2, M.sand, P(m, 0, -1)); K.T(P(a1, 0, h * 0.8), P(m, w, 0.02), P(a1 + 0.3, w * 0.4, 0.02), SN2, M.sand, P(m, 0, -1));
+      K.T(P(a0, 0, h), P(a0 - 0.3, w * 0.4, 0.02), P(a0 - 0.4, 0, 0.02), SN2, M.sand, P(m, 0, -1)); K.T(P(a1, 0, h * 0.8), P(a1 + 0.3, w * 0.4, 0.02), P(a1 + 0.4, 0, 0.02), SN2, M.sand, P(m, 0, -1));
+    };
+    const zapfen = (ax, c, a0, a1, y) => { for (let a = a0; a < a1; a += rr(0.16, 0.5)) { const l = rr(0.12, 0.5), w = 0.035; const P = (u, v, yy) => ax === 'x' ? [a + u, yy, c + v] : [c + v, yy, a + u], t = P(0, 0, y - l), q = [P(-w, -w, y), P(w, -w, y), P(0, w, y)]; for (let i = 0; i < 3; i++) K.T(q[i], q[(i + 1) % 3], t, [0.78, 0.88, 0.96], M.paint, P(0, 0, y)); } };
+    const schneewall = (x0, z0, x1, z1, h, y) => { // aufgetürmter Schnee als Deckung
+      y = y || 0; const b = 0.28; N(x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, y - 0.4, y + h, SN, M.sand);
+      hull([[x0 - b, y - 0.4, z0 - b], [x1 + b, y - 0.4, z0 - b], [x1 + b, y - 0.4, z1 + b], [x0 - b, y - 0.4, z1 + b]], [[x0, y + h * 0.7, z0], [x1, y + h * 0.7, z0], [x1, y + h * 0.7, z1], [x0, y + h * 0.7, z1]], SN2, M.sand);
+      hull([[x0, y + h * 0.7, z0], [x1, y + h * 0.7, z0], [x1, y + h * 0.7, z1], [x0, y + h * 0.7, z1]], [[x0 + 0.2, y + h, z0 + 0.2], [x1 - 0.2, y + h * 0.96, z0 + 0.2], [x1 - 0.2, y + h, z1 - 0.2], [x0 + 0.2, y + h * 0.95, z1 - 0.2]], SN, M.sand);
+    };
+    const mauer = (x0, z0, x1, z1, h) => { B(x0, z0, x1, z1, -0.3, h, ST, M.stone); cap(x0, z0, x1, z1, h, 0.16); };
+    const holz = (x, z, ax, len, h, d, innen) => { // Holzstapel mit runden Stirnseiten
+      d = d || 0.9; ab(N, x, z, ax, -len / 2, len / 2, -d / 2, d / 2, 0, h, HO, M.wood);
+      const r = 0.15; let k = 0; for (let y = r; y < h - 0.02; y += r * 1.8, k++) for (let u = -len / 2 + r + (k % 2) * r; u < len / 2 - r * 0.5; u += r * 2) for (const [a, b] of [[r * 0.95, r * 0.6], [r * 0.6, r * 0.95]]) {
+        const c = dk(HO, 0.8 + 0.3 * ((k * 7 + Math.round(u * 10)) % 5) / 5); ab(D, x, z, ax, u - a, u + a, -d / 2 + 0.03, d / 2 - 0.03, y - b, y + b, c, M.wood); for (const s of [-1, 1]) ab(D, x, z, ax, u - a * 0.75, u + a * 0.75, s < 0 ? -d / 2 : d / 2 - 0.03, s < 0 ? -d / 2 + 0.03 : d / 2, y - b * 0.75, y + b * 0.75, HOl, M.plain);
+      }
+      for (const u of [-len / 2 - 0.05, len / 2 + 0.05]) ab(D, x, z, ax, u - 0.05, u + 0.05, -0.05, 0.05, 0, h + 0.25, HOd, M.wood);
+      const f = ax === 'x' ? [x - len / 2, z - d / 2, x + len / 2, z + d / 2] : [x - d / 2, z - len / 2, x + d / 2, z + len / 2]; if (!innen) cap(f[0], f[1], f[2], f[3], h, 0.2);
+    };
+    const laterne = (x, z, y) => {
+      y = y === undefined ? H(x, z) : y; B(x - 0.07, z - 0.07, x + 0.07, z + 0.07, y - 0.3, y + 3, DK, M.metal); D(x - 0.14, z - 0.14, x + 0.14, z + 0.14, y, y + 0.35, DK, M.metal);
+      D(x - 0.17, z - 0.17, x + 0.17, z + 0.17, y + 3.05, y + 3.4, WARM, M.lamp); for (const [a, b] of [[-0.19, -0.19], [0.15, -0.19], [-0.19, 0.15], [0.15, 0.15]]) D(x + a, z + b, x + a + 0.04, z + b + 0.04, y + 3, y + 3.45, DK, M.metal);
+      spitz(x, z, 0.36, y + 3.43, 0.3, SN, M.sand);
+    };
+    const ski = (ax, c, s, a, y, col) => { for (const o of [0, 0.13]) { fq(ax, c, s, a + o, a + o + 0.09, 0.02, 0.05, y, y + 1.7, col, M.paint); fq(ax, c, s, a + o, a + o + 0.09, 0.04, 0.1, y + 1.7, y + 1.8, col, M.paint); fq(ax, c, s, a + o, a + o + 0.09, 0.05, 0.12, y + 0.65, y + 0.9, C.dark, M.plain); } };
+    const skiReihe = (x, z, ax, len, y) => { // freistehender Skiständer (Deckung)
+      y = y || 0; ab(N, x, z, ax, -len / 2, len / 2, -0.14, 0.14, y, y + 1.45, HO, M.wood); for (const yy of [0.4, 1.15]) ab(D, x, z, ax, -len / 2, len / 2, -0.05, 0.05, y + yy, y + yy + 0.1, HOd, M.wood);
+      for (const u of [-len / 2, len / 2]) { ab(D, x, z, ax, u - 0.05, u + 0.05, -0.35, 0.35, y, y + 0.08, HOd, M.wood); ab(D, x, z, ax, u - 0.05, u + 0.05, -0.05, 0.05, y, y + 1.3, HOd, M.wood); }
+      const c = ax === 'x' ? z : x, a0 = (ax === 'x' ? x : z) - len / 2; let k = 0; for (let u = 0.15; u < len - 0.25; u += 0.36, k++) ski(ax, c + (k % 2 ? 0.05 : -0.05), k % 2 ? 1 : -1, a0 + u, y + 0.02, [ROT, BLA, C.cY, GRU, C.white, C.cO][k * 5 % 6]);
+    };
+    const schneemann = (x, z) => { const y = H(x, z); for (const [r, yy] of [[0.5, 0.42], [0.36, 1.05], [0.25, 1.5]]) for (const [a, b] of oct(r)) { D(x - a, z - b, x + a, z + b, y + yy - r * 0.62, y + yy + r * 0.62, SN, M.sand); D(x - a * 0.7, z - b * 0.7, x + a * 0.7, z + b * 0.7, y + yy - r * 0.95, y + yy + r * 0.95, SN, M.sand); }
+      D(x - 0.3, z - 0.3, x + 0.3, z + 0.3, y + 1.7, y + 1.74, DK, M.plain); D(x - 0.18, z - 0.18, x + 0.18, z + 0.18, y + 1.74, y + 2.0, DK, M.plain); D(x - 0.27, z - 0.27, x + 0.27, z + 0.27, y + 1.26, y + 1.36, ROT, M.plain); beam([x, y + 1.5, z - 0.2], [x, y + 1.47, z - 0.5], 0.06, C.cO, M.plain);
+      for (const a of [-0.09, 0.07]) D(x + a, z - 0.27, x + a + 0.04, z - 0.23, y + 1.57, y + 1.61, DK, M.plain); beam([x + 0.3, y + 1.1, z], [x + 0.85, y + 1.5, z], 0.04, HOd, M.wood); beam([x - 0.3, y + 1.1, z], [x - 0.85, y + 1.4, z], 0.04, HOd, M.wood); N(x - 0.38, z - 0.38, x + 0.38, z + 0.38, y, y + 1.75, SN, M.sand); };
+    // Fassade: Blockbohlen, Eckbalken
+    const bohlen = (x0, z0, x1, z1, y0, y1) => { for (let y = y0 + 0.3; y < y1 - 0.05; y += 0.3) D(x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02, y - 0.015, y + 0.015, HOd, M.wood); };
+    // geschlossenes Chalet: Steinsockel, Holzgeschoss mit Balkon, beleuchtete Fenster, verschneites Dach; f = Eingangsseite 'n'|'s'
+    const chalet = (x0, z0, x1, z1, y, f, lad, far) => {
+      const BX = far ? D : B, zf = f === 's' ? z1 : z0, s = f === 's' ? 1 : -1, w = x1 - x0, y1 = y + 2.7, y2 = y + 5.3;
+      BX(x0, z0, x1, z1, y - (far ? 3 : 0.4), y1, PU, M.plaster); D(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, y - (far ? 3 : 0.2), y + 0.7, ST, M.stone); BX(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, y1, y2, HO, M.wood);
+      for (const x of [x0 - 0.2, x1]) for (const z of [z0 - 0.2, z1]) D(x, z, x + 0.2, z + 0.2, y1, y2, HOd, M.wood);
+      if (far) { // Kulisse: einfacher
+        const hz = (z1 - z0) / 2, hx = w / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = 2.4; for (const [q, c, d] of [[0.7, HOd, 0], [0.62, SN, 0.24]]) for (const sx of [-1, 1]) { const e = hx + q, yo = y2 - q * r / hx + d; K.T([cx + sx * e, yo, z0 - q], [cx + sx * e, yo, z1 + q], [cx, y2 + r + d, z1 + q], c, M.sand, [cx, y2, cz]); K.T([cx + sx * e, yo, z0 - q], [cx, y2 + r + d, z1 + q], [cx, y2 + r + d, z0 - q], c, M.sand, [cx, y2, cz]); }
+        for (const z of [z0 - 0.1, z1 + 0.1]) K.T([x0, y2, z], [x1, y2, z], [cx, y2 + r, z], HO, M.wood, [cx, y2, cz]);
+        for (const [c, sd] of [[z0 - 0.12, -1], [z1 + 0.12, 1]]) for (let x = x0 + 0.9; x < x1 - 1; x += 1.9) { fq('x', c, sd, x, x + 0.9, 0, 0.03, y + 3.5, y + 4.6, T.R() < 0.6 ? WARM : C.glass, T.R() < 0.6 ? M.lamp : M.glass); }
+        return;
+      }
+      bohlen(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, y1, y2);
+      dach(x0, z0, x1, z1, y2, 2.5, 'z', HOd, { ov: 0.9, snow: 0.28, snowC: SN, wall: HO }); for (const x of [x0 - 0.85, x1 + 0.85]) zapfen('z', x, z0 - 0.7, z1 + 0.7, y2 - 0.55);
+      // Fenster und Tür
+      const xm = (x0 + x1) / 2; fakeDoor('x', zf, s, xm - 0.55, xm + 0.55, y, 2.1, pick([GRU, ROT, BLA]));
+      for (const x of [x0 + 1.5, x1 - 1.5]) fakeWin('x', zf, s, x - 0.5, x + 0.5, y + 1.0, y + 2.1, { lit: true, shu: lad, box: false });
+      for (const x of [x0 + 1.7, xm, x1 - 1.7]) fakeWin('x', zf + s * 0.12, s, x - 0.45, x + 0.45, y1 + 0.8, y1 + 1.95, { lit: x !== xm, shu: lad, fr: HOl }); fakeWin('x', zf + s * 0.12, s, xm - 0.4, xm + 0.4, y2 + 0.5, y2 + 1.3, { lit: true, fr: HOl });
+      for (const x of [x0 + 2, x1 - 2]) fakeWin('x', zf - s * (z1 - z0) - s * 0.12, -s, x - 0.45, x + 0.45, y1 + 0.8, y1 + 1.95, { lit: x < xm, shu: lad, fr: HOl });
+      for (const [c, sd] of [[x0, -1], [x1, 1]]) for (const z of [z0 + (z1 - z0) * 0.3, z0 + (z1 - z0) * 0.7]) { fakeWin('z', c, sd, z - 0.45, z + 0.45, y + 1.0, y + 2.1, { lit: z > 0, shu: lad }); fakeWin('z', c + sd * 0.12, sd, z - 0.45, z + 0.45, y1 + 0.8, y1 + 1.95, { lit: sd > 0, fr: HOl }); }
+      // Balkon auf ganzer Breite
+      const b0 = Math.min(zf, zf + s * 1.1), b1 = Math.max(zf, zf + s * 1.1); D(x0 - 0.2, b0, x1 + 0.2, b1, y1 - 0.12, y1 + 0.02, HOd, M.wood); const bz = zf + s * 1.05; D(x0 - 0.2, bz - 0.05, x1 + 0.2, bz + 0.05, y1 + 0.85, y1 + 0.95, HOd, M.wood);
+      for (let x = x0 - 0.15; x < x1 + 0.1; x += 0.2) D(x, bz - 0.025, x + 0.14, bz + 0.025, y1 + 0.02, y1 + 0.85, HO, M.wood); D(x0 - 0.2, bz - 0.09, x1 + 0.2, bz + 0.09, y1 + 0.95, y1 + 1.05, SN, M.sand);
+      D(x1 - 1.6, z0 + 1.4, x1 - 0.8, z0 + 2.2, y2 + 0.5, y2 + 3.2, ST, M.stone); cap(x1 - 1.6, z0 + 1.4, x1 - 0.8, z0 + 2.2, y2 + 3.2, 0.2);
+      drift('z', x0 - 0.06, -1, z0 + 0.5, z1 - 1, 0.5); drift('z', x1 + 0.06, 1, z0 + 1, z1 - 0.5, 0.6); drift('x', zf - s * (z1 - z0), -s, x0 + 0.8, x1 - 2, 0.55); wlamp(xm + 1.0, zf, y + 2.0, 0, s);
+    };
+    const WI = (a, b, o) => Object.assign({ a, b, y0: 1, y1: 2.2 }, o || {}), DR = (a, b, o) => Object.assign({ a, b, y0: 0, y1: 2.35 }, o || {});
+    const out = i => ({ ins: i, nrad: true, fr: HOl, dc: HOd, dl: HO, band: [{ s: -i, c: ST, h: 0.7, m: M.stone }, { s: i, c: HO, h: 1.0, m: M.wood }] });
+    // vier Außenwände auf einmal: ops je Seite
+    const haus = (x0, z0, x1, z1, y, h, ops, col, mat, o) => {
+      const t = 0.3; wall('x', z0, z0 + t, x0, x1, y, h, ops.n || [], col, mat, o ? o(1) : out(1)); wall('x', z1 - t, z1, x0, x1, y, h, ops.s || [], col, mat, o ? o(-1) : out(-1));
+      wall('z', x0, x0 + t, z0 + t, z1 - t, y, h, ops.w || [], col, mat, o ? o(1) : out(1)); wall('z', x1 - t, x1, z0 + t, z1 - t, y, h, ops.e || [], col, mat, o ? o(-1) : out(-1));
+    };
+    const obs = i => ({ ins: i, nrad: true, fr: HOl, dc: HOd, dl: HO, shu: GRU });
+    const boden = (x0, z0, x1, z1, y, c) => { D(x0, z0, x1, z1, y, y + 0.03, c || HOl, M.wood); for (let z = z0 + 0.3; z < z1; z += 0.3) D(x0, z - 0.008, x1, z + 0.008, y + 0.03, y + 0.034, HOd, M.wood); };
+    const balken = (x0, z0, x1, z1, y, ax) => { if (ax === 'z') for (let x = x0 + 0.8; x < x1 - 0.3; x += 1.5) D(x - 0.09, z0, x + 0.09, z1, y - 0.2, y, HOd, M.wood); else for (let z = z0 + 0.8; z < z1 - 0.3; z += 1.5) D(x0, z - 0.09, x1, z + 0.09, y - 0.2, y, HOd, M.wood); };
+    const haenge = (x, z, y, l) => { D(x - 0.015, z - 0.015, x + 0.015, z + 0.015, y - l, y, DK, M.metal); D(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y - l - 0.16, y - l, ROT, M.plain); D(x - 0.15, z - 0.15, x + 0.15, z + 0.15, y - l - 0.19, y - l - 0.16, WARM, M.lamp); };
+    const tisch = (x, z, w, d, y) => { y = y || 0; B(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + 0.7, y + 0.78, HOl, M.wood); for (const a of [-w / 2 + 0.1, w / 2 - 0.18]) for (const b of [-d / 2 + 0.08, d / 2 - 0.16]) D(x + a, z + b, x + a + 0.08, z + b + 0.08, y, y + 0.7, HOd, M.wood); N(x - w / 2 + 0.1, z - d / 2 + 0.1, x + w / 2 - 0.1, z + d / 2 - 0.1, y, y + 0.7, HO, M.wood); clut(x - w / 2 + 0.2, z - d / 2 + 0.15, x + w / 2 - 0.2, z + d / 2 - 0.15, y + 0.78, 3); };
+    const bank = (x, z, ax, l, y) => { y = y || 0; ab(D, x, z, ax, -l / 2, l / 2, -0.17, 0.17, y + 0.4, y + 0.46, HOl, M.wood); for (const u of [-l / 2 + 0.15, l / 2 - 0.23]) ab(D, x, z, ax, u, u + 0.08, -0.15, 0.15, y, y + 0.4, HOd, M.wood); };
+
+    // ================================================================ Talstation (Platz A)
+    {
+      const x0 = -33, z0 = -26.4, x1 = -19, z1 = -15, h = 6.2, G = [0.62, 0.63, 0.64];
+      haus(x0, z0, x1, z1, 0, h, { s: [WI(-32, -30.4), { a: -28.2, b: -23.8, y0: 0, y1: 4.0, bare: 1 }, WI(-21.8, -20.4)], e: [{ a: -22.8, b: -19.4, y0: 0, y1: 3.4, bare: 1 }, WI(-17.6, -16.3)], w: [DR(-19.6, -18.0), WI(-24.6, -23.2)], n: [{ a: -29, b: -23, y0: 3.2, y1: 6.0, bare: 1 }] }, G, M.concrete,
+        i => ({ ins: i, nrad: true, fr: C.trim, dc: DK, dl: ROT, band: [{ s: -i, c: ST, h: 0.9, m: M.stone }, { s: i, c: [0.32, 0.42, 0.5], h: 1.2, m: M.paint }] }));
+      D(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, 0, 0.03, [0.5, 0.5, 0.51], M.tiles);
+      D(x0 - 0.05, z1, x1 + 0.05, z1 + 0.05, 4.3, h, HO, M.wood); D(x1, z0, x1 + 0.05, z1, 3.7, h, HO, M.wood); D(x0 - 0.05, z0, x0, z1, 3.2, h, HO, M.wood); for (let y = 4.6; y < h; y += 0.3) { D(x0, z1 + 0.05, x1, z1 + 0.065, y - 0.015, y + 0.015, HOd, M.wood); D(x1 + 0.05, z0, x1 + 0.065, z1, y - 0.015, y + 0.015, HOd, M.wood); }
+      B(x0, z0, x1, z1, h, h + 0.2, HOd, M.wood); balken(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, h, 'z'); dach(x0, z0, x1, z1, h + 0.2, 3.1, 'z', HOd, { ov: 1, snow: 0.32, snowC: SN, wall: HO });
+      for (const x of [x0 - 0.95, x1 + 0.95]) zapfen('z', x, z0, z1 + 0.9, h - 0.2);
+      plaque('TALSTATION', 'x', z1 + 0.06, 1, -26, 5.7, 0.13, ROT, C.white); clock('x', z1 + 0.06, 1, -26, 7.4); plaque('A', 'z', x1 + 0.06, 1, -21.1, 5.6, 0.2, null, C.yel); plaque('A', 'x', z0 + 0.3, 1, -31, 4.6, 0.2, null, C.yel);
+      for (const [a, b] of [[-28.4, -28.2], [-23.8, -23.6]]) for (let y = 0; y < 4; y += 0.5) D(a, z1 - 0.36, b, z1 + 0.06, y, y + 0.25, (y * 2) % 2 ? C.blk : C.yel, M.paint);
+      for (const [a, b] of [[-23.0, -22.8], [-19.4, -19.2]]) for (let y = 0; y < 3.4; y += 0.5) D(x1 - 0.36, a, x1 + 0.06, b, y, y + 0.25, (y * 2) % 2 ? C.blk : C.yel, M.paint);
+      // Seilbahntechnik: Umlenkscheibe, Schiene, Kabine am Bahnsteig
+      const cab = (x, y, z, c, D0) => { // Gondel (Unterkante y)
+        const E = D0 || D; E(x - 1.1, z - 0.9, x + 1.1, z + 0.9, y, y + 0.95, c, M.paint); E(x - 1.05, z - 0.85, x + 1.05, z + 0.85, y + 0.95, y + 1.95, C.glass, M.glass); E(x - 1.1, z - 0.9, x + 1.1, z + 0.9, y + 1.95, y + 2.12, C.white, M.paint);
+        for (const a of [-1.1, 1.02]) for (const b of [-0.9, 0.82]) D(x + a, z + b, x + a + 0.08, z + b + 0.08, y + 0.95, y + 1.95, C.white, M.paint); D(x - 1.12, z - 0.92, x + 1.12, z + 0.92, y + 0.6, y + 0.75, C.white, M.paint); D(x - 0.05, z - 0.05, x + 0.05, z + 0.05, y + 2.12, y + 3.3, C.steel, M.metal);
+      };
+      cab(-27.6, 0.35, -24.6, ROT, B); D(-27.75, -25.9, -27.45, -23.4, 3.62, 3.8, C.steel, M.metal);
+      for (const [a, b] of oct(2)) D(-26 - a, -23.6 - b, -26 + a, -23.6 + b, 4.35, 4.55, C.yel, M.paint); for (const [a, b] of oct(1.7)) D(-26 - a, -23.6 - b, -26 + a, -23.6 + b, 4.56, 4.6, C.dark, M.metal); D(-26.3, -23.9, -25.7, -23.3, 4.6, h, C.steel, M.metal);
+      // Kommandostand, Drehkreuze, Kisten, Skiständer, Bank
+      B(-32.6, -26, -30.2, -25.8, 0, 2.5, HO, M.wood); B(-30.3, -26, -30.1, -23.8, 0, 1.1, HO, M.wood); B(-32.6, -23.9, -31.2, -23.7, 0, 1.1, HO, M.wood); B(-30.25, -26, -30.15, -23.8, 1.1, 2.3, C.glass, M.glass); D(-32.7, -26.1, -30, -23.6, 2.5, 2.62, HOd, M.wood); D(-32.4, -25.8, -31, -25.2, 0.75, 1.0, C.metal, M.metal); for (let k = 0; k < 5; k++) D(-32.2 + k * 0.24, -25.6, -32.1 + k * 0.24, -25.5, 1.0, 1.05, k % 2 ? C.ledR : C.ledG, M.lamp);
+      for (const x of [-23.6, -22.2]) { B(x - 0.15, -18.4, x + 0.15, -17.2, 0, 1.05, C.steel, M.metal); D(x + 0.15, -17.85, x + 0.9, -17.8, 0.75, 0.8, C.steel, M.metal); }
+      crate(-21, -24.8, 1.3, 1.3, 1.3); crate(-22.3, -25, 1.1, 1.1, 0.9, 0, C.woodD); crate(-21, -24.8, 0.9, 0.9, 0.8, 1.3, C.woodD); skiReihe(-29.6, -18.2, 'x', 2.8); crate(-31.8, -17.0, 1.2, 1.2, 1.1);
+      for (const x of [-30, -26, -22]) for (const z of [-21, -17]) { D(x - 0.015, z - 0.015, x + 0.015, z + 0.015, 5.2, h, C.dark, M.metal); D(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 5.0, 5.2, C.dark, M.metal); D(x - 0.24, z - 0.24, x + 0.24, z + 0.24, 4.96, 5.0, C.lampW, M.lamp); }
+      pic('x', z1 - 0.3, -1, -30.2, -28.8, 2.5, 3.6, BLA); pic('z', x1 - 0.3, -1, -25.8, -24.4, 1.4, 2.6, C.cY);
+      drift('x', z1 + 0.05, 1, -32.6, -29.4, 0.5); drift('x', z1 + 0.05, 1, -22.8, -19.4, 0.55); drift('z', x1 + 0.05, 1, -18.6, -15.4, 0.5);
+      // Seil mit Stützen und Gondeln den Berg hinauf
+      const stz = [-44, -62, -82].map(z => [z, H(-26, z) + 9]); let p = [4.45, -25];
+      for (const [z, y] of stz) {
+        for (const x of [-28, -24]) beam([x, p[0], p[1]], [x, y, z], 0.07, C.dark);
+        beam([-26, H(-26, z) - 1, z], [-26, y - 0.2, z], 0.6, C.steel); D(-28.4, z - 0.2, -23.6, z + 0.2, y - 0.35, y - 0.05, C.steel, M.metal); for (const x of [-28, -24]) D(x - 0.12, z - 0.9, x + 0.12, z + 0.9, y - 0.2, y + 0.05, C.yel, M.paint);
+        p = [y, z];
+      }
+      for (const [x, z, c] of [[-24, -35, BLA], [-28, -53, C.cY], [-24, -72, ROT]]) { const l = [[-25, 4.45]].concat(stz); let y = 0; for (let i = 1; i < l.length; i++) if (z <= l[i - 1][0] && z >= l[i][0]) y = l[i - 1][1] + (l[i][1] - l[i - 1][1]) * (z - l[i - 1][0]) / (l[i][0] - l[i - 1][0]); cab(x, y - 3.3, z, c); }
+    }
+
+    // ================================================================ Pension zwischen den Plätzen
+    {
+      const x0 = -25, z0 = -5.2, x1 = -15, z1 = 5.2, h = 3.0;
+      haus(x0, z0, x1, z1, 0, h, { n: [WI(-24, -22.8), DR(-21.2, -19.8), WI(-17.6, -16.4)], s: [WI(-23.6, -22.4), DR(-20.4, -19.0), WI(-17.4, -16.2)], w: [WI(-3.8, -2.6), DR(-0.7, 0.7), WI(2.6, 3.8)], e: [WI(-3.9, -2.5), DR(2.4, 3.8), WI(-0.7, 0.7)] }, PU, M.plaster);
+      boden(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, 0); B(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, h, h + 0.25, HOd, M.wood); balken(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, h, 'x');
+      B(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, h + 0.25, 5.9, HO, M.wood); bohlen(x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, h + 0.25, 5.9); dach(x0, z0, x1, z1, 5.9, 3, 'x', HOd, { ov: 1, snow: 0.3, snowC: SN, wall: HO });
+      for (const z of [z0 - 0.95, z1 + 0.95]) zapfen('x', z, x0 - 0.8, x1 + 0.8, 5.25);
+      for (const [c, s] of [[z0 - 0.05, -1], [z1 + 0.05, 1]]) for (const x of [-23.4, -20, -16.6]) fakeWin('x', c, s, x - 0.5, x + 0.5, 4.1, 5.3, { lit: x > -23, shu: ROT, fr: HOl, box: false });
+      for (const [c, s] of [[x0 - 0.05, -1], [x1 + 0.05, 1]]) for (const z of [-2.8, 0, 2.8]) fakeWin('z', c, s, z - 0.5, z + 0.5, 4.1, 5.3, { lit: z !== 0, shu: ROT, fr: HOl });
+      plaque('PENSION', 'z', x1 + 0.06, 1, 0, 3.95, 0.075, HOd, GOLD); wlamp(x1, 4.3, 2.4, 1, 0); wlamp(-19.4, z0, 2.5, 0, -1); wlamp(-18.6, z1, 2.5, 0, 1); wlamp(x0, 1.2, 2.5, -1, 0);
+      // Kachelofen in der Mitte teilt den Raum und nimmt die gerade Sicht
+      B(-21.3, -1.3, -20.0, 1.3, 0, h, [0.3, 0.5, 0.42], M.tiles); D(-21.4, -1.4, -19.9, 1.4, 0, 0.35, ST, M.stone); D(-21.4, -1.4, -19.9, 1.4, 2.3, 2.42, ST, M.stone); D(-20.0, -0.45, -19.96, 0.45, 0.6, 1.2, DK, M.metal); D(-19.96, -0.35, -19.94, 0.35, 0.68, 1.1, [1, 0.5, 0.15], M.lamp);
+      B(-17.6, -4.9, -15.5, -4.1, 0, 1.05, HO, M.wood); D(-17.7, -4.95, -15.4, -4.0, 1.05, 1.12, HOl, M.wood); clut(-17.4, -4.7, -15.8, -4.3, 1.12, 3); fq('x', z0 + 0.3, 1, -19.4, -17.9, 0, 0.05, 1.3, 2.2, HOd, M.wood); for (let k = 0; k < 4; k++) fq('x', z0 + 0.3, 1, -19.2 + k * 0.34, -19.14 + k * 0.34, 0.05, 0.08, 1.7, 1.9, GOLD, M.metal);
+      tisch(-23.2, 3.3, 1.6, 0.9); bank(-23.2, 2.6, 'x', 1.5); bank(-23.2, 4.05, 'x', 1.5); tisch(-17.2, 1.3, 0.9, 1.5); bank(-16.5, 1.3, 'z', 1.4); bank(-17.9, 1.3, 'z', 1.4);
+      B(-24.7, -4.9, -23.2, -4.45, 0, 1.0, HO, M.wood); books('x', -24.6, -23.3, -4.85, -4.5, 1.0, 0.26); D(-23.6, -2.6, -21.8, -1.0, 0.03, 0.045, ROT, M.plain);
+      for (const [x, z] of [[-23.2, 2.9], [-17.2, 1.3], [-22.8, -2.6], [-17.5, -2.8]]) haenge(x, z, h - 0.2, 0.55); pic('z', x0 + 0.3, 1, -2.2, -1.2, 1.3, 2.0); ski('x', z1 - 0.3, -1, -21.6, 0.05, BLA);
+      drift('x', z0, -1, -24.4, -22, 0.5); drift('z', x1, 1, -5, -2.8, 0.45); drift('x', z1, 1, -18.6, -15.4, 0.5);
+    }
+
+    // ================================================================ Skiverleih (Mitte Nord)
+    {
+      const x0 = -7, z0 = -14.4, x1 = 7, z1 = -8, h = 3.1;
+      haus(x0, z0, x1, z1, 0, h, { n: [WI(-5.4, -4.2), DR(-0.9, 0.7), WI(3.8, 5)], s: [DR(-5.2, -3.6), WI(-2.2, -0.8), WI(0.6, 2), DR(3.6, 5.2)], w: [WI(-12, -10.6)], e: [DR(-12.2, -10.8)] }, HO, M.wood, i => ({ ins: i, nrad: true, fr: HOl, dc: HOd, dl: HOl, band: [{ s: -i, c: ST, h: 0.7, m: M.stone }] }));
+      boden(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, 0, [0.55, 0.45, 0.34]); B(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, h, h + 0.2, HOd, M.wood); balken(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, h, 'z');
+      dach(x0, z0, x1, z1, h + 0.2, 2.2, 'x', HOd, { ov: 0.9, snow: 0.3, snowC: SN, wall: HO }); zapfen('x', z1 + 0.85, x0 - 0.7, x1 + 0.7, h - 0.25); plaque('SKIVERLEIH', 'x', z1, 1, -0.1, 3.0, 0.07, BLA, C.white);
+      for (const x of [-6.2, 2.6]) wlamp(x, z1, 2.3, 0, 1); wlamp(1.3, z0, 2.4, 0, -1); wlamp(x1, -10.2, 2.3, 1, 0);
+      skiReihe(-1.2, -11.6, 'x', 3.4); skiReihe(3.4, -11.9, 'x', 2.2); B(-6.6, -13.4, -5.9, -10.2, 0, 1.05, HOl, M.wood); D(-6.65, -13.45, -5.8, -10.15, 1.05, 1.12, HOd, M.wood); clut(-6.4, -13, -6.1, -10.6, 1.12, 4);
+      // Helm- und Schuhregale an den Wänden
+      for (const [a, b] of [[-3.8, -1.3], [1.2, 3.4]]) for (const y of [0.35, 0.95, 1.55]) { fq('x', z0 + 0.3, 1, a, b, 0, 0.36, y, y + 0.05, HOl, M.wood); for (let u = a + 0.12; u < b - 0.25; u += 0.34) fq('x', z0 + 0.3, 1, u, u + 0.24, 0.05, 0.3, y + 0.05, y + 0.28, pick([ROT, BLA, C.cY, C.white, C.dark, GRU]), M.paint); }
+      for (let k = 0; k < 6; k++) ski('z', x1 - 0.3, -1, -10.3 + k * 0.32, 0.05, [ROT, BLA, C.cY, GRU, C.white, C.cO][k]); for (const x of [-4.4, 0, 4.4]) haenge(x, -10.2, h - 0.2, 0.5); crate(5.9, -13.4, 1.1, 1.1, 1.0);
+      drift('x', z1, 1, -3.2, -0.4, 0.4); drift('z', x0, -1, -14, -11, 0.6); drift('z', x1, 1, -10.2, -8.2, 0.4); skiReihe(9.2, -12.4, 'z', 2.6); schneemann(-9.4, -9.2);
+    }
+
+    // ================================================================ Gasthof (Mitte Süd): Gaststube, Treppe, Zimmer, Balkon zum Platz
+    {
+      const x0 = -9, z0 = 9.6, x1 = 9, z1 = 19.4, h = 3.2, Y2 = 3.42, h2 = 2.7, YR = Y2 + h2;
+      haus(x0, z0, x1, z1, 0, h, { n: [WI(-8, -6.8), DR(-5.2, -3.6), WI(-2.2, -0.8), WI(0.8, 2.2), DR(3.6, 5.2), WI(6.8, 8)], s: [WI(-7, -5.6), DR(-2.2, -0.6), WI(2.4, 3.8)], w: [DR(13.4, 15), WI(16.6, 17.8)], e: [WI(10.6, 11.6), DR(17.4, 18.9)] }, PU, M.plaster);
+      boden(x0 + 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, 0); const hole = { x0: 7.0, z0: 11.9, x1: 8.7, z1: 17.1 };
+      slab(x0, z0, x1, z1, h, Y2, [hole], HOl, M.wood); for (let z = z0 + 1; z < z1 - 0.4; z += 1.5) D(x0 + 0.3, z - 0.09, 6.95, z + 0.09, h - 0.2, h, HOd, M.wood);
+      stair(7.1, 12.3, 8.7, 16.9, 0, Y2, 'n', 13, HO, M.wood, { open: 1 }); railing('z', 7.02, 12.3, 17.1, Y2, 1.0, HOd); railing('x', 17.06, 7.0, 8.7, Y2, 1.0, HOd);
+      // Obergeschoss
+      haus(x0, z0, x1, z1, Y2, h2, { n: [WI(-7, -5.8), DR(-3.6, -2.2), DR(2.2, 3.6), WI(5.8, 7)], s: [WI(-6.6, -5.4), WI(-0.6, 0.6), WI(4.6, 5.8)], w: [WI(13.4, 14.6)], e: [WI(10.4, 11.6)] }, HO, M.wood, obs);
+      B(x0 - 0.1, z0 - 0.1, x1 + 0.1, z1 + 0.1, YR, YR + 0.2, HOd, M.wood); dach(x0, z0, x1, z1, YR + 0.2, 3.3, 'x', HOd, { ov: 1.1, snow: 0.34, snowC: SN, wall: HO }); for (const z of [z0 - 1.05, z1 + 1.05]) zapfen('x', z, x0 - 0.9, x1 + 0.9, YR - 0.5);
+      B(-6.6, 15.6, -5.6, 16.6, YR + 0.2, YR + 4.6, ST, M.stone); cap(-6.6, 15.6, -5.6, 16.6, YR + 4.6, 0.25);
+      // Balkon
+      B(x0, 8.0, x1, z0, Y2 - 0.2, Y2, HOl, M.wood); railing('x', 8.06, x0, x1, Y2, 1.0, HOd); railing('z', x0 + 0.05, 8.0, z0, Y2, 1.0, HOd); railing('z', x1 - 0.05, 8.0, z0, Y2, 1.0, HOd); D(x0, 7.97, x1, 8.15, Y2 + 1.0, Y2 + 1.1, SN, M.sand);
+      for (let x = x0 + 0.1; x < x1; x += 0.24) D(x, 8.0, x + 0.17, 8.03, Y2, Y2 + 0.94, HO, M.wood); for (const x of [-8.8, -3, 3, 8.8]) { B(x - 0.1, 8.05, x + 0.1, 8.25, 0, Y2 - 0.2, HOd, M.wood); beam([x, Y2 - 0.9, 8.15], [x, Y2 - 0.25, 9.2], 0.12, HOd, M.wood); }
+      plaque('GASTHOF', 'x', 8.0, -1, 0, Y2 + 0.72, 0.085, HOd, GOLD);
+      // Gaststube: Tresen, Tische, Bänke, Ofen
+      B(-8.0, 10.6, -7.2, 13.0, 0, 1.08, HO, M.wood); D(-8.1, 10.5, -7.1, 13.1, 1.08, 1.15, HOl, M.wood); clut(-7.9, 10.8, -7.4, 12.7, 1.15, 5);
+      for (const y of [1.3, 1.75, 2.2]) { fq('z', x0 + 0.3, 1, 10.4, 13.1, 0, 0.25, y, y + 0.04, HOl, M.wood); for (let z = 10.5; z < 13; z += 0.17) fq('z', x0 + 0.3, 1, z, z + 0.08, 0.08, 0.16, y + 0.04, y + 0.28, pick([C.green, C.cO, C.glassL, C.cR, GOLD]), M.paint); }
+      for (const [x, z] of [[-3.6, 12.4], [1, 12.4], [-3.4, 16.8], [1.2, 16.8]]) { tisch(x, z, 1.9, 0.95); bank(x, z - 0.8, 'x', 1.8); bank(x, z + 0.8, 'x', 1.8); haenge(x, z, h - 0.2, 0.6); }
+      B(4.4, 13.6, 5.8, 15.0, 0, h, ST, M.stone); D(4.3, 13.5, 5.9, 15.1, 0, 0.4, STd, M.stone); D(4.36, 13.9, 4.4, 14.7, 0.5, 1.2, DK, M.metal); D(4.34, 14.0, 4.36, 14.6, 0.56, 1.05, [1, 0.5, 0.15], M.lamp); holz(5.2, 15.7, 'x', 1.3, 0.8, 0.5, 1);
+      B(-8.6, 18.1, -7.2, 19.0, 0, 1.9, HOd, M.wood); barrel(-8.3, 15.9); pic('x', z1 - 0.3, -1, 0.2, 1.6, 1.4, 2.2); pic('z', x0 + 0.3, 1, 15.3, 16.3, 1.5, 2.2); clock('x', z0 + 0.3, 1, -3, 2.65); for (const x of [-4, 2]) fq('x', z1 - 0.3, -1, x - 0.4, x + 0.4, 0, 0.12, 2.3, 2.6, HOd, M.wood);
+      // Zimmer oben: Zwischenwand mit Tür, Betten, Schränke
+      wall('x', 14.0, 14.16, x0 + 0.3, 6.9, Y2, h2, [DR(-5, -3.7), DR(1.6, 2.9)], HOl, M.wood, { ins: 1, nrad: true, fr: HOd, dc: HOd }); wall('z', -1.3, -1.14, 14.16, z1 - 0.3, Y2, h2, [DR(16.2, 17.4)], HOl, M.wood, { ins: 1, nrad: true, fr: HOd, dc: HOd });
+      const bett = (x, z, c) => { B(x - 0.5, z - 1, x + 0.5, z + 1, Y2, Y2 + 0.5, HO, M.wood); D(x - 0.46, z - 0.95, x + 0.46, z + 0.95, Y2 + 0.5, Y2 + 0.62, C.white, M.plain); D(x - 0.48, z - 0.97, x + 0.48, z + 0.35, Y2 + 0.55, Y2 + 0.68, c, M.plain); D(x - 0.5, z + 0.95, x + 0.5, z + 1.03, Y2, Y2 + 1.0, HOd, M.wood); };
+      bett(-7.9, 17.9, ROT); bett(-3.4, 17.9, BLA); bett(1.6, 17.9, GRU); bett(3.4, 17.9, ROT); B(-8.6, 14.3, -7.4, 14.9, Y2, Y2 + 1.9, HOd, M.wood); B(5.4, 14.3, 6.8, 14.9, Y2, Y2 + 1.9, HOd, M.wood); tisch(0, 11.6, 1.5, 0.8, Y2); tisch(-6.6, 11.6, 1.2, 0.8, Y2);
+      D(-1.6, 11, 1.6, 13, Y2 + 0.005, Y2 + 0.02, ROT, M.plain); for (const [x, z] of [[-5, 12], [0, 12], [5, 12], [-5, 16.8], [3, 16.8]]) haenge(x, z, YR, 0.4);
+      for (const x of [-6, -2.8, 2.8, 6]) wlamp(x, z0, 2.5, 0, -1); wlamp(0.2, z1, 2.6, 0, 1); wlamp(x0, 12.8, 2.6, -1, 0); wlamp(x1, 16.8, 2.6, 1, 0);
+      drift('x', z1, 1, -5.2, -2.6, 0.5); drift('x', z1, 1, 4.4, 8.6, 0.6); drift('z', x0, -1, 10, 12.8, 0.4); drift('z', x1, 1, 12.2, 16, 0.6);
+    }
+
+    // ================================================================ geschlossene Chalets und Kapelle
+    chalet(14, -13.4, 22, -6, 0, 's', GRU); chalet(14, 5.4, 22, 12.4, 0, 'n', ROT);
+    {
+      const x0 = -13.6, z0 = 22.8, x1 = -6.6, z1 = 26.8; B(x0, z0, x1, z1, -0.4, 3.8, PU, M.plaster); D(x0 - 0.06, z0 - 0.06, x1 + 0.06, z1 + 0.06, -0.2, 0.7, ST, M.stone); dach(x0 + 2, z0, x1, z1, 3.8, 2.6, 'x', [0.34, 0.24, 0.2], { ov: 0.4, snow: 0.26, snowC: SN, wall: PU, wm: M.plaster });
+      B(x0 - 0.2, z0 + 0.6, x0 + 2.6, z0 + 3.4, 0, 8.4, PU, M.plaster); D(x0 - 0.3, z0 + 0.5, x0 + 2.7, z0 + 3.5, 8.3, 8.6, ST, M.stone); spitz(x0 + 1.2, z0 + 2, 2.4, 8.6, 5, SN2, M.sand); D(x0 + 1.17, z0 + 1.97, x0 + 1.23, z0 + 2.03, 13.4, 14.6, GOLD, M.metal); D(x0 + 0.85, z0 + 1.97, x0 + 1.55, z0 + 2.03, 14.1, 14.18, GOLD, M.metal);
+      for (const s of [-1, 1]) { fq('x', s < 0 ? z0 + 0.6 : z0 + 3.4, s, x0 + 0.7, x0 + 1.7, 0.0, 0.04, 6.2, 7.6, DK, M.plain); } fq('z', x0 - 0.2, -1, z0 + 1.5, z0 + 2.5, 0, 0.04, 6.2, 7.6, DK, M.plain); clock('x', z0 + 0.6, -1, x0 + 1.2, 5.6);
+      fakeDoor('x', z0, -1, -9.6, -8.4, 0, 2.4, HO); for (const x of [-10.8, -7.3]) { fq('x', z0, -1, x - 0.35, x + 0.35, 0, 0.03, 1.4, 3.0, WARM, M.lamp); fq('x', z0, -1, x - 0.03, x + 0.03, 0.03, 0.05, 1.4, 3.0, DK, M.metal); fq('x', z0, -1, x - 0.35, x + 0.35, 0.03, 0.05, 2.2, 2.26, DK, M.metal); }
+    }
+
+    // ================================================================ Dorfplatz: Christbaum, Marktstände, Lichterketten
+    {
+      for (const [a, b] of oct(1.7)) { B(-a, -b, a, b, -0.2, 0.5, ST, M.stone); D(-a + 0.12, -b + 0.12, a - 0.12, b - 0.12, 0.5, 0.58, SN, M.sand); }
+      N(-0.45, -0.45, 0.45, 0.45, 0.5, 4, HO, M.wood); tanne(0, 0, 9.5, 0.5, TG, SN, { w: 0.24, l: 5 });
+      const lc = [[1, 0.35, 0.25], [1, 0.8, 0.35], [0.4, 0.75, 1], [0.5, 1, 0.5]]; for (let i = 0; i < 90; i++) { const k = i / 90, y = 1.75 + k * 7.6, r = 2.15 * (1 - k * 0.98) * (0.78 + 0.22 * ((i * 7) % 5) / 5), a = i * 0.72; const x = Math.cos(a) * r, z = Math.sin(a) * r; D(x - 0.06, z - 0.06, x + 0.06, z + 0.06, y - 0.06, y + 0.06, lc[i % 4], M.lamp); }
+      for (const [w, h] of [[0.35, 0.1], [0.1, 0.35], [0.22, 0.22]]) D(-w, -0.06, w, 0.06, 10 - h, 10 + h, GOLD, M.lamp);
+      for (const [x, z, c] of [[1.2, -1.2, ROT], [-1.1, -1.1, BLA], [-1.2, 0.9, GRU], [1.0, 1.1, C.cY]]) { D(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0.55, 0.88, c, M.paint); D(x - 0.21, z - 0.04, x + 0.21, z + 0.04, 0.55, 0.9, C.white, M.paint); }
+    }
+    const stand = (x, z, s, c, txt) => { // Marktstand, Verkaufsseite in Richtung s (entlang z)
+      const w = 1.5, d = 0.95, Z = (a, b) => [Math.min(z + s * a, z + s * b), Math.max(z + s * a, z + s * b)], bz = (f, u0, u1, a, b, y0, y1, cc, m) => { const [p, q] = Z(a, b); f(x + u0, p, x + u1, q, y0, y1, cc, m); };
+      bz(B, -w, w, d - 0.5, d, 0, 1.0, HO, M.wood); bz(D, -w - 0.06, w + 0.06, d - 0.6, d + 0.12, 1.0, 1.07, HOl, M.wood); bz(B, -w, w, -d, -d + 0.1, 0, 2.3, HO, M.wood); for (const u of [-w, w - 0.1]) bz(B, u, u + 0.1, -d, d - 0.5, 0, 2.3, HO, M.wood); for (const u of [-w, w - 0.1]) bz(D, u, u + 0.1, d - 0.1, d, 1.0, 2.3, HOd, M.wood);
+      B(x - w, z - d, x + w, z + d, 2.3, 2.36, HOd, M.wood); dach(x - w, z - d, x + w, z + d, 2.36, 0.75, 'x', HOd, { ov: 0.3, snow: 0.18, snowC: SN, wall: HO });
+      for (let u = -w - 0.1, i = 0; u < w; u += 0.4, i++) bz(D, u, Math.min(w + 0.1, u + 0.4), d + 0.1, d + 0.14, 1.98, 2.34, i % 2 ? C.white : c, M.plain);
+      for (let u = -w + 0.2, i = 0; u < w - 0.3; u += 0.42, i++) { bz(D, u, u + 0.34, d - 0.5, d - 0.1, 1.07, 1.17, HOd, M.wood); bz(D, u + 0.04, u + 0.3, d - 0.46, d - 0.14, 1.17, 1.25, [[0.8, 0.45, 0.2], [0.85, 0.2, 0.15], GOLD, [0.5, 0.3, 0.18]][i % 4], M.plain); }
+      for (const u of [-0.9, 0, 0.9]) bz(D, u - 0.07, u + 0.07, d - 0.2, d - 0.06, 2.1, 2.26, WARM, M.lamp); if (txt) plaque(txt, 'x', z + s * (d + 0.32), s, x, 2.62, 0.035, HOd, GOLD);
+    };
+    stand(-7.4, -4.6, 1, ROT, 'PUNSCH'); stand(7.6, 4.9, -1, GRU, 'BROT'); stand(-6.6, 5.4, -1, C.cO, ''); stand(8.0, -5.0, 1, BLA, 'HONIG');
+    for (const [x, z] of [[-3.4, -5.4], [3.6, -5.6], [4.2, 5.2]]) { for (const [a, b] of oct(0.36)) D(x - a, z - b, x + a, z + b, 1.02, 1.08, HOl, M.wood); D(x - 0.05, z - 0.05, x + 0.05, z + 0.05, 0, 1.02, HOd, M.wood); N(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 0, 1.08, HO, M.wood); clut(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 1.08, 2); }
+    for (const [x0, x1] of [[-6, -7], [0.4, 0.6], [6, 7]]) rope([x0, 3.0, -7.1], [x1, 4.3, 8.0], 0.5, 0.025, DK, 16, (p, i) => D(p[0] - 0.05, p[2] - 0.05, p[0] + 0.05, p[2] + 0.05, p[1] - 0.14, p[1] - 0.02, i % 2 ? WARM : GOLD, M.lamp));
+    for (const [x, z] of [[-10.6, 1.8], [10.8, -2.2], [10.6, 8.6], [-10.6, -6.4]]) laterne(x, z);
+    schneewall(-13.6, -3.4, -12.6, -0.6, 1.25); schneewall(12.2, 0.4, 13.2, 3.2, 1.2);
+
+    // ================================================================ Eisplatz (Südosten): Banden mit Lücken, Tore
+    {
+      const y = -0.16, band = (ax, c, a0, a1) => { ab(B, 0, 0, ax, a0, a1, c - 0.07, c + 0.07, y - 0.3, y + 1.05, C.white, M.paint); ab(D, 0, 0, ax, a0, a1, c - 0.08, c + 0.08, y, y + 0.22, C.cY, M.paint); ab(D, 0, 0, ax, a0 - 0.02, a1 + 0.02, c - 0.09, c + 0.09, y + 1.0, y + 1.09, BLA, M.paint); for (let a = a0 + 0.5; a < a1; a += 1.5) ab(D, 0, 0, ax, a - 0.03, a + 0.03, c - 0.1, c + 0.1, y, y + 1.0, C.steel, M.metal); };
+      band('x', 15.6, 16.4, 19.4); band('x', 15.6, 22, 25.4); band('x', 23.6, 17, 20.6); band('x', 23.6, 23, 25.8); band('z', 13.6, 17.2, 19); band('z', 28.4, 17.4, 21.4);
+      for (const [x, s] of [[15.2, -1], [26.8, 1]]) { for (const z of [18.7, 20.5]) D(x - 0.04, z - 0.04, x + 0.04, z + 0.04, y, y + 1.2, ROT, M.paint); D(x - 0.04, 18.7, x + 0.04, 20.5, y + 1.14, y + 1.22, ROT, M.paint); for (let z = 18.8; z < 20.5; z += 0.2) beam([x, y + 1.15, z], [x + s * 0.8, y, z], 0.02, C.white, M.plain); D(x - 0.01, 16, x + 0.01, 23, y + 0.005, y + 0.012, ROT, M.paint); }
+      D(20.95, 15.8, 21.05, 23.4, y + 0.005, y + 0.012, ROT, M.paint); for (const [a, b] of oct(1.2)) { D(21 - a, 19.6 - b, 21 + a, 19.6 + b, y + 0.002, y + 0.008, BLA, M.paint); D(21 - a * 0.92, 19.6 - b * 0.92, 21 + a * 0.92, 19.6 + b * 0.92, y + 0.004, y + 0.01, [0.6, 0.75, 0.84], M.paint); }
+      schneewall(20.4, 18.9, 21.6, 20.3, 1.15, y); bench(24, 14.0, 'x', 1.8); laterne(12.6, 15.8); laterne(30.2, 23.4); laterne(29.8, 15.4);
+      schneewall(11.2, 21.6, 12.4, 25.2, 1.4);
+    }
+
+    // ================================================================ Platz B: Holzhof mit Pistenraupe
+    {
+      mauer(-13.8, 6.6, -13.3, 11.4, 1.25); mauer(-13.8, 16.2, -13.3, 18.6, 1.25); holz(-29.5, 23.4, 'x', 4.4, 2.0); holz(-33.6, 18.6, 'z', 3.6, 1.6); holz(-20.4, 11.0, 'x', 3.0, 1.5); holz(-26.8, 13.0, 'z', 2.2, 1.2);
+      // Pistenraupe
+      const x = -19.2, z = 22.6; N(x - 2.3, z - 1.35, x + 2.0, z + 1.35, 0, 1.35, ROT, M.metal); N(x - 0.6, z - 1.1, x + 1.3, z + 1.1, 1.35, 2.7, ROT, M.metal); N(x + 2.0, z - 1.8, x + 2.7, z + 1.8, 0, 1.0, C.yel, M.metal);
+      for (const s of [-1, 1]) { D(x - 2.2, z + s * 0.95 - 0.42, x + 1.9, z + s * 0.95 + 0.42, 0.12, 0.8, C.blk, M.plain); D(x - 2.4, z + s * 0.95 - 0.4, x + 2.1, z + s * 0.95 + 0.4, 0.28, 0.64, C.blk, M.plain); for (let u = -1.8; u < 1.8; u += 0.75) for (const [a, b] of oct(0.27)) D(x + u - a, z + s * 1.35 - 0.02, x + u + a, z + s * 1.35 + 0.05, 0.45 - b, 0.45 + b, C.steel, M.metal); for (let u = -2.2; u < 1.9; u += 0.22) D(x + u, z + s * 0.95 - 0.44, x + u + 0.06, z + s * 0.95 + 0.44, 0.08, 0.84, C.metal, M.metal); }
+      D(x - 2.3, z - 0.9, x + 2.0, z + 0.9, 0.8, 1.35, ROT, M.paint); D(x - 0.55, z - 1.05, x + 1.2, z + 1.05, 1.35, 1.7, ROT, M.paint); D(x - 0.5, z - 1.0, x + 1.15, z + 1.0, 1.7, 2.5, C.glass, M.glass); D(x - 0.65, z - 1.12, x + 1.32, z + 1.12, 2.5, 2.68, ROT, M.paint); cap(x - 0.6, z - 1.05, x + 1.25, z + 1.05, 2.68, 0.14); for (const a of [-1.0, 0.95]) for (const b of [-0.55, 1.1]) D(x + b, z + a, x + b + 0.07, z + a + 0.07, 1.7, 2.5, ROT, M.paint);
+      for (const b of [-0.8, 0.55]) D(x + 1.32, z + b, x + 1.36, z + b + 0.25, 2.52, 2.66, C.lampW, M.lamp); D(x + 2.1, z - 1.8, x + 2.3, z + 1.8, 0.05, 1.0, C.yel, M.paint); D(x + 2.3, z - 1.8, x + 2.65, z + 1.8, 0.05, 0.25, C.yel, M.paint); beam([x + 1.6, 0.7, z - 0.6], [x + 2.1, 0.5, z - 0.6], 0.16, C.metal); beam([x + 1.6, 0.7, z + 0.6], [x + 2.1, 0.5, z + 0.6], 0.16, C.metal); D(x - 2.9, z - 1.5, x - 2.4, z + 1.5, 0.1, 0.45, C.dark, M.metal);
+      // Futterkrippe, Hackklotz, Schlitten, Fässer
+      crate(-31.6, 13.6, 1.3, 1.3, 1.2); crate(-30.2, 13.3, 1.1, 1.1, 0.9, 0, C.woodD); barrel(-16.6, 14.9); barrel(-16.0, 14.4); for (const [a, b] of oct(0.4)) B(-23.6 - a, 23.8 - b, -23.6 + a, 23.8 + b, 0, 0.6, HOl, M.wood); beam([-23.6, 0.6, 23.8], [-23.2, 1.3, 23.9], 0.05, HO, M.wood); D(-23.72, 23.7, -23.5, 23.9, 0.6, 0.85, C.steel, M.metal);
+      for (const [sx, sz] of [[-15.2, 19.4], [11.6, 12.2]]) { for (const o of [-0.25, 0.25]) { D(sx - 0.6, sz + o - 0.03, sx + 0.6, sz + o + 0.03, 0.02, 0.08, C.steel, M.metal); beam([sx + 0.6, 0.05, sz + o], [sx + 0.8, 0.35, sz + o], 0.05, HO, M.wood); for (const u of [-0.4, 0.3]) D(sx + u, sz + o - 0.03, sx + u + 0.05, sz + o + 0.03, 0.08, 0.32, HO, M.wood); } for (const o of [-0.27, -0.09, 0.09]) D(sx - 0.62, sz + o, sx + 0.55, sz + o + 0.15, 0.32, 0.36, HOl, M.wood); }
+      laterne(-14.6, 12.4); laterne(-27.6, 25); laterne(-34.2, 9.4); plaque('B', 'x', 22.94, -1, -29.5, 1.7, 0.16, HOd, C.yel);
+    }
+    // Hof zwischen Talstation und Pension: Kasse, Schneewälle, Mauer
+    mauer(-13.0, -12.6, -12.5, -8.6, 1.25); schneewall(-22.4, -10.8, -19.6, -9.6, 1.3); schneewall(-30.4, -10.6, -28.8, -9.4, 1.2); skiReihe(-24.6, -12.2, 'x', 2.8); laterne(-17.4, -13.6); laterne(-31.6, -12.6); crate(-15.6, -17.8, 1.3, 1.3, 1.2); holz(-16.8, -24.4, 'x', 2.6, 1.3);
+
+    // ================================================================ Piste (Norden): Schneekanone, Fangzaun, Tellerlift, Bäume, Felsen
+    {
+      schneewall(-2.6, -21.6, 0.4, -20.6, 1.25, H(-1, -21)); schneewall(8.4, -24.4, 9.6, -21.6, 1.3, H(9, -23)); schneewall(15.6, -19.6, 18.4, -18.6, 1.2, H(17, -19) - 0.1); fels(4.6, -18.4, 1.3, 1.0, 1.7, H(4.6, -18.4), ROCK, SN); fels(-9.4, -21.4, 1.5, 1.2, 2.0, H(-9.4, -21.4), ROCK, SN); fels(22.6, -22.6, 1.6, 1.3, 1.9, H(22.6, -22.6), ROCK, SN);
+      const kx = 13, kz = -23.4, ky = H(kx, kz); N(kx - 0.5, kz - 0.6, kx + 0.5, kz + 0.6, ky, ky + 2.2, BLA, M.metal); for (const a of [-0.7, 0.7]) beam([kx + a, ky, kz + 0.6], [kx, ky + 1.1, kz], 0.1, C.steel); beam([kx, ky, kz - 0.8], [kx, ky + 1.1, kz], 0.1, C.steel); for (const [a, b] of oct(0.55)) D(kx - a, kz - 0.7, kx + a, kz + 0.7, ky + 1.7 - b, ky + 1.7 + b, C.cY, M.paint); for (const [a, b] of oct(0.45)) D(kx - a, kz + 0.7, kx + a, kz + 0.74, ky + 1.7 - b, ky + 1.7 + b, C.dark, M.metal);
+      for (const [x, z] of [[-13, -17.6], [-14.6, -22.6], [-11.6, -25.2], [-5.6, -24.6], [24.4, -18], [27.6, -20.6], [26, -25], [19.6, -25.2], [31, -17.8], [-6.2, -17.2], [31.6, 19.8], [9.4, 26.0], [2.4, 25.6], [32.6, 25], [-33.4, 23.6], [-35, 15.8]]) tanne(x, z, rr(4.6, 7.4), H(x, z), TG, SN, { solid: 1 });
+      for (const [x, z] of [[-17.6, 25.4], [25.6, -13.4], [34.4, -9.6], [-34.6, -11.6], [34.8, 10]]) fels(x, z, rr(0.8, 1.2), rr(0.7, 1), rr(1.1, 1.6), H(x, z), ROCK, SN);
+      // Tellerlift den Berg hinauf, Pistenstangen, Wegweiser
+      let p = null; for (const z of [-21.5, -40, -58, -78]) { const y = H(-1.6, z) + 5.6; beam([-1.6, H(-1.6, z) - 0.5, z], [-1.6, y, z], 0.28, C.steel); D(-2.6, z - 0.1, -0.6, z + 0.1, y - 0.1, y + 0.1, C.steel, M.metal); if (z > -30) N(-1.76, z - 0.16, -1.44, z + 0.16, y - 6, y, C.steel, M.metal); if (p) for (const x of [-2.5, -0.7]) { beam([x, p[1], p[0]], [x, y, z], 0.04, C.dark); for (const t of [0.25, 0.6]) { const zz = p[0] + (z - p[0]) * t, yy = p[1] + (y - p[1]) * t; D(x - 0.015, zz - 0.015, x + 0.015, zz + 0.015, yy - 3.4, yy, C.dark, M.metal); D(x - 0.2, zz - 0.2, x + 0.2, zz + 0.2, yy - 3.45, yy - 3.38, ROT, M.paint); } } p = [z, y]; }
+      for (let i = 0; i < 7; i++) for (const x of [1.6 - i * 0.2, 11 + i * 0.4]) { const z = -30 - i * 8, y = H(x, z); beam([x, y - 0.3, z], [x, y + 1.7, z], 0.07, i % 2 ? ROT : BLA, M.paint); }
+      for (let i = 0; i < 5; i++) { const x = 11 + i * 1.5, z = -26.2, y = H(x, z); beam([x, y - 0.2, z], [x, y + 1.5, z], 0.06, C.cO, M.paint); if (i) for (const h of [0.3, 0.7, 1.1, 1.4]) beam([x - 1.5, H(x - 1.5, z) + h, z], [x, y + h, z], 0.03, C.cO, M.plain); }
+    }
+    const weg = (x, z, l) => { const y = H(x, z); B(x - 0.06, z - 0.06, x + 0.06, z + 0.06, y - 0.2, y + 2.7, HOd, M.wood); l.forEach(([t, s], i) => plaque(t, 'z', x + 0.06, 1, z + (s || 0), y + 2.5 - i * 0.48, 0.045, HO, GOLD)); D(x - 0.12, z - 0.12, x + 0.12, z + 0.12, y + 2.7, y + 2.8, SN, M.sand); };
+    weg(24.4, -4.4, [['PISTE', 0], ['A TALSTATION', 0]]); weg(24.4, 4.0, [['EISPLATZ', 0], ['B HOLZHOF', 0]]); weg(-11.6, -7.6, [['A', 0]]); weg(-11.8, 6.0, [['B', 0]]);
+
+    // ================================================================ Startbereiche: Skibus (Osten), Parkplatz mit Schneepflug (Westen)
+    {
+      const x = 27.2, z0 = -11.6, z1 = -3.4; N(x - 1.25, z0, x + 1.25, z1, 0, 3.1, C.cY, M.metal); D(x - 1.25, z0, x + 1.25, z1, 0.4, 1.35, C.cY, M.paint); D(x - 1.2, z0 + 0.06, x + 1.2, z1 - 0.06, 1.35, 2.5, C.glass, M.glass); D(x - 1.25, z0, x + 1.25, z1, 2.5, 3.05, C.cY, M.paint); cap(x - 1.2, z0, x + 1.2, z1, 3.05, 0.25); D(x - 1.27, z0 - 0.02, x + 1.27, z1 + 0.02, 0.95, 1.1, BLA, M.paint);
+      for (let z = z0; z <= z1; z += (z1 - z0 - 0.12) / 5) D(x - 1.26, z, x + 1.26, z + 0.12, 1.35, 2.5, C.cY, M.paint); for (const z of [z0 + 1.5, z1 - 1.7]) for (const s of [-1, 1]) for (const [a, b] of oct(0.48)) D(x + s * 1.1 - 0.17, z - a, x + s * 1.1 + 0.17, z + a, 0.48 - b, 0.48 + b, C.blk, M.plain);
+      for (const s of [-1, 1]) { D(x + s * 0.85 - 0.18, z1, x + s * 0.85 + 0.18, z1 + 0.04, 0.6, 0.85, C.lampW, M.lamp); D(x + s * 0.85 - 0.15, z0 - 0.04, x + s * 0.85 + 0.15, z0, 0.6, 0.85, C.lampR, M.lamp); } plaque('SKIBUS', 'z', x - 1.25, -1, -7.5, 2.95, 0.06, null, BLA); plaque('SKIBUS', 'z', x + 1.25, 1, -7.5, 2.95, 0.06, null, BLA);
+      // Wartehäuschen
+      B(35.6, -4, 35.9, 0, 0, 2.5, HO, M.wood); B(33.8, -4.2, 35.9, -4, 0, 2.5, HO, M.wood); D(33.5, -4.4, 36.1, 0.2, 2.5, 2.62, HOd, M.wood); cap(33.5, -4.4, 36.1, 0.2, 2.62, 0.25); bank(35.2, -2, 'z', 3); D(33.8, 0, 33.92, 0.12, 0, 2.5, HOd, M.wood);
+      schneewall(25.8, 4.6, 27.0, 9.2, 1.7); schneewall(23.6, -1.2, 24.6, 1.0, 1.15); laterne(31.6, 6.8); laterne(31.4, -7.2);
+      const auto = (m, x, z, ry, l) => { K.hide(true); const s = Math.abs(Math.sin(ry)) > 0.7; ab(B, x, z, s ? 'x' : 'z', -l / 2, l / 2, -0.95, 0.95, 0, 1.4, BLA, M.metal); K.hide(false); Q(m, x, z, ry, [null, null, l]); };
+      auto('kk:car_stationwagon', -34.4, 6.8, 1.57, 4.2); auto('kk:car_hatchback', -28.4, -7.4, 1.57, 3.9); auto('kk:car_sedan', 34.4, 14.6, 0.2, 4.2); auto('zv:Vehicle_Pickup', -28.8, 7.4, -1.57, 4.9);
+      schneewall(-28.6, -2.4, -27.6, 2.4, 1.3); laterne(-28.0, 3.6);
+    }
+
+    // ================================================================ Kulisse: Wald an den Hängen, Chalets, Berggipfel
+    for (let i = 0, n = 0; i < 900 && n < 190; i++) {
+      const a = rr(0, Math.PI * 2), d = rr(0, 1), x = Math.cos(a) * (HX + 4 + d * 42), z = Math.sin(a) * (HZ + 4 + d * 44); if (Math.abs(x) < HX + 1.5 && Math.abs(z) < HZ + 1.5) continue;
+      if (z < 0 && x > -4 && x < 15 || z < -HZ && Math.abs(x + 26) < 4.5) continue; if (H(x, z) > 34) continue; n++; tanne(x, z, rr(5, 10.5), H(x, z) - 0.2, dk(TG, rr(0.85, 1.1)), SN, { l: d > 0.35 ? 2 : 3 });
+    }
+    for (const [x, z] of [[-48, 6], [-14, 38], [16, 39], [50, 8], [47, -14], [30, -40], [-46, -16]]) chalet(x - 4, z - 3.4, x + 4, z + 3.4, H(x, z) + 0.6, 's', GRU, true);
+    for (const [x, z, r, h] of [[-120, -150, 80, 105], [-20, -190, 95, 135], [95, -165, 85, 112], [175, -50, 80, 96], [-180, -20, 85, 110], [160, 80, 75, 84], [-150, 110, 85, 92], [20, 185, 100, 100]]) {
+      const n = 9, a0 = rr(0, 6), R1 = [], R2 = []; for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2; R1.push([x + Math.cos(a) * r * rr(0.85, 1.15), -5, z + Math.sin(a) * r * rr(0.85, 1.15)]); R2.push([x + Math.cos(a) * r * rr(0.36, 0.54), h * rr(0.42, 0.62), z + Math.sin(a) * r * rr(0.36, 0.54)]); }
+      const top = [x + rr(-6, 6), h, z + rr(-6, 6)], ref = [x, 0, z]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; K.T(R1[i], R1[j], R2[i], [0.5, 0.54, 0.63], M.sand, ref); K.T(R1[j], R2[j], R2[i], [0.62, 0.67, 0.76], M.sand, ref); K.T(R2[i], R2[j], top, [0.9, 0.93, 0.98], M.sand, ref); }
+    }
+
+    const spawns = [
+      [33, 0, -2, 'b0'], [33, 0, 2, 'b0'], [30.4, 0, -4.6, 'b0'], [30.4, 0, 4.6, 'b0'], [35, 0, 4.6, 'b0'], [30, 0, 0, 'b0'], [35, 0, -7.4, 'b0'], [30.6, 0, 8, 'b0'],
+      [-33, 0, -3, 'b1'], [-33, 0, 3, 'b1'], [-35.4, 0, 0, 'b1'], [-30.6, 0, -4.8, 'b1'], [-30.6, 0, 4.4, 'b1'], [-35, 0, -5.8, 'b1'], [-31, 0, 0, 'b1'], [-26.6, 0, -4, 'b1'],
+      [20, 9, -16.4, 'f'], [-7.4, 9, -24, 'f'], [5.4, 9, -24.6, 'f'], [-16.6, 0, -20.4, 'f'], [11, 0, -9, 'f'], [-3, 2, -9.4, 'f'], [-16.4, 0, 16.9, 'f'], [4.6, 0, 22.4, 'f'], [24.6, 0, 21.6, 'f'], [-31.4, 0, 20.6, 'f'], [-1.4, 2, 14.6, 'f'], [11, 0, 13.6, 'f'], [-21.4, 2, 3.2, 'f'], [-26, 0, 9.6, 'f']
+    ];
+    return {
+      HX, HZ, spawns, items: [[1, 9, -23.4], [0.4, 2, 14.4], [-18.4, 2, -1.4], [24.4, 1, 17.4], [-4, 6, 12.6], [-28.4, 2, -20.4]], point: [0, 0, 0, 5.2],
+      apick: [[13, 0, -16.4], [-11, 0, 14.8], [11.2, 0, 0.6], [-11.4, 0, -14.6], [21, 0, 17.4], [-26, 1, -13.4]],
+      sd: { sites: [[-25.6, -19.6, 4.2, 'A'], [-24.4, 18, 4.4, 'B']] },
+      terrain: { x0: -HX - 58, z0: -HZ - 62, x1: HX + 58, z1: HZ + 58, cs: 1.5, h: H, paint },
+      env: { sun: [-0.62, 0.42, 0.46], sunCol: [2.55, 1.85, 1.3], ambT: [0.34, 0.4, 0.58], ambB: [0.3, 0.32, 0.4], fog: [0.74, 0.76, 0.86], fogD: 0.0062, skyZ: [0.2, 0.34, 0.64], skyH: [0.96, 0.78, 0.66], sunC: [1, 0.76, 0.5], clouds: 0.5, snow: 1, dust: [0.92, 0.95, 1] }
+    };
+  }
+
+  // =========================================================================
+  // Karte „Dschungeltempel“: überwucherte Ruinenstadt, punktsymmetrisch (180° gedreht). In der Mitte die Stufenpyramide mit Kammer und
+  // vier Gängen (Eroberungspunkt unten, Schrein oben), links und rechts je ein Bach mit Wasserfall, Säulenhallen vor den Startbereichen.
+  // seite() baut die Osthälfte und wird mit gedrehtem Zeichenkontext ein zweites Mal für den Westen aufgerufen.
+  // =========================================================================
+  function buildTempel(K) {
+    const HX = 32, HZ = 25, M = MAT;
+    const ST = [0.6, 0.59, 0.5], ST2 = [0.52, 0.52, 0.43], STD = [0.42, 0.42, 0.35], STL = [0.7, 0.68, 0.58], MO = [0.34, 0.46, 0.2], MO2 = [0.27, 0.39, 0.17], ERD = [0.45, 0.35, 0.23], ERD2 = [0.38, 0.29, 0.19], GR = [0.29, 0.45, 0.17], GR2 = [0.24, 0.39, 0.15], ROCK = [0.44, 0.42, 0.36];
+    const LAUB = [[0.2, 0.4, 0.15], [0.26, 0.46, 0.17], [0.16, 0.34, 0.15], [0.33, 0.49, 0.18]], RINDE = [0.4, 0.31, 0.22], TUR = [0.3, 0.95, 0.8], FEU = [1, 0.62, 0.2], GOLD = [0.95, 0.75, 0.3], ROT = [0.62, 0.22, 0.15], DK = [0.13, 0.12, 0.1];
+    const bx = z => 14 + 1.2 * Math.sin(z * 0.25), bach = (x, z) => Math.min(Math.abs(x - bx(z)), Math.abs(-x - bx(-z)));
+
+    // ---------------------------------------------------------------- Gelände: ebener Dschungelboden, zwei Bäche, Felswände ringsum
+    function H(x, z) {
+      let h = 0; const b = bach(x, z), damm = smst(1.7, 3.0, Math.abs(z));
+      h += (-0.62 - h) * smst(2.6, 1.3, b) * damm;
+      const d = Math.hypot(Math.max(0, Math.abs(x) - HX + 1.2), Math.max(0, Math.abs(z) - HZ + 1.2));
+      if (d > 0) h = h * smst(1.5, 0, d) + (6 + 1.4 * Math.sin(x * 0.33 + z * 0.21)) * smst(0, 3.2, d) + Math.min(16, d * 0.36) + smst(3, 12, d) * (1.8 * Math.sin(x * 0.17 + 1) + 1.6 * Math.sin(z * 0.19 - x * 0.07));
+      return h;
+    }
+    const wv = (x, z) => Math.sin(x * 0.61 + z * 0.37) * 0.5 + Math.sin(x * 0.23 - z * 0.53 + 2) * 0.5;
+    function paint(x, y, z, ny) {
+      const v = 1 + 0.06 * wv(x * 2.3, z * 2.1), cv = c => [c[0] * v, c[1] * v, c[2] * v], ax = Math.abs(x), az = Math.abs(z), n = wv(x, z);
+      if (Math.abs(x) > HX - 1.2 || az > HZ - 1.2) return ny < 0.62 ? { c: cv(n > 0.35 ? [0.36, 0.42, 0.25] : ROCK), m: M.sand } : { c: cv(GR2), m: M.grass };
+      if (y < -0.12) return { c: cv([0.36, 0.33, 0.25]), m: M.sand };
+      if (az < 1.9 && ax > 11 && ax < 17.5) return { c: cv(ST2), m: M.stone };
+      if (ax < 12.4 && az < 13.2 && n < 0.62) return { c: cv(n > 0.2 ? [0.44, 0.46, 0.33] : ST2), m: M.stone };
+      if (az + n * 0.8 < 2 || Math.abs(ax - 17.9 + n * 0.5) < 1.1 && az < 19 || Math.abs(az - 13.4 + n * 0.7) < 1.1) return { c: cv(n > 0 ? ERD : ERD2), m: M.sand };
+      return { c: cv(n > 0.3 ? GR : n < -0.45 ? [0.36, 0.4, 0.2] : GR2), m: M.grass };
+    }
+
+    const rot = k => ({
+      B: (a, b, c, d, ...r) => k.B(-a, -b, -c, -d, ...r), D: (a, b, c, d, ...r) => k.D(-a, -b, -c, -d, ...r), P: (n, x, z, ry, ...r) => k.P(n, -x, -z, ry + Math.PI, ...r), hide: k.hide,
+      Q: (m, x, z, ry, ...r) => k.Q(m, -x, -z, (ry || 0) + Math.PI, ...r), T: (a, b, c, col, m, ref) => k.T([-a[0], a[1], -a[2]], [-b[0], b[1], -b[2]], [-c[0], c[1], -c[2]], col, m, ref && [-ref[0], ref[1], -ref[2]])
+    });
+    const kit = (Kx, seed) => {
+      const T = cqbKit(Kx, seed), S = schraegKit(Kx, T), { B, D, Q } = Kx, { rr, dk, N, ab, fq, oct, pick, stair, wall } = T, { beam, hull, fels, rope } = S;
+      const moos = (x0, z0, x1, z1, y, n) => { for (let i = 0; i < n; i++) { const w = rr(0.3, 1.3), d = rr(0.3, 1.1), x = rr(x0, Math.max(x0, x1 - w)), z = rr(z0, Math.max(z0, z1 - d)); D(x, z, Math.min(x1, x + w), Math.min(z1, z + d), y, y + rr(0.015, 0.05), i % 2 ? MO : MO2, M.grass); } };
+      // Ranken: hängende Streifen an einer Wandfläche
+      const ranken = (ax, c, s, a0, a1, y, n, l) => { for (let i = 0; i < n; i++) { const a = rr(a0, a1), L = rr(0.4, 1) * l; let yy = y; for (let k = 0; k < 3; k++) { const w = rr(0.08, 0.3) * (1 - k * 0.25); fq(ax, c, s, Math.max(a0, a - w), Math.min(a1, a + w), 0, 0.05 + 0.02 * k, yy - L / 3, yy, k % 2 ? MO2 : MO, M.grass); yy -= L / 3; } } };
+      const quader = (x0, z0, x1, z1, y0, y1, c) => { B(x0, z0, x1, z1, y0, y1, c || ST, M.stone); moos(x0, z0, x1, z1, y1, Math.ceil((x1 - x0) * (z1 - z0) * 0.7)); };
+      // bröckelnde Mauer: Höhe je Abschnitt verschieden
+      const mauer = (ax, c, a0, a1, h, t) => {
+        t = t || 0.35; for (let a = a0; a < a1 - 0.05;) { const w = Math.min(a1 - a, rr(0.9, 1.7)), hh = h * rr(0.78, 1.05); ab(B, 0, 0, ax, a, a + w, c - t, c + t, -0.3, hh, pick([ST, ST2, ST]), M.stone); ab(D, 0, 0, ax, a + 0.05, a + w - 0.05, c - t - 0.03, c + t * rr(-0.2, 1), hh, hh + 0.05, MO, M.grass); a += w; }
+        ab(D, 0, 0, ax, a0 - 0.05, a1 + 0.05, c - t - 0.08, c + t + 0.08, 0, 0.3, STD, M.stone); for (const s of [-1, 1]) ranken(ax, c + s * t, s, a0, a1, h * 0.75, Math.ceil((a1 - a0) * 0.6), h * 0.55);
+      };
+      const saeule = (x, z, h, r, br) => { r = r || 0.38; B(x - r - 0.14, z - r - 0.14, x + r + 0.14, z + r + 0.14, -0.3, 0.32, STD, M.stone); N(x - r, z - r, x + r, z + r, 0.3, h, ST, M.stone); for (const [a, b] of oct(r)) D(x - a, z - b, x + a, z + b, 0.3, h, ST, M.stone); for (let y = 1.1; y < h - 0.3; y += 0.95) for (const [a, b] of oct(r + 0.025)) D(x - a, z - b, x + a, z + b, y, y + 0.06, STD, M.stone);
+        if (!br) D(x - r - 0.14, z - r - 0.14, x + r + 0.14, z + r + 0.14, h - 0.28, h, STL, M.stone); else hull([[x - r * 0.9, h, z - r * 0.9], [x + r * 0.9, h, z - r * 0.9], [x + r * 0.9, h, z + r * 0.9], [x - r * 0.9, h, z + r * 0.9]], [[x - r * 0.8, h + 0.35, z - r * 0.8], [x + r * 0.4, h + 0.1, z - r * 0.8], [x + r * 0.6, h + 0.05, z + r * 0.6], [x - r * 0.7, h + 0.25, z + r * 0.7]], ST2, M.stone); ranken('x', z + r, 1, x - r, x + r, h - 0.3, 1, h * 0.5); };
+      const fackel = (x, z, y, nx, nz) => { const ex = x + nx * 0.22, ez = z + nz * 0.22; beam([x, y - 0.3, z], [ex, y + 0.1, ez], 0.07, RINDE, M.wood); D(ex - 0.09, ez - 0.09, ex + 0.09, ez + 0.09, y + 0.1, y + 0.2, DK, M.metal); S.spitz(ex, ez, 0.12, y + 0.2, 0.34, FEU, M.lamp, 5); };
+      const schale = (x, z, y) => { B(x - 0.28, z - 0.28, x + 0.28, z + 0.28, y, y + 0.9, STD, M.stone); D(x - 0.42, z - 0.42, x + 0.42, z + 0.42, y + 0.9, y + 1.1, ST, M.stone); S.spitz(x, z, 0.34, y + 1.08, 0.6, FEU, M.lamp, 6); S.spitz(x + 0.08, z - 0.05, 0.2, y + 1.1, 0.8, [1, 0.82, 0.4], M.lamp, 5); };
+      const farn = (x, z, s, y) => { y = y === undefined ? H(x, z) : y; const n = 7, a0 = rr(0, 6), c = pick(LAUB); for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), l = s * rr(0.8, 1.15), w = s * 0.14, p = (u, v, yy) => [x + ca * u - sa * v, y + yy, z + sa * u + ca * v], rf = [x, y - 2, z]; Kx.T(p(0.05, 0, 0), p(l * 0.55, w, l * 0.5), p(l * 0.55, -w, l * 0.5), c, M.grass, rf); Kx.T(p(l * 0.55, w, l * 0.5), p(l * 0.55, -w, l * 0.5), p(l * 1.1, 0, l * 0.22), dk(c, 1.12), M.grass, rf); } };
+      const blob = (x, y, z, r, h, c) => fels(x, z, r, r * rr(0.85, 1.1), h, y, c, dk(c, 1.2), false);
+      // Urwaldriese: Stamm mit Brettwurzeln, Krone, Lianen
+      const riese = (x, z, h, r, o) => {
+        o = o || {}; const y = H(x, z), n = 7, R1 = k => { const l = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + 0.3; l.push([x + Math.cos(a) * r * k, 0, z + Math.sin(a) * r * k]); } return l; }, at = (l, yy) => l.map(p => [p[0], yy, p[2]]);
+        hull(at(R1(1.15), y - 0.3), at(R1(0.72), y + h * 0.35), RINDE, M.wood); hull(at(R1(0.72), y + h * 0.35), at(R1(0.5), y + h * 0.8), dk(RINDE, 1.06), M.wood);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + rr(-0.2, 0.2), l = r * rr(2, 2.7), c = Math.cos(a), s = Math.sin(a), q = [x + c * l, y - 0.05, z + s * l], w = r * 0.22, t = [x + c * r * 0.6, y + r * 2.4, z + s * r * 0.6]; for (const e of [-1, 1]) { const b = [x + c * r * 0.7 - s * w * e, y - 0.05, z + s * r * 0.7 + c * w * e]; Kx.T(b, q, t, dk(RINDE, 0.92), M.wood, [x + s * e * 9, y, z - c * e * 9]); } }
+        if (o.solid !== false) { N(x - r * 1.05, z - r * 0.6, x + r * 1.05, z + r * 0.6, y - 0.4, y + h * 0.8, RINDE, M.wood); N(x - r * 0.6, z - r * 1.05, x + r * 0.6, z + r * 1.05, y - 0.4, y + h * 0.8, RINDE, M.wood); }
+        const kr = o.k || h * 0.34, c0 = pick(LAUB); blob(x, y + h * 0.72, z, kr, kr * 0.75, c0); for (let i = 0; i < 4; i++) { const a = i * 1.6 + rr(0, 0.6), d = kr * rr(0.55, 0.85); const bxx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d, by = y + h * rr(0.6, 0.76); blob(bxx, by, bz, kr * rr(0.5, 0.68), kr * 0.5, pick(LAUB)); beam([x, y + h * 0.5, z], [bxx, by + 0.3, bz], r * 0.35, RINDE, M.wood); }
+        for (let i = 0; i < (o.li === undefined ? 5 : o.li); i++) { const a = rr(0, 6.3), d = kr * rr(0.5, 0.95), lx = x + Math.cos(a) * d, lz = z + Math.sin(a) * d, L = rr(0.25, 0.6) * h * 0.6; beam([lx, y + h * 0.68, lz], [lx + rr(-0.3, 0.3), y + h * 0.68 - L, lz + rr(-0.3, 0.3)], 0.05, MO2, M.grass); }
+      };
+      const palme = (x, z, h) => { const y = H(x, z); N(x - 0.18, z - 0.18, x + 0.18, z + 0.18, y - 0.3, y + h * 0.8, RINDE, M.wood); Q(pick(['nt:PalmTree_1', 'nt:PalmTree_2']), x, z, rr(0, 6), h, { org: true, y: y - 0.05 }); };
+      const truemmer = (x, z, n, r) => { for (let i = 0; i < n; i++) { const a = rr(0, 6.3), d = r * Math.sqrt(T.R()), s = rr(0.12, 0.34), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; fels(px, pz, s, s * rr(0.7, 1), s * 1.2, H(px, pz), pick([ST, ST2, STD]), MO, false); } };
+      // Relief: Stufenmäander und Punkte auf einer Wandfläche
+      const relief = (ax, c, s, a0, a1, y, k) => { k = k || 0.12; for (let a = a0; a + 7 * k <= a1 + 0.01; a += 8 * k) { for (const [u, v, w, h] of [[0, 0, 7, 1], [0, 1, 1, 4], [0, 4, 5, 1], [4, 2, 1, 2], [2, 2, 2, 1]]) fq(ax, c, s, a + u * k, a + (u + w) * k, 0, 0.05, y + v * k, y + (v + h) * k, STL, M.stone); } };
+      return Object.assign({}, T, S, { B, D, Q, moos, ranken, quader, mauer, saeule, fackel, schale, farn, blob, riese, palme, truemmer, relief });
+    };
+
+    // ================================================================ Mitte: Stufenpyramide (in sich punktsymmetrisch)
+    const mitte = X => { // baut die Hälfte z < 0 sowie den Osten; der gedrehte Aufruf ergänzt den Rest
+      const { B, D, N, rr, dk, fq, oct, stair, ranken, moos, relief, fackel, schale, farn, hull, quader } = X, YC = 2.6, Y1 = 3.2, Y2 = 4.7, Y3 = 6.1;
+      // Stufe 1: Mauerwerk um Kammer (±6 × ±3,5), Gang Ost (|z| < 1,5) und Gang Nord (x 3,6..5,8)
+      B(-9, -8, 3.6, -3.5, -0.3, YC, ST, M.stone); B(5.8, -8, 9, -3.5, -0.3, YC, ST, M.stone); B(6, -3.5, 9, -1.5, -0.3, YC, ST, M.stone); B(6, 1.5, 9, 3.5, -0.3, YC, ST, M.stone); B(-9, -8, 9, 0, YC, Y1, ST2, M.stone);
+      D(-9.12, -8.12, 9.12, 0, YC - 0.05, YC + 0.2, STL, M.stone); D(-9.1, -8.1, 9.1, -7.7, Y1 - 0.12, Y1 + 0.02, STL, M.stone); D(8.7, -8.1, 9.1, 8.1, Y1 - 0.12, Y1 + 0.02, STL, M.stone);
+      for (const [a, b] of [[-9, 3.5], [5.9, 9]]) D(a - 0.08, -8.14, b, -8, 0, 0.45, STD, M.stone); for (const [a, b] of [[-8, -1.6], [1.6, 8]]) D(9, a, 9.14, b, 0, 0.45, STD, M.stone);
+      relief('x', -8, -1, -8.6, -2.7, 1.45, 0.13); relief('x', -8, -1, 6.2, 8.8, 1.45, 0.11); relief('z', 9, 1, -7.6, -1.9, 1.45, 0.13); relief('z', 9, 1, 1.9, 7.6, 1.45, 0.13);
+      // Portale der Gänge
+      D(9, -1.95, 9.2, -1.5, 0, YC, STL, M.stone); D(9, 1.5, 9.2, 1.95, 0, YC, STL, M.stone); D(9, -2.1, 9.28, 2.1, YC - 0.1, YC + 0.4, STL, M.stone); D(9.28, -0.45, 9.34, 0.45, YC - 0.02, YC + 0.32, ROT, M.stone); D(9.34, -0.2, 9.37, 0.2, YC + 0.06, YC + 0.26, TUR, M.lamp);
+      D(3.2, -8.2, 3.6, -8, 0, YC, STL, M.stone); D(5.8, -8.2, 6.2, -8, 0, YC, STL, M.stone); D(3.0, -8.28, 6.4, -8, YC - 0.1, YC + 0.4, STL, M.stone);
+      fackel(9.2, -2.5, 1.9, 1, 0); fackel(9.2, 2.5, 1.9, 1, 0); fackel(6.7, -8.1, 1.9, 0, -1); fackel(2.9, -8.1, 1.9, 0, -1);
+      // Stufe 2 und 3
+      B(-6.5, -5.5, 6.5, 0, Y1, Y2, ST, M.stone); B(-4.2, -3.4, 4.2, 0, Y2, Y3, ST2, M.stone); D(-6.6, -5.6, 6.6, -5.3, Y2 - 0.16, Y2 + 0.02, STL, M.stone); D(6.3, -5.6, 6.6, 5.6, Y2 - 0.16, Y2 + 0.02, STL, M.stone); D(-4.3, -3.5, 4.3, -3.2, Y3 - 0.16, Y3 + 0.02, STL, M.stone); D(4.0, -3.5, 4.3, 3.5, Y3 - 0.16, Y3 + 0.02, STL, M.stone);
+      relief('x', -5.5, -1, -6.2, -2.6, Y1 + 0.5, 0.11); relief('x', -5.5, -1, 2.7, 6.3, Y1 + 0.5, 0.11); relief('z', 6.5, 1, -5.1, 5.2, Y1 + 0.5, 0.11); relief('z', 4.2, 1, -3.1, 3.2, Y2 + 0.45, 0.1);
+      // Freitreppe mit Wangen und Schlangenköpfen
+      stair(-2, -12.3, 2, -8, 0, Y1, 's', 11, STL, M.stone, { nose: STD }); stair(-1.8, -7.6, 1.8, -5.5, Y1, Y2, 's', 5, STL, M.stone, { nose: STD }); stair(-1.6, -5.2, 1.6, -3.4, Y2, Y3, 's', 5, STL, M.stone, { nose: STD });
+      for (const s of [-1, 1]) { const a = Math.min(s * 2, s * 2.6), b = Math.max(s * 2, s * 2.6); for (let i = 0; i < 6; i++) N(a, -12.5 + i * 0.75, b, -8, i ? 0.55 + (i - 1) * 0.53 : -0.2, 0.55 + i * 0.53, ST, M.stone); hull([[a, -0.2, -12.6], [b, -0.2, -12.6], [b, -0.2, -8], [a, -0.2, -8]], [[a, 0.5, -12.6], [b, 0.5, -12.6], [b, Y1 + 0.35, -8], [a, Y1 + 0.35, -8]], ST2, M.stone);
+        const hx = s * 2.3; B(hx - 0.45, -13.7, hx + 0.45, -12.5, -0.2, 1.0, ST, M.stone); D(hx - 0.36, -13.95, hx + 0.36, -13.7, 0.1, 0.35, STL, M.stone); D(hx - 0.4, -13.98, hx + 0.4, -13.7, 0.5, 0.95, STL, M.stone); D(hx - 0.3, -13.8, hx + 0.3, -13.7, 0.35, 0.5, ROT, M.plain); for (const e of [-0.46, 0.41]) D(hx + e, -13.4, hx + e + 0.05, -13.15, 0.62, 0.84, TUR, M.lamp); for (const e of [-0.28, 0.2]) D(hx + e, -13.94, hx + e + 0.08, -13.86, 0.35, 0.5, C2W, M.paint); D(hx - 0.5, -12.9, hx + 0.5, -12.55, 1.0, 1.25, ST2, M.stone); }
+      schale(-6.8, -6.8, Y1); schale(6.8, -6.8, Y1); schale(5.4, -4.4, Y2);
+      // Schrein: Eckpfeiler, Dach mit Dachkamm
+      for (const x of [-2.7, 2.1]) B(x, -2.4, x + 0.6, -1.7, Y3, Y3 + 2.4, ST, M.stone); B(2.3, -1.7, 2.7, -0.8, Y3, Y3 + 0.95, ST2, M.stone); B(-2.7, -1.7, -2.3, -0.8, Y3, Y3 + 0.95, ST2, M.stone); B(-3, -2.7, 3, 0, Y3 + 2.4, Y3 + 2.85, STL, M.stone); B(-2.4, -2.1, 2.4, 0, Y3 + 2.85, Y3 + 3.4, ST, M.stone); B(-1.8, -0.35, 1.8, 0, Y3 + 3.4, Y3 + 5, ST2, M.stone);
+      for (let i = -3; i <= 3; i++) { D(i * 0.5 - 0.12, -0.4, i * 0.5 + 0.12, 0, Y3 + 3.7, Y3 + 4.1, DK, M.plain); D(i * 0.5 - 0.12, -0.4, i * 0.5 + 0.12, 0, Y3 + 4.4, Y3 + 4.75, DK, M.plain); } relief('x', -2.7, -1, -2.8, 2.9, Y3 + 2.44, 0.07); D(-1.0, -0.41, 1.0, -0.35, Y3 + 3.0, Y3 + 3.3, TUR, M.lamp);
+      ranken('x', -2.7, -1, -3, 3, Y3 + 2.4, 5, 1.0); ranken('z', 3, 1, -2.6, 2.6, Y3 + 2.6, 5, 1.2);
+      // Bewuchs
+      moos(-9, -8, 9, -5.6, Y1 + 0.001, 22); moos(6.6, -8, 9, 8, Y1 + 0.001, 14); moos(-6.5, -5.5, 6.5, -3.5, Y2 + 0.001, 14); moos(-3, -2.7, 3, 0, Y3 + 2.86, 6); ranken('x', -8, -1, -8.8, -2.8, Y1, 13, 2.4); ranken('x', -8, -1, 6.4, 8.9, Y1, 5, 2.2); ranken('z', 9, 1, -7.8, -2.2, Y1, 12, 2.4); ranken('z', 9, 1, 2.2, 7.8, Y1, 12, 2.4); ranken('x', -5.5, -1, -6.4, 6.4, Y2, 12, 1.2); ranken('z', 6.5, 1, -5.3, 5.3, Y2, 10, 1.2);
+      for (const [x, z, y] of [[-8.2, -7.2, Y1], [8.3, 3, Y1], [7.6, -4, Y1], [-5.6, -4.6, Y2], [3.6, -3, Y3]]) farn(x, z, 0.7, y);
+      // Kammer: Bodenplatten, Pfeiler, Fackeln, Wandrelief, leuchtende Schrift
+      D(-6, -3.5, 6, 0, 0, 0.03, ST2, M.tiles); D(6, -1.5, 9, 1.5, 0, 0.03, ST2, M.tiles); D(3.6, -8, 5.8, -3.5, 0, 0.03, ST2, M.tiles);
+      for (const x of [-3.0, 2.4]) { B(x, -2.7, x + 0.6, -2.1, 0, YC, STL, M.stone); D(x - 0.08, -2.78, x + 0.68, -2.02, 0, 0.25, STD, M.stone); D(x - 0.08, -2.78, x + 0.68, -2.02, YC - 0.3, YC, STD, M.stone); D(x + 0.2, -2.09, x + 0.4, -2.07, 0.9, 1.7, TUR, M.lamp); }
+      relief('x', -3.5, 1, -5.8, 3.2, 1.0, 0.12); for (let i = 0; i < 14; i++) { const a = -5.6 + i * 0.64; fq('x', -3.5, 1, a, a + (i % 3 ? 0.18 : 0.34), 0, 0.03, 2.05, 2.05 + (i % 2 ? 0.22 : 0.12), TUR, M.lamp); } fackel(6, -2.4, 1.7, -1, 0); fackel(6, 2.4, 1.7, -1, 0); fackel(0, -3.5, 1.5, 0, 1); fackel(5.8, -5.8, 1.7, -1, 0); fackel(7.5, -1.5, 1.7, 0, 1);
+      for (const r of [3.4, 2.4]) for (let i = 0; i < 12; i++) { const a = -Math.PI * (i + 0.5) / 12; D(Math.cos(a) * r - 0.13, Math.sin(a) * r - 0.13, Math.cos(a) * r + 0.13, Math.sin(a) * r + 0.13, 0.03, 0.04, r > 3 ? GOLD : TUR, r > 3 ? M.paint : M.lamp); }
+    };
+    const C2W = [0.88, 0.85, 0.72];
+
+    // ================================================================ Osthälfte (gedreht = Westhälfte)
+    const seite = X => {
+      const { B, D, Q, N, W, rr, dk, fq, ab, oct, pick, stair, wall, moos, ranken, quader, mauer, saeule, fackel, schale, farn, riese, palme, truemmer, relief, fels, hull, beam, rope, crate, barrel, F } = X;
+      // ---- Säulenhalle vor dem Startbereich, Dach über die Treppe erreichbar
+      { const x0 = 19.4, x1 = 26.2, z0 = -4.4, z1 = 4.4, h = 3.5, t = h + 0.45; D(x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, 0, 0.04, ST2, M.tiles);
+        for (const x of [x0 + 0.4, (x0 + x1) / 2, x1 - 0.4]) for (const z of [z0 + 0.4, z1 - 0.4]) saeule(x, z, h, 0.36);
+        B(x0 - 0.2, z0 - 0.2, 24.2, z1 + 0.2, h, t, STL, M.stone); B(24.2, -1.0, x1 + 0.2, z1 + 0.2, h, t, STL, M.stone); hull([[24.2, h, z0 - 0.2], [25.4, h, z0 - 0.2], [24.8, h, -1], [24.2, h, -1]], [[24.2, t, z0 - 0.2], [25.0, t, z0 - 0.2], [25.4, t, -1], [24.2, t, -1]], ST2, M.stone);
+        relief('z', x0 - 0.2, -1, z0, z1, h + 0.03, 0.075); relief('x', z0 - 0.2, -1, x0, 24, h + 0.03, 0.075); moos(x0, z0, 24, z1, t, 14); ranken('z', x0 - 0.2, -1, z0, z1, h + 0.1, 11, 1.1); ranken('z', 24.2, 1, z0, -1.1, h + 0.2, 5, 1.6); ranken('x', z1 + 0.2, 1, 22.6, x1, h + 0.2, 5, 1.4);
+        B(x0 - 0.2, z0 - 0.2, x0 + 0.15, -1.2, t, t + 0.95, ST, M.stone); B(x0 - 0.2, 1.4, x0 + 0.15, z1 + 0.2, t, t + 0.95, ST, M.stone); B(x0 - 0.2, -0.5, x0 + 0.15, 0.6, t, t + 0.6, ST2, M.stone); stair(19.6, 4.6, 21.4, 9.0, 0, t, 'n', 13, ST, M.stone, { nose: STD }); B(21.4, 4.6, 21.75, 6.8, -0.2, t + 0.4, ST2, M.stone);
+        quader(22.0, -1.1, 23.4, 1.1, 0, 1.15, ST); schale(25.2, 0, 0); truemmer(25.6, -3, 9, 1.4); farn(25.9, -3.9, 0.8); fackel(21.75, 5.4, 1.9, 1, 0);
+      }
+      // ---- Mauern zum Fluss mit Durchbrüchen
+      mauer('z', 18.0, -10.4, -6.0, 2.9); mauer('z', 18.0, 6.2, 10.6, 2.9); mauer('x', -10.2, 24.6, 29.4, 2.3); mauer('x', 10.2, 24.2, 29.2, 2.3); truemmer(18, -5.4, 7, 1.0); truemmer(18, 11.6, 8, 1.1); truemmer(23.8, 10.2, 6, 0.8);
+      // ---- Platz Nordost (Platz B im Westen): Steinkopf und zerbrochene Säulen
+      { D(16.6 + 0.6, -18.2, 25.4, -10.9, 0, 0.03, ST2, M.tiles); moos(17.4, -18, 25.2, -11, 0.03, 12); saeule(17.6, -17.8, 4.2, 0.42); saeule(24.9, -17.8, 2.4, 0.42, 1); saeule(24.9, -11.4, 3.6, 0.42); saeule(18.4, -11.6, 1.3, 0.42, 1);
+        const x = 27.6, z = -19.4; // Kopf, Blick nach Südwesten (gestuft): Kinn, Gesicht, Augen, Nase, Helm
+        B(x - 1.7, z - 1.5, x + 1.7, z + 1.5, -0.3, 0.6, STD, M.stone); B(x - 1.45, z - 1.3, x + 1.45, z + 1.3, 0.6, 3.0, ST, M.stone); B(x - 1.65, z - 1.5, x + 1.65, z + 1.5, 3.0, 4.1, ST2, M.stone); D(x - 1.2, z - 1.1, x + 1.2, z + 1.1, 4.1, 4.5, ST2, M.stone);
+        fq('x', z + 1.3, 1, x - 0.24, x + 0.24, 0, 0.42, 1.5, 2.4, STL, M.stone); fq('x', z + 1.3, 1, x - 0.42, x + 0.42, 0, 0.36, 1.45, 1.75, STL, M.stone); fq('x', z + 1.3, 1, x - 0.7, x + 0.7, 0, 0.2, 0.9, 1.25, STL, M.stone); fq('x', z + 1.3, 1, x - 0.6, x + 0.6, 0.2, 0.22, 1.05, 1.1, DK, M.plain);
+        for (const s of [-1, 1]) { const a = x + s * 0.72; fq('x', z + 1.3, 1, a - 0.4, a + 0.4, 0, 0.12, 2.0, 2.5, STL, M.stone); fq('x', z + 1.3, 1, a - 0.26, a + 0.26, 0.12, 0.14, 2.12, 2.36, DK, M.plain); fq('x', z + 1.3, 1, a - 0.08, a + 0.08, 0.14, 0.15, 2.17, 2.32, TUR, M.lamp); fq('x', z + 1.3, 1, a - 0.5, a + 0.5, 0, 0.24, 2.5, 2.68, ST2, M.stone); D(x + s * 1.45 - 0.14, z - 0.4, x + s * 1.45 + 0.14, z + 0.4, 1.2, 2.4, STL, M.stone); }
+        relief('x', z + 1.5, 1, x - 1.6, x + 1.7, 3.25, 0.1); moos(x - 1.6, z - 1.5, x + 1.6, z + 1.5, 4.1, 5); ranken('x', z + 1.5, 1, x - 1.6, x - 0.7, 4.0, 3, 2.2); ranken('z', x - 1.65, -1, z - 1.4, z + 1.4, 4.0, 5, 2.4); schale(25.2, -20.6, 0); schale(29.9, -17.2, 0);
+        quader(21.6, -19.8, 23.6, -18.9, 0, 1.2); crate(20, -10.4, 1.1, 1.1, 1.0); }
+      // ---- Platz Südost (Platz A im Westen): Altar mit Stufen
+      { D(17.4, 11.0, 25.6, 18.2, 0, 0.03, ST2, M.tiles); moos(17.6, 11.2, 25.4, 18, 0.03, 12); B(25.2, 14.8, 30.2, 20.4, -0.3, 0.42, STD, M.stone); B(26.0, 15.6, 30.2, 20.0, 0.42, 0.84, ST2, M.stone); B(27.0, 16.6, 29.2, 18.6, 0.84, 1.85, STL, M.stone); relief('z', 27.0, -1, 16.7, 18.6, 1.05, 0.09); D(27.2, 16.8, 29.0, 18.4, 1.85, 1.89, ROT, M.stone); D(27.8, 17.3, 28.4, 17.9, 1.89, 2.2, GOLD, M.metal); D(27.9, 17.4, 28.3, 17.8, 2.2, 2.45, TUR, M.lamp);
+        for (const z of [15.9, 19.4]) { B(29.3, z - 0.4, 30.1, z + 0.4, 0.84, 4.4, ST, M.stone); D(29.2, z - 0.5, 30.2, z + 0.5, 4.2, 4.5, STL, M.stone); relief('z', 29.3, -1, z - 0.35, z + 0.4, 2.4, 0.09); } B(29.3, 15.5, 30.1, 19.8, 4.5, 5.0, ST2, M.stone); ranken('z', 29.3, -1, 15.6, 19.7, 4.9, 7, 1.7); saeule(17.9, 17.9, 3.4, 0.42); saeule(24.6, 11.6, 1.6, 0.42, 1); saeule(24.0, 19.0, 4.0, 0.42); schale(25.6, 14.2, 0); schale(25.4, 21.0, 0); quader(19.4, 19.0, 21.4, 19.9, 0, 1.2); quader(18.4, 11.0, 19.2, 12.8, 0, 1.15); }
+      // ---- Tempelhaus im Norden (begehbar), Dach halb eingestürzt
+      { const x0 = -1.5, x1 = 8.5, z0 = -23, z1 = -15.8, h = 3.0, t = 0.45, o1 = { ins: 1, nrad: true }, OP = (a, b, w) => w ? { a, b, y0: 1, y1: 2.2, bare: 1 } : { a, b, y0: 0, y1: 2.4, bare: 1 };
+        wall('x', z1 - t, z1, x0, x1, 0, h, [OP(0.2, 1.8), OP(3.0, 4.2, 1), OP(5.6, 7.2)], ST, M.stone, o1); wall('x', z0, z0 + t, x0, x1, 0, h, [], ST2, M.stone, o1); wall('z', x0, x0 + t, z0 + t, z1 - t, 0, h, [OP(-20.6, -19)], ST, M.stone, o1); wall('z', x1 - t, x1, z0 + t, z1 - t, 0, h, [OP(-21.4, -20.2, 1), OP(-18.8, -17.2)], ST, M.stone, o1);
+        for (const [a, b] of [[0.2, 1.8], [5.6, 7.2]]) { D(a - 0.25, z1, a, z1 + 0.12, 0, 2.4, STL, M.stone); D(b, z1, b + 0.25, z1 + 0.12, 0, 2.4, STL, M.stone); D(a - 0.35, z1, b + 0.35, z1 + 0.18, 2.4, 2.75, STL, M.stone); D((a + b) / 2 - 0.2, z1 + 0.18, (a + b) / 2 + 0.2, z1 + 0.22, 2.47, 2.68, TUR, M.lamp); } relief('x', z1, 1, 2.2, 5.3, 2.42, 0.075);
+        D(x0 + t, z0 + t, x1 - t, z1 - t, 0, 0.03, ST2, M.tiles); B(x0 - 0.15, z0 - 0.15, 4.4, z1 + 0.15, h, h + 0.4, STL, M.stone); hull([[4.4, h, z0 - 0.1], [6.2, h, z0 - 0.1], [5.0, h, -18.5], [4.4, h, z1 + 0.1]], [[4.4, h + 0.4, z0 - 0.1], [5.8, h + 0.4, z0 - 0.1], [5.3, h + 0.4, -18.6], [4.4, h + 0.4, z1 + 0.1]], ST2, M.stone); moos(x0, z0, 4.4, z1, h + 0.4, 12); B(1.0, -21.6, 3.2, -19.8, h + 0.4, h + 1.6, ST, M.stone); relief('x', -19.8, 1, 1.05, 3.2, h + 0.7, 0.09);
+        ranken('x', z1 + 0.02, 1, x0, x1, h + 0.2, 13, 1.4); ranken('z', x1, 1, z0, z1, h, 9, 1.8); ranken('z', 4.45, 1, z0 + 0.5, z1 - 0.5, h + 0.3, 7, 1.5);
+        B(3.6, -20.0, 4.2, -18.9, 0, h, ST2, M.stone); quader(5.4, -20.3, 7.2, -19.4, 0, 1.0, ST2); fels(6.6, -21.6, 1.0, 0.8, 1.0, 0, ST2, MO); truemmer(6.2, -18.4, 10, 1.6); B(0.2, -22.4, 2.4, -21.6, 0, 0.95, STL, M.stone); D(0.4, -22.2, 0.8, -21.8, 0.95, 1.25, GOLD, M.metal); D(1.6, -22.2, 1.9, -21.9, 0.95, 1.4, ROT, M.plain); fackel(x0 + t, -21.6, 1.8, 1, 0); fackel(3.6, -19.4, 1.7, -1, 0); farn(7.7, -22.1, 0.9, 0); }
+      // ---- Süden: eingestürzte Ruine unter dem Urwaldriesen
+      riese(8.0, 19.6, 15, 0.95, { k: 5.2, li: 9 }); mauer('x', 15.2, 3.4, 6.4, 1.7); mauer('x', 15.2, 8.4, 11.4, 2.5); mauer('z', 11.2, 15.6, 18.2, 2.1); mauer('z', 3.4, 17.0, 20.4, 1.3); truemmer(7.4, 15.4, 9, 1.0); saeule(5.4, 22.4, 2.6, 0.4, 1); quader(10.2, 22.0, 12, 22.9, 0, 1.15); B(4.6, 17.4, 5.5, 18.2, 0, 0.6, ST2, M.stone);
+      // Säulenstumpf und Blöcke rund um die Pyramide
+      quader(10.4, -6.0, 11.4, -4.2, 0, 1.2); quader(10.6, 4.4, 11.6, 5.6, 0, 1.2); fels(-5.4, -11.2, 1.1, 0.8, 1.2, 0, ST2, MO); quader(5.0, -12.6, 6.8, -11.7, 0, 1.15); saeule(9.4, -12.6, 2.9, 0.4, 1); saeule(-8.6, -12.4, 3.6, 0.4);
+      // ---- Bach: Wasserfall im Norden, Durchlass im Süden, Steindamm, Trittsteine, umgestürzter Stamm
+      { const wx = bx(-24), W1 = [0.62, 0.8, 0.8], W2 = [0.82, 0.93, 0.93]; for (let i = 0; i < 5; i++) { const a = wx - 1.5 + i * 0.6, b = a + 0.6, y = 6.2 - (i % 2) * 0.12, zt = -27.2, zb = -23.5 - (i % 2) * 0.2, c = i % 2 ? W1 : W2, rf = [wx, 3, -34]; F([[a, y, zt], [b, y, zt], [b, y - 0.5, zt + 1.5], [a, y - 0.5, zt + 1.5]], c, M.paint, rf); F([[a, y - 0.5, zt + 1.5], [b, y - 0.5, zt + 1.5], [b, -0.3, zb], [a, -0.3, zb]], c, M.paint, rf); }
+        for (let i = 0; i < 12; i++) { const s = rr(0.18, 0.5), a = rr(-1.7, 1.7), z = -23.2 + rr(-0.4, 0.6); D(wx + a - s, z - s * 0.6, wx + a + s, z + s * 0.6, -0.3, -0.16 + rr(0, 0.12), [0.86, 0.94, 0.94], M.plain); } fels(wx - 2.7, -23.4, 1.0, 1.1, 2.6, -0.3, ROCK, MO); fels(wx + 2.7, -23.3, 1.1, 1.0, 2.2, -0.3, ROCK, MO);
+        const ex = bx(24); B(ex - 2.6, 23.4, ex - 1.5, 25, -0.8, 2.0, ST2, M.stone); B(ex + 1.5, 23.4, ex + 2.6, 25, -0.8, 2.0, ST2, M.stone); B(ex - 2.6, 23.4, ex + 2.6, 25, 1.4, 2.4, ST, M.stone); D(ex - 1.5, 24, ex + 1.5, 24.2, -0.6, 1.4, DK, M.plain); for (let a = -1.2; a < 1.4; a += 0.4) D(ex + a - 0.04, 23.8, ex + a + 0.04, 23.88, -0.6, 1.4, [0.3, 0.27, 0.22], M.metal); B(ex - 1.5, 23.9, ex + 1.5, 25, -0.6, 1.4, DK, M.plain); ranken('x', 23.4, -1, ex - 2.5, ex + 2.5, 2.3, 7, 1.2);
+        D(10.5, -26, 17.5, 26, -1.2, -0.2, [0.17, 0.38, 0.35], M.glass); for (const s of [-1, 1]) { const z = s * 1.95; D(11.6, z - 0.25, 16.6, z + 0.25, -0.7, 0.1, ST, M.stone); for (const a of [12.9, 14.6]) D(a - 0.4, z - 0.28, a + 0.4, z + 0.28, -0.6, -0.12, DK, M.plain); } for (const x of [11.7, 16.7]) for (const z of [-2.0, 2.0]) { B(x - 0.25, z - 0.25, x + 0.25, z + 0.25, -0.7, 1.15, ST2, M.stone); D(x - 0.32, z - 0.32, x + 0.32, z + 0.32, 1.15, 1.3, STL, M.stone); }
+        const lz = 8.6, lx = bx(lz); hull([0, 1, 2, 3, 4, 5].map(i => [lx - 4, 0.55 + Math.sin(i * 1.047) * 0.42, lz - 0.8 + Math.cos(i * 1.047) * 0.42]), [0, 1, 2, 3, 4, 5].map(i => [lx + 3.6, 0.6 + Math.sin(i * 1.047) * 0.34, lz + 0.9 + Math.cos(i * 1.047) * 0.34]), RINDE, M.wood); for (let i = 0; i < 8; i++) N(lx - 4 + i * 0.95, lz - 1.15 + i * 0.22, lx - 3.05 + i * 0.95, lz - 0.3 + i * 0.22, 0.14, 0.95, RINDE, M.wood); for (let i = 0; i < 6; i++) { const u = rr(-3.4, 3), v = -0.7 + (u + 4) * 0.22; D(lx + u, lz + v - 0.2, lx + u + rr(0.3, 0.8), lz + v + 0.15, 0.93, 0.98, MO, M.grass); }
+        for (const [z, d] of [[-13, -0.3], [-12.2, 0.6], [-16.4, 0.2], [16.0, 0.3], [5.4, -0.5]]) fels(bx(z) + d, z, 0.45, 0.4, 0.55, -0.65, ROCK, MO, false); for (let z = -21; z < 22; z += 2.6) { if (Math.abs(z) < 3) continue; farn(bx(z) - 2.4 + rr(-0.2, 0.2), z, rr(0.5, 0.9)); farn(bx(z) + 2.5 + rr(-0.2, 0.2), z + 1.2, rr(0.5, 0.9)); } }
+      // ---- Lager der Expedition im Startbereich: Kisten, Zelt, Fässer
+      crate(28.4, -4.4, 1.2, 1.2, 1.2); crate(28.4, -4.4, 0.9, 0.9, 0.8, 1.2, X.C.woodD); crate(29.7, -4.6, 1.1, 1.1, 0.9, 0, X.C.woodD); barrel(28.2, 4.6); barrel(28.8, 5.1); quader(26.9, 7.2, 28.6, 8.0, 0, 1.1); { const x = 29.4, z = 12.4, c = [0.56, 0.52, 0.34]; hull([[x - 1.5, 0, z - 1.5], [x + 1.4, 0, z - 1.5], [x + 1.4, 0, z + 1.5], [x - 1.5, 0, z + 1.5]], [[x - 1.5, 1.9, z - 0.03], [x + 1.4, 1.9, z - 0.03], [x + 1.4, 1.9, z + 0.03], [x - 1.5, 1.9, z + 0.03]], c, M.plain); Kx0(X, [x - 1.52, 0, z - 0.6], [x - 1.52, 0, z + 0.6], [x - 1.52, 1.5, z]); N(x - 1.4, z - 0.9, x + 1.3, z + 0.9, 0, 1.1, c, M.plain); N(x - 1.4, z - 0.4, x + 1.3, z + 0.4, 1.1, 1.7, c, M.plain); }
+      // ---- Pflanzen: Riesen, Palmen, Farne, Büsche, Felsen am Rand
+      riese(29.2, -13.2, 12, 0.7, { k: 4.0 }); riese(12.4, -18.6, 11, 0.6, { k: 3.4, li: 4 }); palme(22.6, 21.8, 5.6); palme(29.8, 9.0, 5.2); palme(9.9, -21.4, 5); palme(19.0, -21.6, 5.4); palme(17.6, 21.4, 4.6); palme(10.6, 10.2, 5);
+      for (const [x, z, r, h] of [[30.2, -9.4, 0.9, 1.3], [21.4, 22.6, 1.2, 1.5], [16.8, -22.6, 0.9, 1.1], [2.2, 23.0, 1.1, 1.4], [30.4, 22.2, 1.3, 2.2], [23.6, -22.8, 1.3, 1.7]]) fels(x, z, r, r * 0.8, h, 0, ROCK, MO);
+      for (let i = 0, n = 0; i < 260 && n < 62; i++) { const x = rr(-9, 31), z = rr(-24, 24); if (Math.abs(x) < 10.2 && Math.abs(z) < 14 || bach(x, z) < 2.2 || S0(x, z, 0.5)) continue; if (x < 10 && (z < 0 ? x < -1.8 : x < 1)) continue; n++; if (n % 5) farn(x, z, rr(0.45, 1.0)); else Q(pick(['nt:Bush_1', 'nt:Plant_1', 'nt:Plant_2', 'nt:Bush_2', 'nt:Flowers']), x, z, rr(0, 6), rr(0.5, 0.9), { y: 0 }); }
+      // ---- Dschungel hinter den Felswänden (nur Kulisse)
+      for (let i = 0, n = 0; i < 400 && n < 56; i++) { const a = rr(-Math.PI / 2, Math.PI / 2), d = T01(X), x = Math.cos(a) * (HX + 4 + d * 30), z = Math.sin(a) * (HZ + 6 + d * 32) * 1.15; if (x < HX + 2.5 && Math.abs(z) < HZ + 3 || Math.abs(z) > HZ && Math.abs(x - bx(z)) < 3.4 && Math.abs(z) < HZ + 8) continue; n++; const y = H(x, z), h = rr(8, 14), r = rr(2.6, 4.4), c = pick(LAUB); beam([x, y - 0.5, z], [x + rr(-0.6, 0.6), y + h * 0.75, z], 0.6, RINDE, M.wood); X.blob(x, y + h * 0.5, z, r, r * 0.9, c); X.blob(x + rr(-1.6, 1.6), y + h * 0.72, z + rr(-1.6, 1.6), r * 0.72, r * 0.75, pick(LAUB)); if (n % 3 === 0) X.blob(x + rr(-3, 3), y - 0.4, z + rr(-3, 3), 1.8, 1.7, pick(LAUB)); }
+      for (let i = 0; i < 26; i++) { const s = i < 13, a = s ? rr(-22, 22) : rr(0, 30), x = s ? HX + rr(1.9, 3.1) : a, z = s ? a : (i % 2 ? 1 : -1) * (HZ + rr(1.9, 3.1)); if (!s && Math.abs(x - bx(z)) < 3) continue; const y = H(x, z); X.blob(x, y - 0.4, z, rr(0.7, 1.4), rr(0.8, 1.5), pick(LAUB)); } // Büsche auf der Kante
+    };
+    const T01 = X => X.R(), Kx0 = (X, a, b, c) => X.F([a, b, c], DK, M.plain, [a[0] + 1, 0, a[2]]);
+    const S0 = (x, z, r) => { for (const b of boxes) if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) return true; return false; }; // Platz belegt?
+
+    const K2 = rot(K), a = kit(K, 9001), b = kit(K2, 9001);
+    mitte(a); mitte(b);
+    // Altar mit schwebendem Kristall in der Kammermitte
+    K.B(-0.9, -0.9, 0.9, 0.9, 0, 0.35, STD, M.stone); K.B(-0.65, -0.65, 0.65, 0.65, 0.35, 1.05, STL, M.stone); K.D(-0.75, -0.75, 0.75, 0.75, 1.05, 1.14, ST, M.stone);
+    for (const s of [-1, 1]) { const y = 1.72, q = [[0.24, y, 0], [0, y, 0.24], [-0.24, y, 0], [0, y, -0.24]]; for (let i = 0; i < 4; i++) K.T(q[i], q[(i + 1) % 4], [0, y + s * 0.42, 0], i % 2 ? TUR : [0.6, 1, 0.92], M.lamp, [0, y, 0]); }
+    for (const [X, s] of [[a, 1], [b, 2]]) seite(X);
+    a.W(-HX - 1, -HZ - 1, HX + 1, -HZ, -5, 40); a.W(-HX - 1, HZ, HX + 1, HZ + 1, -5, 40); a.W(-HX - 1, -HZ, -HX, HZ, -5, 40); a.W(HX, -HZ, HX + 1, HZ, -5, 40);
+
+    const base = [[29.6, 0], [27.6, -2.4], [27.6, 2.4], [30.2, -2.4], [30.2, 2.6], [29.6, -7.2], [26.4, -7.4], [25.4, 7.4]], frei = [[22.4, -14.6], [22, 14.4], [2.2, -18], [6.6, 22.9], [10.2, 0], [0, -14.8], [16.6, -7.8], [10, 12.8]];
+    const spawns = []; for (const s of [1, -1]) { for (const [x, z] of base) spawns.push([x * s, 2, z * s, s > 0 ? 'b0' : 'b1']); for (const [x, z] of frei) spawns.push([x * s, 2, z * s, 'f']); }
+    const sym = l => l.concat(l.map(([x, y, z]) => [-x, y, -z]));
+    return {
+      HX, HZ, spawns, items: sym([[0, 8, -1.2], [2.4, 2, -17.4], [22.6, 6, 2.6], [11.2, 1, 12.6]]), point: [0, 0, 0, 4.6], apick: sym([[7.4, 1, -13.8], [20.6, 2, -8.4], [7.6, 4.4, 0]]),
+      sd: { sites: [[-21.4, -14.6, 4.0, 'A'], [-21.2, 14.6, 4.0, 'B']] },
+      terrain: { x0: -HX - 40, z0: -HZ - 44, x1: HX + 40, z1: HZ + 44, cs: 1, h: H, paint },
+      env: { sun: [0.42, 0.78, 0.4], sunCol: [3.0, 2.75, 2.05], ambT: [0.33, 0.42, 0.38], ambB: [0.2, 0.23, 0.14], fog: [0.66, 0.77, 0.66], fogD: 0.0115, skyZ: [0.3, 0.55, 0.72], skyH: [0.8, 0.88, 0.76], sunC: [1, 0.95, 0.75], clouds: 0.6, dust: [0.5, 0.45, 0.32] }
+    };
+  }
+
   const MAPS = {
     stadt:  { n: 'Altstadt', d: 'Große Stadtkarte mit Häusern, Straßen und Platz', build: buildStadt },
     wueste: { n: 'Wüstendorf', d: 'Kleine, schnelle Karte', build: buildWueste },
     werk:   { n: 'Werk', d: 'Industriegelände im CS-Stil: drei Wege, zwei Bombenplätze', build: buildWerk },
     land:   { n: 'Küstenland', d: 'Große Karte mit Hügeln, Dorf, zwei Stützpunkten, Bahnhof und Hafen – fünf Eroberungspunkte', build: buildLand },
     hof:    { n: 'Gutshof', d: 'Kleine Karte · ummauerter Hof mit Brunnen, Scheune, Gasthaus, Wehrturm, Wachhäusern und Dachterrassen – ein Punkt, gut zu verteidigen', build: buildHof },
+    berg:   { n: 'Bergstation', d: 'Verschneites Bergdorf mit Talstation, Gasthof, Eisplatz und Piste – drei Wege, zwei Bombenplätze', build: buildBerg },
+    tempel: { n: 'Dschungeltempel', d: 'Überwucherte Ruinenstadt mit Stufenpyramide, Tunneln, Bächen und Wasserfällen – kompakt, viel Nahkampf', build: buildTempel },
     range:  { n: 'Schießstand', d: 'Übungsplatz mit Zielscheiben', build: buildRange, hidden: true },
     tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true },
     cqb1:   { n: 'Häuserkampf 1: Vorstadthaus', d: 'Leicht · Einfamilienhaus, geführt vom Vorgarten bis zum Balkon', build: buildCqb1, hidden: true, cqb: true },
@@ -5642,10 +6226,10 @@
   }
   function setMap(id) {
     if (!MAPS[id]) id = 'stadt';
-    boxes = []; deco = []; props = []; hid = 0; dyn = [];
+    boxes = []; deco = []; props = []; tris = []; hid = 0; dyn = [];
     const res = MAPS[id].build(makeCtx());
     hid = 0;
-    MAP.id = id; MAP.name = MAPS[id].n; MAP.boxes = boxes; MAP.deco = deco; MAP.props = props;
+    MAP.id = id; MAP.name = MAPS[id].n; MAP.boxes = boxes; MAP.deco = deco; MAP.props = props; MAP.tris = tris;
     buildBoxGrid();
     MAP.HX = res.HX; MAP.HZ = res.HZ; MAP.point = res.point;
     // Eroberungspunkte: [x, y, z, Radius, Name, Kürzel]; alte Karten haben genau einen Punkt

@@ -1273,7 +1273,7 @@ function voteOpts() {
           broadcast({ t: 'shot', id: b.id, e: [], w: mk, s: 0, a: { o: o.map(r2), v: [r2(dx / d * sp), r2(vy), r2(dz / d * sp)], tk: 1 } });
           if (Math.random() < 0.3 + 0.15 * botSkill) applyDamage(tg, b, mw.throwDmg, mk, 1, o);
         }
-        if (d > reach - 0.4) { if (!botMove(b, tg.p[0], tg.p[2], speed, dt)) chase(b, tg, t, speed, dt, true); }
+        if (d > reach - 0.4) approach(b, tg, t, speed, dt, true);
         if (d < reach && Math.abs(tg.p[1] - b.p[1]) < 1.6 && t >= ai.nextFire) {
           ai.nextFire = t + 60000 / mw.rpm * rnd(1.1, 1.5);
           b.protUntil = 0;
@@ -1282,7 +1282,7 @@ function voteOpts() {
         }
       } else {
         const pref = key === 'bow' ? 24 : key === 'shotgun' ? 7 : (key === 'smg' || key === 'pistol') ? 13 : w.scope ? 30 : 20;
-        if (d > pref) { if (!botMove(b, tg.p[0], tg.p[2], speed, dt)) chase(b, tg, t, speed, dt, false); }
+        if (d > pref) approach(b, tg, t, speed, dt, false);
         else {
           if (t > ai.strafeUntil) { ai.strafe = Math.random() < 0.5 ? -1 : 1; ai.strafeUntil = t + rnd(500, 1400); }
           const px = -dz / (d || 1) * ai.strafe, pz = dx / (d || 1) * ai.strafe;
@@ -1290,7 +1290,7 @@ function voteOpts() {
         }
         if (t >= ai.reactAt && t >= ai.nextFire && t >= ai.reloadUntil && off < 0.2) botFire(b, tg, t);
       }
-      ai.path = null;
+      if (t >= (ai.detour || 0)) ai.path = null;
       return;
     }
     if (b.bact) { ai.path = null; return; } // legt gerade die Bombe bzw. entschärft
@@ -1324,6 +1324,15 @@ function voteOpts() {
       const mx = b.p[0] - px, mz = b.p[2] - pz;
       if (Math.hypot(mx, mz) > 1e-4) turnTo(b, Math.atan2(-mx, -mz), 0, 8, dt);
     }
+  }
+  // Zum sichtbaren Gegner: geradeaus; steht etwas im Weg, zwei Sekunden dem gesuchten Weg folgen (sonst pendelt der Bot in Ecken auf der Stelle)
+  function approach(b, tg, t, speed, dt, fast) {
+    const ai = b.ai;
+    if (t >= (ai.detour || 0)) {
+      if (botMove(b, tg.p[0], tg.p[2], speed, dt)) return;
+      ai.detour = t + 2000; ai.path = null;
+    }
+    chase(b, tg, t, speed, dt, fast);
   }
   function chase(b, tg, t, speed, dt, fast) {
     const ai = b.ai;

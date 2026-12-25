@@ -790,8 +790,8 @@ function detailOn() {
 function buildWorld() {
   const on = MD.ok, vis = b => !b.inv && !b.nd && !(on && b.h); // inv = unsichtbare Wand, nd = Kollision unter Deko/Modell (beide nie zeichnen)
   const boxes = MAP.boxes.filter(vis), deco = MAP.deco.filter(vis), props = on ? MAP.props || [] : [];
-  const T = MAP.terrain;
-  let nv = (boxes.length + deco.length) * 36 + (T ? (T.nx - 1) * (T.nz - 1) * 6 : 0);
+  const T = MAP.terrain, tris = MAP.tris || [];
+  let nv = (boxes.length + deco.length) * 36 + tris.length * 3 + (T ? (T.nx - 1) * (T.nz - 1) * 6 : 0);
   for (const p of props) { const e = MD.json.city[p.m]; if (e) nv += e.r[1]; }
   const data = new Float32Array(nv * 11);
   let o = 0;
@@ -808,6 +808,10 @@ function buildWorld() {
   // Reihenfolge: Schatten werfende Teile zuerst (Kästen, Gebäude), dann Deko und Ferne
   for (const b of boxes) box(b, false);
   if (T) o = writeTerrain(data, o, T);
+  for (const q of tris) for (const v of q.p) { // schräge Flächen (Dächer, Bäume, Felsen)
+    data[o++] = v[0]; data[o++] = v[1]; data[o++] = v[2]; data[o++] = q.n[0]; data[o++] = q.n[1]; data[o++] = q.n[2];
+    data[o++] = q.c[0]; data[o++] = q.c[1]; data[o++] = q.c[2]; data[o++] = q.m; data[o++] = -100;
+  }
   for (const p of props) if (!p.far) o = writeProp(data, o, p, false);
   solidVerts = o / 11;
   for (const b of deco) box(b, true);
@@ -3321,7 +3325,7 @@ function startSlide(t, hs) {
 function endSlide(t) { if (!me.slide) return; me.slide = false; me.slideCd = t + SLIDE.CD; }
 function slideDust(p, v, n) {
   const hs = Math.hypot(v[0], v[2]); if (hs < 2) return;
-  const c = mapId === 'wueste' ? [0.78, 0.67, 0.5] : [0.55, 0.53, 0.5];
+  const c = MAP.env.dust || (mapId === 'wueste' ? [0.78, 0.67, 0.5] : [0.55, 0.53, 0.5]);
   for (let i = 0; i < n; i++) parts.push({ p: [p[0] + rnd(-0.2, 0.2), p[1] + 0.06, p[2] + rnd(-0.2, 0.2)], v: [-v[0] * 0.08 + rnd(-0.4, 0.4), rnd(0.3, 1.1), -v[2] * 0.08 + rnd(-0.4, 0.4)],
     life: rnd(0.35, 0.7), max: 0.7, s0: rnd(0.08, 0.14), s1: rnd(0.3, 0.5), c, a: 0.35, soft: 0.5, g: -0.2 });
 }
@@ -6289,6 +6293,7 @@ function frame() {
   drawDecals(vp, eye);
   const bb = dots;
   for (const p of parts) { const k = 1 - p.life / p.max; bb.push({ p: p.p, s: lerp(p.s0, p.s1, k), c: p.c, a: p.a * (1 - k * k), soft: p.soft, add: p.add, star: p.star, dir: p.st ? p.v : null, st: p.st }); }
+  if (env.snow) snowfall(t, eye, bb);
   for (const s of smokes) {
     const age = t - s.t0, grow = Math.min(1, age / 1.3), fade = smokeFade(s, t);
     for (const q of s.puffs) bb.push({ p: [s.p[0] + q.o[0] * grow + Math.sin(t * 0.4 + q.ph) * 0.15, s.p[1] + q.o[1] * grow, s.p[2] + q.o[2] * grow + Math.cos(t * 0.35 + q.ph) * 0.15], s: q.s * (0.35 + 0.65 * grow), c: [q.c, q.c + 0.01, q.c - 0.01], a: 0.9 * fade, soft: 0.45 });
@@ -6337,6 +6342,28 @@ function drawDecals(vp, eye) {
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.useProgram(PW.p); gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf); gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+}
+// Schneefall (env.snow): Flocken in einem Würfel um die Kamera, der beim Laufen mitwandert. Unter Dächern fällt kein Schnee –
+// dafür wird je Karte einmal die Dachhöhe in einem 1-m-Raster gemerkt.
+const SNOW = { map: '', roof: null, w: 0, h: 0, fl: [] };
+function snowfall(t, eye, out) {
+  if (SNOW.map !== mapId) {
+    const w = Math.ceil(MAP.HX * 2), h = Math.ceil(MAP.HZ * 2), roof = new Float32Array(w * h).fill(-99);
+    for (const b of MAP.boxes) {
+      if (b.inv || b.y0 < 2 || (b.x1 - b.x0) * (b.z1 - b.z0) < 3) continue;
+      for (let z = Math.max(0, Math.floor(b.z0 + MAP.HZ)); z < Math.min(h, b.z1 + MAP.HZ); z++) for (let x = Math.max(0, Math.floor(b.x0 + MAP.HX)); x < Math.min(w, b.x1 + MAP.HX); x++) roof[z * w + x] = Math.max(roof[z * w + x], b.y1);
+    }
+    Object.assign(SNOW, { map: mapId, roof, w, h });
+  }
+  if (!SNOW.fl.length) for (let i = 0; i < 240; i++) SNOW.fl.push([rnd(0, 26), rnd(0, 14), rnd(0, 26), rnd(0.8, 1.5), rnd(0, 6.3), rnd(0.018, 0.04)]);
+  const n = SET.q === 'niedrig' ? 90 : 240, wrap = (v, c, s) => c - s / 2 + (((v - c + s / 2) % s) + s) % s;
+  for (let i = 0; i < n; i++) {
+    const f = SNOW.fl[i], x = wrap(f[0] + t * 0.45 + Math.sin(t * 0.8 + f[4]) * 0.35, eye[0], 26), y = wrap(f[1] - t * f[3], eye[1] + 2, 14), z = wrap(f[2] + t * 0.2 + Math.cos(t * 0.7 + f[4]) * 0.35, eye[2], 26);
+    const gx = Math.floor(x + MAP.HX), gz = Math.floor(z + MAP.HZ);
+    if (gx >= 0 && gz >= 0 && gx < SNOW.w && gz < SNOW.h && y < SNOW.roof[gz * SNOW.w + gx]) continue;
+    if (Math.hypot(x - eye[0], z - eye[2]) < 0.9) continue;
+    out.push({ p: [x, y, z], s: f[5], c: [0.97, 0.98, 1], a: 0.85, soft: 0.45 });
+  }
 }
 function drawBillboards(list, vp, b) {
   gl.useProgram(PB.p);
@@ -6418,6 +6445,11 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Zwei neue Karten: Bergstation & Dschungeltempel', d: '23.12.2026', items: [
+    ['n', 'Neue Karte „Bergstation“: verschneites Bergdorf mit Schneefall, Christbaum und Marktständen auf dem Dorfplatz, Talstation mit Gondel (Platz A), Holzhof mit Pistenraupe (Platz B), Skiverleih, Pension, Eisplatz und einem Gasthof mit zwei Etagen und Balkon.'],
+    ['n', 'Neue Karte „Dschungeltempel“: überwucherte Ruinenstadt mit Stufenpyramide in der Mitte – unten eine Kammer mit vier Gängen, oben ein Schrein mit Blick über die Karte. Dazu Bäche, Wasserfälle, Säulenhallen und ein steinerner Riesenkopf.'],
+    ['v', 'Beide Karten gibt es in allen Kampfmodi: Gun Game, Deathmatch, Suchen & Zerstören, Duell, Bogenschützen und Punkt erobern.']
+  ] },
   { t: 'Neue Visiere und Aufsätze', d: '23.12.2026', items: [
     ['n', 'Drei neue Visiere: Mini-Reflex mit grünem Punkt (auch für Pistolen), Prisma 2× mit Hufeisen-Absehen und Wärmebild, in dem Gegner weiß leuchten.'],
     ['n', 'Fünf neue Aufsätze: Feuerdämpfer, Langer Lauf, Handstopp, Zweibein (LMG und Scharfschützengewehre, wirkt im Ducken) und Trommelmagazin (Viper, M4, AR-47).'],
