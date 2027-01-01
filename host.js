@@ -30,10 +30,11 @@ let leaderId = 0; // wer die Lobby steuert: der erste Mensch (beim Browser-Host 
   let nades = [], smokes = [], items = [], apicks = [], fires = [];
   let botSkill = Math.max(0, Math.min(2, opts.botSkill === undefined ? 1 : +opts.botSkill | 0));
   const BOT_NAMES = ['Bot Alfred', 'Bot Berta', 'Bot Clemens', 'Bot Dora', 'Bot Emil', 'Bot Frieda', 'Bot Gustl', 'Bot Hansi'];
+  const LUFT_NAMES = 'Ida Jakob Klara Ludwig Mina Norbert Olga Paul Resi Sepp Anton Bruno Cilli Detlef Erna Fritz Greta Heinz Ilse Jupp Kurt Lotte Max Nele Otto Pia Rudi Susi Theo Uschi Vera Willi Adele Benno Carla Dieter Edith Franz Gisela Horst Inge Karl'.split(' ').map(n => 'Bot ' + n); // zusätzlich für die 40 Plätze im Luftangriff
   const SKILLS = [{ err: 0.13, react: 1000, burst: 4 }, { err: 0.085, react: 680, burst: 6 }, { err: 0.05, react: 430, burst: 9 }];
   const DM_LIMIT = S.MODES.dm.limit, CTP_LIMIT = S.MODES.ctp.limit, KPL = S.MODES.gungame.kpl;
   const teamMode = () => !!S.MODES[mode].teams;
-  const zMode = () => mode === 'zombies';
+  const zMode = () => mode === 'zombies', luft = () => mode === 'luft';
   const coop = () => !!S.MODES[mode].coop; // gemeinsame Modi: keine Bots, kein Eigenbeschuss
 const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) || coop());
   // Eroberungspunkt: owner/cap = Team (-1 = keins), prog 0..1, Punkte je Team
@@ -104,6 +105,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     const P = MAP.points[0];
     let pool;
     if (roundMode()) pool = sdMode() ? sideSpawns(p.team === RD.att) : MAP.spawns.filter(s => s.tag !== 'b0' && s.tag !== 'b1').concat(MAP.spawns.filter(s => s.tag === 'b0' || s.tag === 'b1'));
+    else if (luft()) pool = luftSpawns(p);
     else if (teamMode() && MAP.points.length > 1) { // mehrere Punkte: eigene Basis oder eigene, nicht umkämpfte Punkte
       pool = MAP.spawns.filter(s => s.tag === 'b' + p.team || (typeof s.tag === 'number' && cp.pts[s.tag] && cp.pts[s.tag].owner === p.team && !cp.pts[s.tag].n[1 - p.team]));
       if (!pool.length) pool = MAP.spawns.filter(s => s.tag === 'b' + p.team);
@@ -120,7 +122,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     if (p.bot) p.lo = S.randomLoadout();
     else if (p.loNext) p.lo = p.loNext;
     p.p = [s[0], s[1], s[2]];
-    p.yaw = Math.atan2(s[0], s[2]); p.pitch = 0; p.fl = 0; p.slot = 0;
+    p.yaw = luft() ? (p.team ? Math.PI : s.tag === 'a' ? (s[0] > -35 ? 1 : -1) * Math.PI / 2 : 0) : Math.atan2(s[0], s[2]); p.pitch = 0; p.fl = 0; p.slot = 0;
     p.hp = 100; p.maxHp = 100; p.jugg = false; p.missile = null; p.alive = true; p.ready = false; p.protUntil = now() + PROTECT_MS; p.hist = []; p.sa = null; p.sSeq = 0; p.tomaOut = 0;
     if (!zMode() || !p.zNades) p.nades = S.MODES[mode].arch ? { he: 0, flash: 0, smoke: 0 } : mode === 'cqb' ? { he: 2, flash: 2, smoke: 1 } : { he: 1, flash: 1, smoke: zMode() ? 0 : 1 };
     if (zMode()) p.zNades = true;
@@ -152,6 +154,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     victim.alive = false; victim.deaths++; victim.hp = 0; victim.respawnAt = now() + RESPAWN_MS; victim.ready = victim.bot;
     const vStreak = victim.streak || 0, mul = S.streakMult(mode);
     if (victim.veh) leaveVeh(victim);
+    if (luft()) { victim.ab = null; victim.respawnAt = now() + (victim.team ? 9000 : victim.bot ? 5000 : 3000); }
     victim.streak = 0; victim.jugg = false; victim.maxHp = 100; victim.missile = null; victim.sa = null; ksMsg(victim);
     const bounty = mul && attacker && attacker !== victim && vStreak >= 5 * mul;
     if (attacker && attacker !== victim && !STREAK_W[wkey] && !mate(attacker, victim)) addStreak(attacker);
@@ -196,7 +199,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     const vo = voteOpts(); vote = vo ? { opts: vo, v: new Map() } : null;
     if (RD) RD.phase = 'off';
     if (typeof winner === 'number') { // Team-Sieg: jeder Mensch im Siegerteam bekommt ein Glückspaket
-      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: sdMode() ? RD.score.slice() : cp.score.map(Math.floor), vote: vo });
+      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: sdMode() ? RD.score.slice() : cp.score.map(Math.floor), zones: luft() && AL ? cp.score[0] : undefined, vote: vo });
       log('Runde gewonnen von Team ' + S.TEAMS[winner].n);
       for (const p of players.values()) if (p.team === winner) openPack(p);
       return;
@@ -220,6 +223,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     state = 'play'; barrows = []; nades = []; smokes = []; drones = []; airs = []; hms = []; gads = []; resetVehicles();
     resetItems(); resetCP(); if (zMode()) zReset();
     vote = null; fires = []; S.dynClear();
+    luftReset(); luftFill();
     if (roundMode()) { // Rundenmodi: alle spawnen gemeinsam zu Rundenbeginn
       for (const p of players.values()) { p.lvl = 0; p.prog = 0; p.kills = 0; p.deaths = 0; p.alive = false; p.ready = true; p.streak = 0; p.ks = []; p.jugg = false; p.maxHp = 100; p.missile = null; p.respawnAt = Infinity; }
       broadcast({ t: 'reset' });
@@ -235,6 +239,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     broadcast({ t: 'reset' });
     broadcast({ t: 'apks', l: apkList() });
     for (const p of back) spawnPlayer(p);
+    if (luft()) luftRoles(now(), true);
   }
   function lobbyMsg() { return { t: 'lobby', host: leaderId, map: mapId, mode, skill: botSkill, bots: bots().length, maxBots: MAX_BOTS, state }; }
 function fixLeader() {
@@ -253,6 +258,7 @@ function goLobby() {
   vote = null; if (RD) RD.phase = 'off'; S.dynClear(); fires = [];
   state = 'lobby'; nades = []; smokes = []; drones = []; airs = []; hms = []; gads = []; resetVehicles(); resetCP(); zReset(); Z.phase = 'off';
   for (const p of players.values()) { p.alive = false; p.ready = p.bot; }
+  while (bots().length > lobbyBots) removeBot();
   broadcast({ t: 'tolobby' });
   broadcast(lobbyMsg());
 }
@@ -274,18 +280,19 @@ function voteOpts() {
       const rid = typeof m.rid === 'string' && RID_OK.test(m.rid) ? m.rid : '';
       // dieselbe Person mit einer alten, noch hängenden Verbindung? -> alte zuerst entfernen (Stand wird gemerkt)
       if (rid) for (const q of [...players.values()]) if (q.rid === rid && q.conn && q.conn !== conn) { try { q.conn.kill(); } catch (e) { /* egal */ } onClose(q.conn); }
-      if (players.size - bots().length >= MAX_PLAYERS) { conn.send({ t: 'full' }); return conn.kill(); }
+      if (players.size - bots().length >= (luft() ? 24 : MAX_PLAYERS)) { conn.send({ t: 'full' }); return conn.kill(); }
       // Unterschiedliche Spielversionen passen nicht zusammen (andere Karten, Modi, Nachrichten) -> mit Hinweis ablehnen
       if (m.v !== S.VERSION) { conn.send({ t: 'version', v: S.VERSION }); log('Beitritt abgelehnt: Version ' + (m.v || 'alt') + ' statt ' + S.VERSION); return conn.kill(); }
       const name = String(m.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) || 'Spieler';
       const p = makePlayer(uniqueName(name), conn, false);
+      if (luft() && state !== 'lobby') { const n = [0, 0]; for (const q of players.values()) if (!q.bot && q !== p) n[q.team]++; p.team = n[0] <= n[1] ? 0 : 1; p.hue = S.TEAMS[p.team].hue; } // Bots füllen auf: Menschen gleichmäßig verteilen, der erste greift an
     if (!players.get(leaderId) || players.get(leaderId).bot) leaderId = p.id;
       p.lo = p.loNext = S.sanitizeLoadout(m.lo);
       p.rid = rid;
       const old = rid ? gone.get(rid) : null;
       if (old) { gone.delete(rid); if (old.round === roundNo && now() - old.at < KEEP_MS && state !== 'lobby') restore(p, old); }
       conn.player = p;
-      while (players.size > MAX_PLAYERS && bots().length) removeBot();
+      if (luft() && state !== 'lobby') luftFill(); else while (players.size > MAX_PLAYERS && bots().length) removeBot();
       conn.send(Object.assign(cfgMsg(), {
         t: 'welcome', id: p.id, state, skill: botSkill, host: leaderId, v: S.VERSION, rj: roundMode() && state === 'play' && !!RD && rdCanJoin(),
         players: [...players.values()].map(info),
@@ -306,7 +313,7 @@ function voteOpts() {
     const t = now();
     switch (m.t) {
       case 's': {
-        if (!pl.alive || !vec(m.p) || !num(m.y) || !num(m.x)) return;
+        if (!pl.alive || !vec(m.p) || !num(m.y) || !num(m.x) || (pl.sw || 0) !== (m.sw || 0)) return; // sw: Lage von vor dem letzten Platztausch zählt nicht mehr
         // Reihenfolge-Prüfung (wichtig beim unzuverlässigen WebRTC-Schnellkanal: veraltete Pakete ignorieren)
         if (num(m.q)) { if (m.q <= (pl.sSeq || 0)) return; pl.sSeq = m.q; }
         if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
@@ -414,6 +421,10 @@ function voteOpts() {
           }
           if (h.vid) { // Treffer auf ein Fahrzeug: Kugeln machen dort weniger Schaden
             const v = vehs.find(q => q.id === h.vid); if (!v || v.dead || v === vehOf(pl)) continue;
+            if (v.vel) { // Osprey: Treffer auf dem Rumpf (der Schütze sieht ihn ein paar Meter versetzt)
+              if (!luft() || vDist(v, h.p) > 7 || !withNoRigs(() => S.losClear(o, h.p) || S.losClear(o, [v.p[0], v.p[1] + 3, v.p[2]]))) continue;
+              vDamage(v, pl, w.dmg * craftMul(w) * S.falloff(w, dist3(o, h.p), st.range)); continue;
+            }
             if (dist3(h.p, [v.p[0], v.p[1] + 0.6, v.p[2]]) > 2.6) continue;
             const d = dist3(o, h.p); if (w.melee && d > w.range + 1.2) continue;
             if (!S.losClear(o, h.p) && d > 0.8) { const k = Math.max(0, (d - 0.8) / d); if (!S.losClear(o, [o[0] + (h.p[0] - o[0]) * k, o[1] + (h.p[1] - o[1]) * k, o[2] + (h.p[2] - o[2]) * k])) continue; }
@@ -524,6 +535,10 @@ function voteOpts() {
         const v = vehs.find(q => q.id === (m.id | 0)); if (!v || v.dead) return;
         const cr = v.par ? v.po : v.vel ? v : null; // Plätze im Osprey: von innen oder direkt daneben
         if (cr ? !(pl.ab && pl.ab.v === cr.id) && dist3(pl.p, cr.p) > 12 : dist3(pl.p, v.p) > 4) return;
+        if (luft()) {
+          if (v.home.team >= 0 && v.home.team !== pl.team) return;
+          const q = S.VEH[v.k].fixed ? 1 : num(m.s) ? (m.s ? 1 : 0) : 0, o = players.get(v.seat[q]); if (o && o.bot) { luftSwap(pl, o); return; }
+        }
         let s = num(m.s) && !v.seat[m.s | 0] && (m.s | 0) < 2 ? m.s | 0 : v.seat.findIndex(id => !id);
         if (S.VEH[v.k].fixed) s = v.seat[1] ? -1 : 1;
         if (s < 0) return;
@@ -536,7 +551,8 @@ function voteOpts() {
         const v = vehOf(pl); if (!v || !pl.alive || v.dead) return;
         if (num(m.id)) { // Osprey: zwischen Cockpit und Miniguns wechseln
           const w = vehs.find(q => q.id === m.id), s = m.s ? 1 : 0, cr = craftOf(pl);
-          if (!w || !cr || (w !== cr && w.po !== cr) || w.seat[s] || !S.VEH[w.k].seats[s]) return;
+          if (!w || !cr || (w !== cr && w.po !== cr) || !S.VEH[w.k].seats[s]) return;
+          if (w.seat[s]) { const o = players.get(w.seat[s]); if (luft() && o && o.bot) luftSwap(pl, o); return; }
           leaveVeh(pl); w.seat[s] = pl.id; pl.veh = { id: w.id, s }; w.lastUse = w.lastMove = t; vehMsg(w); break;
         }
         const to = 1 - pl.veh.s; if (v.seat[to] || S.VEH[v.k].fixed) return;
@@ -651,7 +667,7 @@ function voteOpts() {
         if (!S.MODES[mode].map && S.MAPS[mapId].hidden) { mapId = 'stadt'; changed = true; }
         { const MM = S.MODES[mode].maps; if (MM && !MM.includes(mapId)) { mapId = MM[0]; changed = true; } } // Modus nur auf bestimmten Karten
         if (num(m.skill)) { botSkill = Math.max(0, Math.min(2, m.skill | 0)); broadcast({ t: 'skill', n: botSkill }); }
-        if (num(m.bots)) { const n = Math.max(0, Math.min(MAX_BOTS, m.bots | 0)); while (bots().length < n && players.size < MAX_PLAYERS) addBot(); while (bots().length > n) removeBot(); }
+        if (num(m.bots)) { const n = Math.max(0, Math.min(MAX_BOTS, m.bots | 0)); while (bots().length < n && players.size < MAX_PLAYERS) addBot(); while (bots().length > n) removeBot(); lobbyBots = bots().length; }
         if (changed) { S.setMap(mapId); buildGrid(); resetItems(); broadcast(cfgMsg()); }
         setTeams();
         broadcast(lobbyMsg());
@@ -677,7 +693,7 @@ function voteOpts() {
         mapId = nm; mode = nmo;
         if (S.MODES[mode].map) mapId = S.MODES[mode].map; // Modus mit fester Karte bzw. nur auf bestimmten Karten
         else { const MM = S.MODES[mode].maps; if (MM && !MM.includes(mapId)) mapId = MM[0]; if (S.MAPS[mapId].hidden && !S.MODES[mode].practice) mapId = 'stadt'; }
-        if (coop()) while (bots().length) removeBot();
+        if (coop()) while (bots().length) removeBot(); else if (!luft()) while (bots().length > lobbyBots || (players.size > MAX_PLAYERS && bots().length)) removeBot(); // Auffüll-Bots aus dem Luftangriff gehen wieder
         S.setMap(mapId); buildGrid(); setTeams();
         for (const p of players.values()) if (p.alive) p.ready = true;
         broadcast(cfgMsg());
@@ -691,7 +707,8 @@ function voteOpts() {
         if (txt) broadcast({ t: 'chat', id: pl.id, m: txt });
         break;
       }
-      case 'bot': { if (pl.id !== leaderId) return; if (m.n > 0) addBot(); else removeBot(); broadcast(lobbyMsg()); break; }
+      case 'swap': { luftSwap(pl, players.get(m.id | 0)); break; }
+      case 'bot': { if (pl.id !== leaderId || (luft() && state !== 'lobby')) return; if (m.n > 0) addBot(); else removeBot(); lobbyBots = bots().length; broadcast(lobbyMsg()); break; }
       case 'skill': {
         if (pl.id !== leaderId) return;
         botSkill = Math.max(0, Math.min(2, m.n | 0));
@@ -738,6 +755,7 @@ function voteOpts() {
         money: p.money, rw: p.rw,
         zp: p.lo && p.lo.zp, zs: p.lo && p.lo.zs });
     }
+    if (luft() && state === 'play' && humans() > 1) luftLeave(p);
     if (p.veh) leaveVeh(p);
     dropBomb(p);
     players.delete(p.id);
@@ -894,13 +912,15 @@ function voteOpts() {
     vehMsg(v);
   }
   function vDamage(v, by, dmg) {
-    if (v.dead || dmg <= 0 || state !== 'play' || S.VEH[v.k].fixed) return;
+    if (v.dead || dmg <= 0 || state !== 'play' || (S.VEH[v.k].fixed && !S.VEH[v.k].hit)) return;
+    if (luft() && by && by.team === v.home.team) return;
     // eigenes Team beschädigt eigene Fahrzeuge nicht (wenn jemand drinsitzt)
     if (by && teamMode()) { const occ = v.seat.map(id => players.get(id)).filter(Boolean); if (occ.length && occ.every(o => mate(o, by) || o === by)) return; }
     v.hp -= Math.round(dmg);
     if (by && by.conn) by.conn.send({ t: 'hitc', id: 0, vid: v.id, dmg: Math.round(dmg), z: 1, kill: v.hp <= 0 });
     if (v.hp > 0) return;
-    v.dead = true; v.respawnAt = now() + (v.vel ? 9000 : 25000);
+    v.dead = true; v.respawnAt = now() + (v.vel ? luft() ? 14000 : 9000 : S.VEH[v.k].hit ? 75000 : 25000); v.ap = null;
+    if (luft() && AL) luftLost(v, by);
     const occ = v.seat.map(id => players.get(id)).filter(Boolean);
     v.seat = [0, 0];
     if (v.vel) { // Osprey: alle an Bord, auch an den Miniguns und im Laderaum
@@ -917,13 +937,13 @@ function voteOpts() {
   // Explosion trifft Fahrzeuge im Umkreis (Abstand zur Fahrzeugmitte minus Karosserie)
   function vExplode(src, R, dmg, by) {
     tExplode(src, R, dmg, by);
-    for (const v of vehs) { if (v.dead || v.par) continue; const d = Math.max(0, dist3(src, [v.p[0], v.p[1] + 0.6, v.p[2]]) - 1.1); if (d < R) vDamage(v, by, dmg * (1 - d / R)); }
+    for (const v of vehs) { if (v.dead || v.par) continue; const d = v.vel ? vDist(v, src) : Math.max(0, dist3(src, [v.p[0], v.p[1] + 0.6, v.p[2]]) - 1.1); if (d < R) vDamage(v, by, dmg * (1 - d / R)); }
   }
   function vehTick(t, dt) {
     for (const v of vehs) {
       if (v.vel) { flugVeh(v, t, dt); continue; }
       if (v.par) { v.dead = v.po.dead; gunAt(v); }
-      if (v.dead && !v.par) { if (t >= v.respawnAt) { const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
+      if (v.dead && !v.par) { if (t >= v.respawnAt) { if (AL && v.k === 'flak' && !gunMove(v, t)) continue; const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
       // Sitzplätze aufräumen (tot, weg, gewechselt)
       v.seat.forEach((id, i) => { const p = players.get(id); if (id && (!p || !p.alive || !p.veh || p.veh.id !== v.id || p.veh.s !== i)) { v.seat[i] = 0; vehMsg(v); } });
       if (!v.seat[0]) v.spd = 0;
@@ -947,6 +967,12 @@ function voteOpts() {
     if (v.dead) { if (t >= v.respawnAt) { flugHome(v, v.home); vehMsg(v); } return; }
     v.seat.forEach((id, i) => { const p = players.get(id); if (id && (!p || !p.alive || !p.veh || p.veh.id !== v.id || p.veh.s !== i)) { v.seat[i] = 0; vehMsg(v); } });
     const guns = vehs.filter(g => g.po === v), crew = [...players.values()].filter(p => p.alive && (craftOf(p) === v || (p.ab && p.ab.v === v.id)));
+    const bp = players.get(v.seat[0]);
+    if (bp && bp.bot && AL) {
+      const I = luftPilot(v, bp, t, dt); let h = 0; for (let i = 0; i < 2; i++) h += S.flyStep(v, I, dt / 2);
+      if (h > 0) vDamage(v, null, h);
+      if (v.dead) return;
+    } else if (v.ap) v.ap = null;
     if (!v.seat[0]) { // niemand am Steuer: am Boden auslaufen, tief landen, hoch schweben, als Flugzeug kreisen (zur Seite des besetzten Miniguns)
       const I = { on: v.gnd ? 0 : 1, fwd: 0, turn: 0, side: 0, up: 0 };
       if (!v.gnd && !v.plane) I.up = (v.agl === undefined ? 9 : v.agl) < 4 ? -0.6 : 0;
@@ -962,14 +988,436 @@ function voteOpts() {
     // Spieler an Bord fahren mit
     for (const p of crew) { if (p.ab) p.p = S.vehMat(v, p.ab.l[0], p.ab.l[1], p.ab.l[2]); else if (vehOf(p) === v) { const q = S.VEH.v22.seat[p.veh.s]; p.p = S.vehMat(v, q[0], q[1] - 0.5, q[2]); } }
     const home = Math.hypot(v.p[0] - v.home.p[0], v.p[2] - v.home.p[2]);
-    if (v.gnd && Math.hypot(v.p[0] + 118, v.p[2] - 52) < 75) v.hp = Math.min(S.VEH[v.k].hp, v.hp + 60 * dt); // am Stützpunkt wird repariert
+    if (v.gnd && (AL ? luftPad(v) : Math.hypot(v.p[0] + 118, v.p[2] - 52) < 75)) v.hp = Math.min(S.VEH[v.k].hp, v.hp + 60 * dt); // am Stützpunkt wird repariert
     if (crew.length || [...players.values()].some(p => p.alive && dist3(p.p, v.p) < 60)) v.lastUse = Math.max(v.lastUse, t - (v.gnd || crew.length ? 0 : 8000));
     if (!crew.length && (home > 5 || !v.gnd) && t - v.lastUse > (v.gnd ? 90000 : 20000)) { flugHome(v, v.home); vehMsg(v); }
+  }
+  // --------------------------------------------- Luftangriff (Modus 'luft')
+  // Blau (0) fliegt vom Schiff an, Rot (1) verteidigt fünf Zonen. Alle sind von Anfang an offen und können hin und her gehen; Blau gewinnt, sobald es vier zugleich hält.
+  // Dazu gehören Blau zwei Feldlager am Strand (Punkte ab MAP.luft.n), von denen aus es zu Fuß oder mit dem Quad angreift. Rot kann sie überfallen; hält es alles, gewinnt es sofort.
+  // Nichts davon hat eine feste Reihenfolge: Flakstellungen, Absetzstellen, Flugwege, Ziele der Trupps und Ereignisse ergeben sich in jeder Runde neu.
+  // AL: end = Ablauf der Zeit, got = schon einmal eroberte Zonen (Zeitbonus nur einmal), res = Nachschub (so viele Angreifer spawnen an eroberten Zonen statt auf dem Schiff),
+  //     main = Schwerpunkt der Angreifer, hot = Absetzstellen, an denen es zuletzt Treffer gab, fog/fogTo = Nebel, box = Nachschubkiste.
+  // Rollen ergeben sich aus dem Platz: Pilot, zwei Bordschützen, Flak, sonst Soldat. Platz tauschen = Mensch und Bot tauschen ihre Körper (swapBodies).
+  let AL = null, lobbyBots = 2;
+  const LU = S.LUFT, own = i => cp.pts[i].owner, zonesOf = tm => MAP.points.map((_, i) => i).filter(i => own(i) === tm), zd = (p, i) => Math.hypot(p[0] - MAP.points[i][0], p[2] - MAP.points[i][2]);
+  const nearZone = (p, L) => (L || MAP.points.map((_, i) => i)).reduce((a, i) => a < 0 || zd(p, i) < zd(p, a) ? i : a, -1), anyOf = L => L[Math.floor(Math.random() * L.length)];
+  const isZone = i => i < MAP.luft.n, mainOf = tm => zonesOf(tm).filter(isZone), ZI = () => MAP.points.map((_, i) => i).filter(isZone), flying = () => vehs.filter(v => v.vel && !v.dead && !onShip(v.p));
+  const craft0 = () => vehs.find(v => v.vel), flaks = () => vehs.filter(v => v.k === 'flak');
+  const onShip = p => p[2] > MAP.luft.ship[2] - 25 && p[1] > MAP.luft.ship[1] - 2 && p[1] < MAP.luft.ship[1] + 8;
+  const craftMul = w => w === WEAPONS.flak ? 0.7 : w.mounted ? 0.5 : w.melee ? 0 : 0.14; // Handwaffen kratzen den Osprey nur an
+  function vDist(v, q) { const l = S.rigLocal(v, q); return Math.hypot(Math.max(0, Math.abs(l[0]) - 1.7), Math.max(0, -l[1], l[1] - 4.6), Math.max(0, -9.2 - l[2], l[2] - 10.8)); }
+  function luftReset() {
+    AL = null; if (!luft() || !MAP.luft) return; const t = now();
+    AL = { end: t + LU.time * 1000, got: [], res: 0, ot: false, rolesAt: 0, fillAt: 0, main: -1, mainT: 0, hot: {}, fog: 0, fogTo: 0, fogEnd: 0, evAt: t + rnd(45, 90) * 1000, ev: '', box: null, boxN: 0, raid: null, raidAt: t + rnd(80, 130) * 1000, raidN: 0, quadAt: t + 6000 };
+    cp.pts.forEach((c, i) => { c.owner = isZone(i) ? 1 : 0; });
+    for (const p of players.values()) { p.tz = undefined; p.boxGo = 0; p.qd = 0; }
+    // Flak auslosen: je Zone ein Geschütz, die übrigen irgendwo
+    const all = MAP.luft.flak.slice().sort(() => Math.random() - 0.5), pick = ZI().map(i => all.find(q => nearZone(q, ZI()) === i));
+    for (const q of all) if (pick.length < flaks().length && !pick.includes(q)) pick.push(q);
+    flaks().forEach((f, i) => gunAtSpot(f, pick[i]));
+  }
+  function gunAtSpot(f, q) { f.home = Object.assign({}, f.home, { p: q.slice() }); f.p = q.slice(); f.luck = rnd(0, 120); }
+  // Ausgefallene Flak kommt in einer anderen freien Stellung bei einer roten Zone wieder
+  function gunMove(f, t) {
+    const L = MAP.luft.flak.filter(q => own(nearZone(q, ZI())) === 1 && !flaks().some(o => o !== f && !o.dead && dist3(o.p, q) < 2) && ![...players.values()].some(p => p.alive && p.team === 0 && !p.ab && !craftOf(p) && dist3(p.p, q) < 22));
+    const M2 = L.filter(q => dist3(q, f.p) > 2), q = anyOf(M2.length ? M2 : L); if (!q) { f.respawnAt = t + 5000; return false; }
+    gunAtSpot(f, q); broadcast({ t: 'lmsg', k: 'gun', i: nearZone(q, ZI()) }); return true;
+  }
+  // auf die Sollstärke bringen: fehlende Plätze mit Bots füllen, überzählige Bots (zuerst tote, dann Soldaten) gehen
+  function luftFill() {
+    if (!luft() || !AL) return;
+    for (const tm of [0, 1]) {
+      while (teamCount(tm) < LU.side[tm]) { const b = addBot(tm); b.respawnAt = 0; }
+      while (teamCount(tm) > LU.side[tm]) { const l = bots().filter(b => b.team === tm); if (!l.length) break; l.sort((a, b) => (a.alive - b.alive) || (!!a.veh - !!b.veh)); removeBot(l[0]); }
+    }
+  }
+  function luftSpawns(p) {
+    const tag = x => MAP.spawns.filter(s => s.tag === x), calm = L => { const q = L.filter(i => !cp.pts[i].n[p.team ? 0 : 1]); return q; };
+    p.tz = undefined; p.boxGo = 0; p.qd = 0;
+    if (!AL) return tag(p.team ? 'd0' : 'a');
+    if (p.team) { const R = mainOf(1), L = calm(R), n = i => [...players.values()].filter(q => q !== p && q.alive && q.team === 1 && zd(q.p, i) < 60).length + rnd(0, 3); const Q = (L.length ? L : R).map(i => [i, n(i)]).sort((a, b) => a[1] - b[1]); return tag('d' + (Q.length ? Q[0][0] : 0)); } // bei einer eigenen, möglichst ruhigen Zone
+    const L = calm(mainOf(0)), camps = calm(zonesOf(0).filter(i => !isZone(i))); if (L.length && AL.res > 0) { AL.res--; return tag('f' + anyOf(L)); }
+    // Schiff oder Feldlager: Bots halten erst die Besatzungen voll, Menschen starten auf dem Schiff, solange dort ein Osprey steht
+    const deck = vehs.filter(v => v.vel && !v.dead && onShip(v.p)).length, crew = [...players.values()].filter(q => q !== p && q.alive && q.team === 0 && !q.veh && !q.ab && onShip(q.p)).length;
+    if (camps.length && (p.bot ? crew > 5 && (!deck || crew > 11 || Math.random() < 0.55) : !deck)) return tag('c' + anyOf(camps));
+    return tag('a');
+  }
+  const padAt = p => MAP.luft.pads.findIndex(q => Math.hypot(p[0] - q[0], p[2] - q[1]) < 18);
+  function luftPad(v) { if (onShip(v.p)) return true; const i = padAt(v.p); return i >= 0 && own(i) === 0; } // Schiff und eroberte Landeplätze reparieren
+  function luftLost(v, by) {
+    if (v.vel) { if (v.lzn) AL.hot[v.lzn] = now(); broadcast({ t: 'lmsg', k: 'craft', by: by ? by.id : 0 }); }
+    else { broadcast({ t: 'lmsg', k: 'flak', i: v.id, by: by ? by.id : 0 }); if (by) by.kills++; }
+  }
+  // ---- Zonen, Zeit, Nachschub
+  function luftTick(t, dt) {
+    if (!AL) return;
+    if (t >= AL.fillAt) { AL.fillAt = t + 1000; luftFill(); }
+    if (t >= AL.rolesAt) { AL.rolesAt = t + 400; luftRoles(t, false); }
+    MAP.points.forEach((P, i) => {
+      const c = cp.pts[i], o = c.owner, k = 1 - o, n = [0, 0];
+      for (const p of players.values()) if (p.alive && !p.ab && !craftOf(p) && Math.hypot(p.p[0] - P[0], p.p[2] - P[2]) < P[3] && Math.abs(p.p[1] - P[1]) < 4) n[p.team]++;
+      c.n = n;
+      if (n[k] && !n[o]) { c.cap = k; c.prog += dt / (k ? LU.back : LU.cap) * Math.min(2, 1 + 0.3 * (n[k] - 1)); }
+      else if (n[o] && !n[k]) c.prog = Math.max(0, c.prog - dt / LU.cap);
+      else if (!n[k]) c.prog = Math.max(0, c.prog - dt / LU.cap * 0.25);
+      if (!c.prog && !n[k]) c.cap = -1;
+      if (c.prog >= 1) luftTake(i, k, t);
+    });
+    if (state !== 'play') return;
+    if (t >= AL.end) { if (mainOf(1).some(i => cp.pts[i].n[0])) AL.ot = true; else { cp.score[1] = 1; endRound(1); return; } } // Verlängerung, solange Angreifer in einer roten Zone stehen
+    else AL.ot = false;
+    luftLanded(t); luftEvents(t, dt); luftRaid(t);
+    // Nachschub: voll beladen ab Schiff, entladen auf einem eroberten Landeplatz
+    for (const v of vehs) if (v.vel && !v.dead && v.gnd) {
+      if (onShip(v.p)) v.cargo = 1;
+      else if (v.cargo && luftPad(v)) { v.cargo = 0; AL.res = Math.min(LU.resMax, AL.res + LU.resAdd); broadcast({ t: 'lmsg', k: 'res', n: AL.res }); }
+    }
+  }
+  // Zone wechselt den Besitzer
+  function luftTake(i, k, t) {
+    const c = cp.pts[i]; c.owner = k; c.cap = -1; c.prog = 0; c.n = [0, 0]; const blue = mainOf(0).length; cp.score[0] = blue;
+    broadcast({ t: 'lmsg', k: 'zone', i, tm: k, n: blue });
+    if (blue >= LU.need) { endRound(0); return; }
+    if (!zonesOf(0).length) { cp.score[1] = 1; endRound(1); return; } // alle Zonen und beide Lager rot: Angriff abgeschlagen
+    if (!isZone(i)) { if (k) { AL.end -= LU.camp * 1000; AL.res = Math.floor(AL.res / 2); AL.raid = null; } }
+    else if (k === 0) {
+      if (!AL.got[i]) { AL.got[i] = 1; AL.end = Math.max(AL.end, t) + LU.bonus * 1000; AL.res = Math.min(LU.resMax, AL.res + LU.res0); }
+      for (const f of flaks()) if (!f.dead && nearZone(f.p, ZI()) === i) { const o = players.get(f.seat[1]); if (o) leaveVeh(o); f.dead = true; f.respawnAt = Infinity; broadcast({ t: 'veh', id: f.id, seat: [0, 0] }); }
+    } else { const f = flaks().find(q => q.dead && q.respawnAt === Infinity); if (f) f.respawnAt = t + 20000; }
+    for (const b of bots()) { b.tz = undefined; if (b.ai) b.ai.path = null; }
+  }
+  // ---- Ereignisse: Nebel zieht auf, oder eine Nachschubkiste fällt irgendwo zwischen die Zonen
+  function luftEvents(t, dt) {
+    AL.fog += Math.max(-dt / 8, Math.min(dt / 8, AL.fogTo - AL.fog)); if (AL.fogTo && t >= AL.fogEnd) AL.fogTo = 0;
+    if (t >= AL.evAt) {
+      AL.evAt = t + rnd(60, 110) * 1000; AL.ev = AL.ev === 'fog' ? 'box' : AL.ev === 'box' && Math.random() < 0.6 ? 'fog' : Math.random() < 0.5 ? 'fog' : 'box';
+      if (AL.ev === 'fog') { AL.fogTo = rnd(0.6, 1); AL.fogEnd = t + rnd(35, 60) * 1000; broadcast({ t: 'lmsg', k: 'fog' }); }
+      else for (let i = 0; i < 40; i++) {
+        const x = rnd(-190, 190), z = rnd(-255, 130); if (isBlocked(x, z) || MAP.points.some(P => Math.hypot(x - P[0], z - P[2]) < P[3] + 8) || !luftReach([x, 0, z])) continue;
+        const y = gy(x, z, 40); if (Math.abs(y - S.terrainH(x, z)) > 0.3 || Math.abs(y - gy(x + 1, z, y + 1)) > 0.7) continue;
+        AL.box = { p: [x, y, z], at: t, end: t + 90000, prog: 0, tm: -1, id: ++AL.boxN }; broadcast({ t: 'lmsg', k: 'box', i: nearZone([x, 0, z]) });
+        for (const tm of [0, 1]) for (const b of bots().filter(b => b.alive && b.team === tm && !b.veh && !b.ab && !b.post && !onShip(b.p)).sort((a, c) => dist3(a.p, AL.box.p) - dist3(c.p, AL.box.p)).slice(0, 2)) { b.boxGo = AL.boxN; b.ai.path = null; }
+        break;
+      }
+    }
+    const B = AL.box; if (!B || t < B.at + 6000) return;
+    const n = [0, 0]; for (const p of players.values()) if (p.alive && !p.ab && !p.veh && Math.hypot(p.p[0] - B.p[0], p.p[2] - B.p[2]) < LU.box && Math.abs(p.p[1] - B.p[1]) < 3) n[p.team]++;
+    const tm = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1;
+    if (tm >= 0) { if (B.tm !== tm) { B.tm = tm; B.prog = 0; } B.prog += dt / 4; } else if (!n[0]) B.prog = Math.max(0, B.prog - dt / 4);
+    if (B.prog >= 1) {
+      if (tm === 0) AL.res = Math.min(LU.resMax, AL.res + 6);
+      else { const f = flaks().find(q => q.dead); if (f) f.respawnAt = t; else AL.end -= 30000; }
+      broadcast({ t: 'lmsg', k: 'boxed', tm, n: AL.res }); AL.box = null;
+    } else if (t >= B.end) AL.box = null;
+  }
+  // ---- Plätze besetzen: Pilot und Bordschützen kommen von Bord bzw. vom Schiffsdeck, Flakschützen laufen hin (zu Beginn sitzen alle schon)
+  function sit(b, v, s) { if (b.veh) leaveVeh(b); v.seat[s] = b.id; b.veh = { id: v.id, s }; b.ab = null; b.air = null; v.lastUse = v.lastMove = now(); if (!v.vel) { v.ty = b.yaw; v.tp = 0; } vehMsg(v); }
+  // Besetzt werden drei Geschütze: möglichst nah am Osprey, dazu Zufall (luck); wer schon schießt, bleibt eher sitzen
+  const flakWant = () => { const L = flying(); return flaks().filter(f => !f.dead).map(f => ({ f, d: f.luck + (L.length ? Math.min(...L.map(v => Math.hypot(f.p[0] - v.p[0], f.p[2] - v.p[2]))) : 60) - (f.seat[1] ? 70 : 0) })).sort((a, b) => a.d - b.d).slice(0, LU.guns).map(x => x.f); };
+  function luftRoles(t, start) {
+    if (!AL) return;
+    for (const v of vehs) if (v.vel && !v.dead) {
+      const guns = vehs.filter(g => g.po === v), free = bots().filter(b => b.alive && b.team === 0 && !b.veh && (b.ab ? b.ab.v === v.id : v.gnd && onShip(b.p) && onShip(v.p)));
+      free.sort((a, b) => dist3(a.p, v.p) - dist3(b.p, v.p));
+      for (const [q, s] of [[v, 0], [guns[0], 1], [guns[1], 1]]) {
+        if (q.seat[s]) { q.freeT = 0; continue; }
+        if (!q.freeT) q.freeT = t; if (!start && t - q.freeT < 1200) continue; // wer gerade aufsteht oder wechselt, soll nicht sofort verdrängt werden
+        let b = free.shift(); if (!b && s === 0) { const g = guns.map(x => players.get(x.seat[1])).find(x => x && x.bot); b = g; }
+        if (b) { sit(b, q, s); q.freeT = 0; }
+      }
+    }
+    const want = flakWant(), L = bots().filter(b => b.alive && b.team === 1 && !b.qd && !(b.veh && vehOf(b) && vehOf(b).k !== 'flak'));
+    for (const b of L) if (b.post && (b.veh || !want.some(f => f.id === b.post && !f.seat[1]))) b.post = 0;
+    for (const f of want) {
+      if (f.seat[1] || L.some(b => b.post === f.id)) continue;
+      const c = L.filter(b => !b.veh && !b.post).sort((a, b) => dist3(a.p, f.p) - dist3(b.p, f.p))[0]; if (!c) break;
+      if (start) { c.yaw = f.yaw; sit(c, f, 1); } else { c.post = f.id; if (c.ai) c.ai.path = null; }
+    }
+    for (const b of L) if (b.veh && !want.some(f => f.id === b.veh.id)) leaveVeh(b);
+  }
+  // ---- Ziele der Soldaten. b.tz = Zone, b.tzT = bis wann, b.wp = Umweg über die Flanke
+  // Angreifer: Schwerpunkt ist die Zone, die gerade schwach gedeckt und gut erreichbar ist; er wandert
+  function luftMain(t) {
+    if (AL.main >= 0 && own(AL.main) === 1 && t < AL.mainT) return AL.main;
+    const R = zonesOf(1), foot = [...players.values()].filter(p => p.alive && !p.ab && !craftOf(p) && !onShip(p.p)); let bs = -1;
+    for (const i of R) { if (!isZone(i)) continue; const near = (tm, r) => foot.filter(p => p.team === tm && zd(p.p, i) < r).length, s = (1 + 0.5 * near(0, 70)) / (1.5 + near(1, 35)) * rnd(0.4, 1.6); if (s > bs) { bs = s; AL.main = i; } }
+    AL.mainT = t + rnd(45, 90) * 1000; return AL.main;
+  }
+  function luftZone(b, t) {
+    if (b.tz !== undefined && t < b.tzT) return b.tz;
+    const foot = [...players.values()].filter(p => p.alive && !p.ab && !craftOf(p)), cnt = (tm, i, r) => foot.filter(p => p.team === tm && zd(p.p, i) < r).length, air = flying(); let best = 0, bs = -1;
+    MAP.points.forEach((P, i) => {
+      const d = zd(b.p, i), mates = bots().filter(q => q !== b && q.alive && q.team === b.team && q.tz === i && !q.post && !(q.veh && vehOf(q) && vehOf(q).k === 'flak')).length; let s;
+      if (b.team === 0) s = own(i) === 1 ? (i === luftMain(t) ? 1.8 : 1) * (isZone(i) ? 1 : 0.7) / (1 + d / 140) : cnt(1, i, 40) && !cnt(0, i, 15) ? 0.9 / (1 + d / 40) / (1 + mates) : 0;
+      else if (!isZone(i)) s = 0; // Feldlager: nur als Überfall, siehe luftRaid
+      else {
+        const press = cnt(0, i, 45) + (air.some(v => zd(v.p, i) < 75) ? 2 : 0);
+        s = (own(i) === 1 ? 0.8 + press : 1.1 + 0.4 / (1 + press)) / (1 + 0.8 * mates) / (1 + d / 110); // verlorene Zonen werden zurückgeholt
+      }
+      s *= rnd(0.65, 1.35); if (s > bs) { bs = s; best = i; }
+    });
+    const fresh = b.tz !== best; b.tz = best; b.tzT = t + (b.team ? rnd(8, 18) : rnd(30, 60)) * 1000;
+    if (fresh) { // jeder zweite kommt nicht gerade, sondern von der Seite
+      const P = MAP.points[best], dx = P[0] - b.p[0], dz = P[2] - b.p[2], d = Math.hypot(dx, dz); b.wp = null;
+      if (d > 38 && Math.random() < 0.55) { const s = Math.random() < 0.5 ? -1 : 1, o = rnd(20, 42), k = rnd(0.55, 0.95), x = Math.max(-205, Math.min(205, b.p[0] + dx * k - dz / d * o * s)), z = b.p[2] + dz * k + dx / d * o * s; if (!isBlocked(x, z)) { b.wp = [x, z]; b.wpT = t + 25000; } }
+    }
+    return best;
+  }
+  function luftGoal(b) {
+    const t = now(), near = (x, z, r) => [x + rnd(-r, r), z + rnd(-r, r)];
+    if (b.post) { const f = vehs.find(v => v.id === b.post); if (f) return [f.p[0] + 0.2, f.p[2] - 2.2]; }
+    if (b.boxGo && AL.box && AL.box.id === b.boxGo) return near(AL.box.p[0], AL.box.p[2], 2);
+    if (b.qd) { const q = vehs.find(v => v.id === b.qd); if (q && !q.dead && quadSeat(q) >= 0 && t < b.qdT) return [q.p[0], q.p[2]]; b.qd = 0; }
+    const i = luftZone(b, t), P = MAP.points[i], c = cp.pts[i];
+    if (b.wp) { if (t > b.wpT || Math.hypot(b.wp[0] - b.p[0], b.wp[1] - b.p[2]) < 7) b.wp = null; else return b.wp; }
+    if (b.team === 1 && own(i) === 1 && !c.n[0]) { // ruhig: dem gelandeten Osprey entgegen, Streife gehen oder in der Zone bleiben
+      const v = flying().find(v => v.gnd && dist3(v.p, b.p) < 85); if (v && Math.random() < 0.55) return near(v.p[0], v.p[2], 16);
+      if (Math.random() < 0.45) { const a = rnd(0, 6.283), r = rnd(P[3], P[3] + 20), x = P[0] + Math.cos(a) * r, z = P[2] + Math.sin(a) * r; if (!isBlocked(x, z)) return [x, z]; }
+      return near(P[0], P[2], P[3] * 0.65);
+    }
+    if (b.team === 0 && !c.n[0]) { // Flak am Weg ausschalten, bevor der nächste Osprey kommt
+      const f = flaks().filter(q => !q.dead && dist3(q.p, b.p) < 55).sort((a, c) => dist3(a.p, b.p) - dist3(c.p, b.p))[0];
+      if (f && (b.id + AL.boxN + AL.got.length) % 2) { const dx = b.p[0] - f.p[0], dz = b.p[2] - f.p[2], d = Math.hypot(dx, dz) || 1; return d > 15 ? [f.p[0] + dx / d * 11, f.p[2] + dz / d * 11] : near(b.p[0], b.p[2], 3); }
+    }
+    return near(P[0], P[2], P[3] * 0.55);
+  }
+  // Kommt man von hier zu Fuß zu einer roten Zone? (sonst steigt kein Trupp aus)
+  function luftReach(p) { const i = nearZone(p, zonesOf(1)), c = cellOf(p[0], p[2]); if (i < 0) return false; const P = MAP.points[i]; return c >= 0 && nearestFree(c) >= 0 && !!findPath(p[0], p[2], P[0], P[2]); }
+  // ---- Gegenstoß: Von Zeit zu Zeit zieht ein roter Trupp los und überfällt ein Feldlager am Strand
+  function luftRaid(t) {
+    if (t >= AL.raidAt) {
+      AL.raidAt = t + rnd(90, 150) * 1000; const C = zonesOf(0).filter(i => !isZone(i)), L = bots().filter(b => b.alive && b.team === 1 && !b.veh && !b.post && !b.qd);
+      if (C.length && L.length > 4) {
+        const z = anyOf(C), T = L.sort((a, b) => zd(a.p, z) - zd(b.p, z)).slice(0, 3 + Math.floor(Math.random() * 3)); AL.raid = { z, end: t + 100000 }; AL.raidN++;
+        for (const b of T) { b.tz = z; b.tzT = t + 100000; b.wp = null; b.boxGo = 0; if (b.ai) b.ai.path = null; }
+        for (const p of players.values()) if (p.conn && p.team === 1) p.conn.send({ t: 'lmsg', k: 'raid', i: z });
+      }
+    }
+    if (AL.raid && (t > AL.raid.end || own(AL.raid.z) === 1)) AL.raid = null;
+    if (t >= AL.quadAt) { // freie Quads mit zwei Bots in der Nähe besetzen
+      AL.quadAt = t + 5000;
+      for (const v of vehs) if (v.k === 'mquad' && !v.dead && !v.seat[0] && !v.seat[1] && Math.random() < 0.4) {
+        const tm = v.home.team, L = bots().filter(b => b.alive && b.team === tm && !b.veh && !b.ab && !b.post && !b.qd && !onShip(b.p) && !b.ai.visible && dist3(b.p, v.p) < 45).sort((a, b) => dist3(a.p, v.p) - dist3(b.p, v.p)).slice(0, 2);
+        if (L.length === 2 && !bots().some(b => b.qd === v.id)) for (const b of L) { b.qd = v.id; b.qdT = t + 20000; b.wp = null; b.ai.path = null; }
+      }
+    }
+  }
+  const quadSeat = v => !v.seat[0] ? 0 : !v.seat[1] ? 1 : -1;
+  // ---- Bot am Lenker: dem Wegenetz bis kurz vors Ziel folgen, dann steigen beide ab
+  function luftDrive(b, v, t, dt) {
+    const A = v.dr && v.dr.by === b.id ? v.dr : (v.dr = { by: b.id, at: t, pi: 0 }), mate2 = players.get(v.seat[1]); v.lastUse = t; b.p = S.vehMat(v, 0, 0.5, 0); b.fl = 0;
+    const off = () => { for (const q of [b, mate2]) if (q && q.bot && q.veh) { const s = q.veh.s; leaveVeh(q); q.p = S.vehMat(v, s ? 1.5 : -1.5, 0, 0); q.p[1] = gy(q.p[0], q.p[2], v.p[1] + 0.5); q.qd = 0; q.ai.path = null; q.ai.scanAt = 0; } v.dr = null; };
+    if (!mate2 && t - A.at < 12000) { v.spd = 0; return; }
+    if (!A.path) {
+      const C = zonesOf(1 - b.team).filter(i => b.team === 0 || isZone(i)).sort((i, j) => zd(v.p, i) * rnd(0.6, 1.4) - zd(v.p, j) * rnd(0.6, 1.4)); A.z = b.team === 1 && AL.raid ? AL.raid.z : C.length ? C[0] : luftZone(b, t);
+      const P = MAP.points[A.z]; A.path = findPath(v.p[0], v.p[2], P[0], P[2]); A.pi = 0; if (!A.path) return off(); b.tz = A.z; b.tzT = t + 60000; if (mate2 && mate2.bot) { mate2.tz = A.z; mate2.tzT = t + 60000; }
+    }
+    const w = A.path[A.pi]; if (!w || zd(v.p, A.z) < 24 || t - A.at > 90000) return off();
+    const dx = w[0] - v.p[0], dz = w[1] - v.p[2], d = Math.hypot(dx, dz); if (d < 0.6) { A.pi++; return; }
+    let dy = (Math.atan2(-dx, -dz) - v.yaw) % 6.28319; if (dy > Math.PI) dy -= 6.28319; if (dy < -Math.PI) dy += 6.28319; v.yaw += Math.max(-2.6 * dt, Math.min(2.6 * dt, dy));
+    const sp = Math.abs(dy) > 0.9 ? 2 : Math.min(11, 3 + d * 1.2); v.spd += Math.max(-14 * dt, Math.min(6 * dt, sp - v.spd)); const m = Math.min(d, v.spd * dt);
+    v.p = [v.p[0] + dx / d * m, v.p[1], v.p[2] + dz / d * m]; v.p[1] = S.groundAt(v.p[0], v.p[1] + 0.8, v.p[2]);
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), g = (a, c) => S.terrainH(v.p[0] + fx * a - fz * c, v.p[2] + fz * a + fx * c), k = Math.min(1, dt * 6); v.pitch += (Math.atan2(g(1.2, 0) - g(-1.2, 0), 2.4) - v.pitch) * k; v.roll += (Math.atan2(g(0, -0.6) - g(0, 0.6), 1.2) - v.roll) * k; b.yaw = v.yaw; b.pitch = 0; v.lastMove = t;
+    b.p = S.vehMat(v, 0, 0.5, 0);
+  }
+  // ---- ein Bot pro Takt: true = erledigt, false = normale Soldaten-KI
+  function luftBot(b, t, dt) {
+    if (b.veh) { const v = vehOf(b); if (!v) { b.veh = null; return true; } b.fl = v.vel ? 1 : 0; b.slot = 0; if (v.k === 'mquad' && b.veh.s === 0) luftDrive(b, v, t, dt); else if (!v.vel) { if (v.k === 'mquad' && !v.seat[0]) { if (!b.qdL) b.qdL = t; if (t - b.qdL > 8000) { b.qdL = 0; leaveVeh(b); b.p = S.vehMat(v, 1.5, 0, 0); b.p[1] = gy(b.p[0], b.p[2], v.p[1] + 0.5); b.qd = 0; return true; } } else b.qdL = 0; mountTick(b, v, t, dt); } else b.yaw = v.yaw; return true; }
+    if (b.ab) { airTick0(b, t, dt); return true; }
+    if (b.air && b.air.st === 'run') { const y0 = b.p[1], w = b.air.path[0]; if (!w || walk(b, w[0], w[1], 5, dt, y0)) { if (w) b.air.path.shift(); if (!b.air.path.length) { b.air = null; b.ai.path = null; } } b.fl = 0; return true; }
+    if (b.team === 0 && onShip(b.p)) { deckTick(b, t, dt); return true; }
+    b.air = null;
+    if (b.post) { const f = vehs.find(v => v.id === b.post); if (f && !f.dead && !f.seat[1] && Math.hypot(f.p[0] - b.p[0], f.p[2] - b.p[2]) < 3.2) { b.post = 0; sit(b, f, 1); return true; } }
+    if (b.qd) { const q = vehs.find(v => v.id === b.qd), s = q && !q.dead ? quadSeat(q) : -1; if (s >= 0 && Math.hypot(q.p[0] - b.p[0], q.p[2] - b.p[2]) < 3.4) { b.qd = 0; sit(b, q, s); return true; } }
+    botTick(b, t, dt);
+    if (b.team === 0 && !b.ai.visible) shootGun(b, t, dt);
+    return true;
+  }
+  // Angreifer ohne Gegner vor sich: Flak in Reichweite beschießen
+  function shootGun(b, t, dt) {
+    const ai = b.ai, key = botKey(b), w = WEAPONS[key]; if (w.melee || w.cls === 'bow' || t < ai.reloadUntil) return;
+    const eye = [b.p[0], b.p[1] + PLAYER.EYE, b.p[2]], f = flaks().find(q => !q.dead && dist3(q.p, b.p) < 32 && S.losClear(eye, [q.p[0], q.p[1] + 1.7, q.p[2]])); if (!f) return;
+    const dx = f.p[0] - b.p[0], dz = f.p[2] - b.p[2], off = turnTo(b, Math.atan2(-dx, -dz), Math.atan2(f.p[1] + 1.7 - eye[1], Math.hypot(dx, dz)), 12, dt);
+    if (off > 0.3 || t < ai.nextFire) return;
+    const st = S.stats(key, b.lo.att[key]), e = [f.p[0] + rnd(-0.4, 0.4), f.p[1] + rnd(1.2, 2), f.p[2] + rnd(-0.4, 0.4)];
+    broadcast({ t: 'shot', id: b.id, e: [e.map(r2)], w: key, s: st.sup ? 1 : 0 }); b.protUntil = 0;
+    ai.nextFire = t + 60000 / w.rpm * (w.auto ? 1 : 1.6); if (w.auto && ++ai.burst >= 6) { ai.burst = 0; ai.nextFire = t + 500; } if (--ai.mag <= 0) { ai.mag = st.mag; ai.reloadUntil = t + st.reload * 1000; }
+    if (Math.random() < 0.7) vDamage(f, b, w.dmg * w.pellets * 0.4);
+  }
+  // ---- auf dem Schiff: an Bord gehen, sobald der Osprey mit Pilot auf dem Deck steht
+  function deckTick(b, t, dt) {
+    const ready = v => !v.dead && v.gnd && onShip(v.p) && v.seat[0] && !(v.ap && v.ap.go), all = vehs.filter(v => v.vel).sort((x, y) => Math.abs(x.p[0] - b.p[0]) - Math.abs(y.p[0] - b.p[0]));
+    const v = (b.air && b.air.path && all.find(v => v.id === b.air.v)) || all.find(ready) || all[0], y0 = MAP.luft.ship[1] + 0.06, ok = v && ready(v); b.fl = 0; b.slot = 0;
+    const A = b.air || (b.air = { st: 'wait', at: t + rnd(200, 1500) });
+    if (!ok) { A.st = 'wait'; A.path = null; A.at = t + rnd(300, 1500); if (v && !v.dead) turnTo(b, Math.atan2(-(v.p[0] - b.p[0]), -(v.p[2] - b.p[2])), 0, 4, dt); return; }
+    if (t < A.at) return;
+    if (!A.path) { A.st = 'go'; A.v = v.id; A.path = around(v, b.p).reverse(); }
+    const w = A.path[0]; if (walk(b, w[0], w[1], 5, dt, y0)) { A.path.shift(); if (!A.path.length) { b.air = { st: 'in', q: 0, i: freeBench(v) }; b.ab = { v: v.id, l: S.rigLocal(v, b.p) }; } }
+  }
+  function freeBench(v) { const u = new Set(); for (const q of players.values()) if (q.ab && q.ab.v === v.id && q.air) u.add(q.air.i); for (const i of [6, 7, 4, 5, 8, 9, 2, 3, 10, 11, 0, 1]) if (!u.has(i)) return i; return 0; }
+  // ---- im Laderaum: zum Platz gehen, sitzen, nach der Landung aussteigen
+  function airTick0(b, t, dt) {
+    const v = vehs.find(q => q.id === b.ab.v); if (!v || v.dead) { b.ab = null; return; }
+    if (!b.air || b.air.i === undefined) b.air = { st: 'in', q: 0, i: freeBench(v) };
+    const A = b.air, s = { l: b.ab.l.slice(), ly: b.yaw - v.yaw }, q = SEATK(A.i); b.fl = 0; b.slot = 0;
+    const out = v.gnd && v.drop && !onShip(v.p) && t > (v.dropAt || 0) + (11 - A.i) * 160;
+    if (out && A.st !== 'out') { A.st = 'out'; A.q = 0; }
+    if (A.st === 'in') { if (!A.q) { if (inner(s, 0, q[2], s.l[2] > 6.3 && !v.gnd ? 20 : 3.4, dt)) A.q = 1; } else if (inner(s, q[0], q[2], 2, dt)) { A.st = 'sit'; s.l = q.slice(0, 3); s.ly = q[3]; } }
+    else if (A.st === 'sit') { s.l = q.slice(0, 3); s.ly = q[3]; }
+    else if (!v.gnd && s.l[2] < 6) { A.st = 'in'; A.q = 1; }
+    else if (!A.q) { if (inner(s, 0, s.l[2], 2.2, dt)) A.q = 1; }
+    else if (inner(s, 0, 8.3, 4, dt)) { // unten: seitlich am Osprey vorbei nach vorne
+      b.p = S.vehMat(v, 0, 0.1, 8.3); b.p[1] = gy(b.p[0], b.p[2], b.p[1]); b.tz = undefined; if (Math.random() < 0.8 && own(v.sq) === 1) { b.tz = v.sq; b.tzT = t + rnd(40, 80) * 1000; b.wp = null; } const P = MAP.points[luftZone(b, t)], l = S.rigLocal(v, [P[0], v.p[1], P[2]]); b.ab = null; b.ai.path = null;
+      b.air = l[2] < 9 ? { st: 'run', path: around(v, [P[0], 0, P[2]]).slice(1).filter(w => !isBlocked(w[0], w[1])) } : null; if (b.air && !b.air.path.length) b.air = null; return;
+    }
+    b.ab.l = s.l; b.yaw = v.yaw + s.ly; b.pitch = 0;
+  }
+  // ---- Bot am Geschütz (Bord-Minigun oder Flak)
+  function mountTick(b, v, t, dt) {
+    const T = S.VEH[v.k], PT = T.pit || [-0.4, 0.7], ai = b.ai, w = WEAPONS[T.w], sk = SKILLS[botSkill], flak = v.k === 'flak', own = v.po; b.p = S.gunFoot(v);
+    if (v.dead) { if (!own) leaveVeh(b); return; }
+    const old = S.setRigs(vehs.filter(q => q.vel && q !== own)); // der eigene Rumpf nimmt dem Schützen nicht die Sicht
+    try {
+      const pv = S.vehMat(v, T.gun[0], T.gun[1], T.gun[2]), aimOf = q => q.vel ? [q.p[0], q.p[1] + 2.4, q.p[2]] : q.k ? [q.p[0], q.p[1] + 1.2, q.p[2]] : [q.p[0], q.p[1] + 1.1, q.p[2]];
+      const angles = a => { const dx = a[0] - pv[0], dy = a[1] - pv[1], dz = a[2] - pv[2]; return [Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), Math.hypot(dx, dy, dz)]; };
+      const fits = g => { if (g[1] < PT[0] - (own ? 0.3 : 0) || g[1] > PT[1]) return false; if (!T.arc) return true; let d = (g[0] - v.yaw) % 6.28319; if (d > Math.PI) d -= 6.28319; if (d < -Math.PI) d += 6.28319; return Math.abs(d) < T.arc; };
+      const sees = (a, q) => { const d = dist3(a, pv) || 1, r = q.vel ? 2.6 : q.k ? 1.5 : 0.4, k = Math.max(0, d - r) / d; if (smokes.some(s => S.segSphere(pv, a, s.p, NADES.smoke.radius))) return false; return S.losClear([pv[0] + (a[0] - pv[0]) * 1.3 / d, pv[1] + (a[1] - pv[1]) * 1.3 / d, pv[2] + (a[2] - pv[2]) * 1.3 / d], [pv[0] + (a[0] - pv[0]) * k, pv[1] + (a[1] - pv[1]) * k, pv[2] + (a[2] - pv[2]) * k]); };
+      if (t >= ai.scanAt) {
+        ai.scanAt = t + 220; let best = null, bd = 1e9; const L = [];
+        if (flak) { for (const q of vehs) if (q.vel && !q.dead && !onShip(q.p)) L.push([q, 150 - 95 * AL.fog, 0]); } else if (b.team === 0) for (const q of flaks()) if (!q.dead) L.push([q, 130 - 75 * AL.fog, 10]);
+        for (const q of players.values()) if (q.alive && q.team !== b.team && !q.veh && !q.ab && t >= q.protUntil) L.push([q, flak ? 45 : 110 - 60 * AL.fog, flak ? 200 : 0]);
+        for (const [q, R, add] of L) { const a = aimOf(q), g = angles(a); if (g[2] > R || !fits(g) || g[2] + add >= bd || !sees(a, q)) continue; bd = g[2] + add; best = q; }
+        if (best !== ai.mt) { ai.mt = best; ai.reactAt = t + sk.react * rnd(0.8, 1.3); }
+      }
+      const q = ai.mt;
+      if (!q || q.dead || q.alive === false) { const y = flak ? Math.atan2(-(MAP.luft.ship[0] - pv[0]), -(MAP.luft.ship[2] - pv[2])) : v.yaw; turnTo(b, y, 0.1, 1.5, dt); v.ty = b.yaw; v.tp = b.pitch; return; }
+      const a = aimOf(q), g = angles(a), off = turnTo(b, g[0], g[1], flak ? 5 : 8, dt); v.ty = b.yaw; v.tp = b.pitch;
+      if (t < ai.reactAt || off > 0.12 || !fits(g)) return;
+      if (t < ai.nextFire) return;
+      const iv = flak ? 60000 / w.rpm : 100; ai.nextFire = Math.max(t, ai.nextFire + iv) > t + iv ? t + iv : Math.max(t, ai.nextFire + iv); b.protUntil = 0;
+      ai.heat = (ai.heat || 0) + 1; if (ai.heat >= (flak ? 9 : 14)) { ai.heat = 0; ai.nextFire = t + rnd(900, 1700); }
+      const er = sk.err * (flak ? 0.42 : 0.3), dy = g[0] + gauss() * er, dp = g[1] + gauss() * er, D = [-Math.sin(dy) * Math.cos(dp), Math.sin(dp), -Math.cos(dy) * Math.cos(dp)], o = pv.map((c, i) => c + D[i] * 1.3);
+      const mh = S.rayBoxes(o[0], o[1], o[2], D[0], D[1], D[2], 240); let best = mh ? mh.t : 240, hit = null, zone = 1, hv = mh && mh.b && mh.b.rig ? vehs.find(x => x.id === mh.b.rig) : null;
+      for (const p of players.values()) { if (p === b || !p.alive || p.ab) continue; const r = S.rayPlayer(o[0], o[1], o[2], D[0], D[1], D[2], p.p, p.fl & 1); if (r && r.t < best) { best = r.t; hit = p; zone = r.zone; hv = null; } }
+      for (const x of vehs) { if (x === v || x.dead || x.vel || x.par) continue; const r = S.rayVeh(o[0], o[1], o[2], D[0], D[1], D[2], x); if (r >= 0 && r < best) { best = r; hv = x; hit = null; } }
+      broadcast({ t: 'shot', id: b.id, e: [[r2(o[0] + D[0] * best), r2(o[1] + D[1] * best), r2(o[2] + D[2] * best)]], w: T.w, s: 0 });
+      const dm = w.dmg * S.falloff(w, best);
+      if (hit) applyDamage(hit, b, dm * S.zoneMult(w, zone), T.w, zone, pv); else if (hv) vDamage(hv, b, dm * (hv.vel ? craftMul(w) : 0.4));
+    } finally { S.setRigs(old); }
+  }
+  // ---- Bot-Pilot: Trupp laden, anfliegen, absetzen, zurück. ap.st: 'load' | 'fly' | 'land' | 'drop' | 'back'
+  function luftPilot(v, b, t, dt) {
+    const ship = { n: 'Schiff', p: v.home.p, ship: 1 };
+    const I = { on: 1, fwd: 0, turn: 0, side: 0, up: 0 }, cl = (x, a, c) => Math.max(a, Math.min(c, x));
+    const troops = () => [...players.values()].filter(p => p.alive && p.ab && p.ab.v === v.id);
+    let A = v.ap;
+    if (!A) A = v.ap = v.gnd ? { st: onShip(v.p) ? 'load' : 'drop', at: t } : troops().length ? luftFly(v, t) : luftFly(v, t, ship);
+    if (A.st === 'load') {
+      const on = troops(), ground = [...players.values()].filter(p => p.alive && p.team === 0 && !p.veh && !p.ab && onShip(p.p)), human = ground.some(p => !p.bot), ready = on.filter(p => !p.bot || (p.air && p.air.st === 'sit')).length;
+      if (!ready && !(mainOf(0).length && AL.res < 4 && t - A.at > 9000)) { if (!on.length) A.at = Math.max(A.at, t - 9000); return I; }
+      if (!A.first) { A.first = t; A.max = rnd(7, 15) * 1000; } const w = t - A.first;
+      if (on.length > ready ? w < 20000 : ground.length && w < (human ? 25000 : A.max)) return I;
+      if (w < 2500) return I;
+      v.ap = Object.assign(luftFly(v, t), { go: 1 }); broadcast({ t: 'lmsg', k: 'go', n: v.ap.to.n }); return I;
+    }
+    if (A.st === 'drop') {
+      const on = troops(), rep = luftPad(v) && v.hp < S.VEH.v22.hp * 0.7;
+      if (!v.gnd) { v.ap = null; return I; }
+      if (t - A.at < 3500 || ((on.some(p => p.bot) && v.drop) ? t - A.at < 12000 : on.some(p => !p.bot) && t - A.at < 9000) || (rep && t - A.at < 15000)) return I;
+      v.ap = luftFly(v, t, on.some(p => p.bot) ? null : ship); return I;
+    }
+    // Flug zum Ziel
+    // Viel abbekommen: andere Absetzstelle suchen, oder mit letzter Kraft zurück
+    if (!A.to.ship && !A.down && !v.gnd) {
+      if (A.hp - v.hp > S.VEH.v22.hp * 0.28 && !A.re) { AL.hot[A.to.n] = t; const o = A.to, B = luftFly(v, t); if (B.to !== o) { A = v.ap = Object.assign(B, { re: 1, via: [] }); luftTell(v, 'divert', B.to.n); } else A.re = 1; }
+      else if (v.hp < S.VEH.v22.hp * 0.25 && Math.hypot(A.to.p[0] - v.p[0], A.to.p[2] - v.p[2]) > 80) { A = v.ap = luftFly(v, t, ship); luftTell(v, 'divert', 'Schiff'); }
+    }
+    const T = A.to.p; while (A.via.length && Math.hypot(A.via[0][0] - v.p[0], A.via[0][1] - v.p[2]) < (v.plane ? 50 : 25)) A.via.shift();
+    const W = A.via[0] || [T[0], T[2]], dx = W[0] - v.p[0], dz = W[1] - v.p[2], da = Math.hypot(dx, dz), d = A.via.length ? da + Math.hypot(W[0] - T[0], W[1] - T[2]) : da, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), agl = v.agl === undefined ? 0 : v.agl;
+    if (v.gnd) { if (d < 6 && t - A.at > 3000) { v.ap = { st: A.to.ship ? 'load' : 'drop', at: t }; return I; } I.up = v.rpm > 0.95 ? 1 : 0; return I; }
+    if (A.to.ship && t - A.at > 90000 && d > 60) A.at = t;
+    let need = T[1] + 16 + (d > 70 ? A.alt : 0); for (const q of [0, 30, 60, 95]) { if (q > da + 12 && q) break; const g = withNoRigs(() => S.flyGround(v.p[0] + dx / (da || 1) * q, S.FLY.CEIL + 5, v.p[2] + dz / (da || 1) * q)); need = Math.max(need, g.y + (q ? 22 : 15)); }
+    const wrap = a => { a %= 6.28319; return a > Math.PI ? a - 6.28319 : a < -Math.PI ? a + 6.28319 : a; };
+    const landing = d < 3.2 || (A.down && d < 7), yawTo = d > 28 ? Math.atan2(-dx, -dz) : A.to.ship ? v.home.yaw : Math.atan2(-(A.look[0] - T[0]), -(A.look[2] - T[2])), dy = wrap(yawTo - v.yaw);
+    I.turn = cl(dy * 1.6, -1, 1);
+    if (v.plane) { if (d < 135) v.plane = 0; } else if (d > 185 && agl > 12 && Math.abs(dy) < 0.3 && v.p[1] > need - 4) v.plane = 1;
+    if (v.tilt > 0.3) { I.fwd = d < 150 ? -1 : 0.6; I.up = cl((need - v.p[1]) * 0.15, -0.6, 1); return I; }
+    if (landing) { A.down = 1; I.up = -1; } else { A.down = 0; I.up = cl((need + cl((d - 20) * 0.1, 0, 8) - v.p[1]) * 0.35, -1, 1); }
+    const climb = v.p[1] < need - 7 && !A.down ? 0.25 : 1, sp = Math.min(17, d * 0.3) * climb, vx = dx / (da || 1) * sp, vz = dz / (da || 1) * sp, f = vx * fx + vz * fz, sd = vx * rx + vz * rz;
+    I.fwd = cl(f > 0 ? f / S.FLY.HOV : f / S.FLY.BACK, -1, 1); I.side = cl(sd / S.FLY.SIDE, -1, 1);
+    return I;
+  }
+  function luftTell(v, k, n) { for (const p of players.values()) if (p.conn && (craftOf(p) === v || (p.ab && p.ab.v === v.id))) p.conn.send({ t: 'lmsg', k, n }); }
+  // Neuer Flug: Ziel, Umweg über eine Flanke und Höhe sind jedes Mal anders
+  function luftFly(v, t, to) {
+    to = to || luftLZ(v, t); const T = to.p, far = Math.hypot(T[0] - v.p[0], T[2] - v.p[2]), i = nearZone(T, zonesOf(1)), A = { st: 'fly', to, at: t, hp: v.hp, via: [], alt: to.ship ? 0 : anyOf([0, 0, 8, 18, 30]), look: MAP.points[i < 0 ? 0 : i] }; if (!to.ship && v !== craft0()) A.alt += 9;
+    if (far > 95 && Math.random() < 0.7) { const s = Math.random() < 0.5 ? -1 : 1, k = rnd(0.4, 0.65); A.via.push([s * rnd(60, 215), v.p[2] + (T[2] - v.p[2]) * k]); }
+    v.lzn = to.ship ? v.lzn : to.n; return A;
+  }
+  // Absetzstelle nach Lage: nah an einer roten Zone, wenig besetzte Flak und Gegner, zuletzt nicht beschossen; dazu etwas Zufall
+  function luftLZ(v, t) {
+    const R = zonesOf(1), main = luftMain(t), guns = flaks().filter(f => !f.dead && f.seat[1]), foes = [...players.values()].filter(p => p.alive && p.team === 1 && !p.veh), weak = v.hp < S.VEH.v22.hp * 0.6 ? 1.8 : 1; let best = null, bs = 1e9;
+    for (const L of MAP.luft.lz) {
+      const P = [L.p[0], L.p[1], L.p[2]], dz = Math.min(...R.map(i => zd(P, i) * (i === main ? 0.65 : 1))); let s = dz + rnd(0, 65);
+      for (const f of guns) s += Math.max(0, 1 - dist3(f.p, P) / 95) * 75 * weak; for (const q of foes) if (dist3(q.p, P) < 32) s += 14; if (vehs.some(o => o.vel && o !== v && !o.dead && ((o.ap && o.ap.to && o.ap.to.n === L.n) || Math.hypot(o.p[0] - P[0], o.p[2] - P[2]) < 30))) s += 400;
+      if (AL.hot[L.n] && t - AL.hot[L.n] < 100000) s += 55; if (dz > 85) s += 60; if (v.lzn === L.n) s += 30;
+      if (L.pad !== undefined && own(L.pad) === 0 && v.cargo && AL.res < 5) s -= 50; // Nachschub vorne fehlt
+      if (s < bs) { bs = s; best = L; }
+    }
+    return best;
+  }
+  // Landung: einmal prüfen, ob der Trupp von hier weiterkommt
+  function luftLanded(t) {
+    for (const v of vehs) if (v.vel) {
+      if (v.dead || !v.gnd) { v.drop = undefined; continue; }
+      if (v.drop !== undefined || onShip(v.p)) continue;
+      v.drop = luftReach(v.p); v.dropAt = t + 300; v.sq = nearZone(v.p, zonesOf(1)); // der Trupp bleibt meist zusammen
+      const n = [...players.values()].filter(p => p.bot && p.ab && p.ab.v === v.id).length, pl = players.get(v.seat[0]);
+      if (pl && pl.conn && n) pl.conn.send({ t: 'lmsg', k: v.drop ? 'out' : 'nodrop', n });
+    }
+  }
+  // ---- Platz tauschen: Mensch und Bot tauschen Körper, Seite und Sitz. Name, Kills und Waffenwahl bleiben bei der Person.
+  const BODY = ['p', 'yaw', 'pitch', 'fl', 'hp', 'maxHp', 'alive', 'ab', 'team', 'hue', 'armor', 'respawnAt', 'protUntil'];
+  function swapBodies(h, b) {
+    const hv = vehOf(h), hs = h.veh && h.veh.s, bv = vehOf(b), bs = b.veh && b.veh.s;
+    for (const k of BODY) { const x = h[k]; h[k] = b[k]; b[k] = x; }
+    const nd = h.nades; h.nades = b.nades; b.nades = nd;
+    h.veh = b.veh = null; if (hv) hv.seat[hs] = 0; if (bv) bv.seat[bs] = 0;
+    if (hv && b.alive) { hv.seat[hs] = b.id; b.veh = { id: hv.id, s: hs }; }
+    if (bv) { bv.seat[bs] = h.id; h.veh = { id: bv.id, s: bs }; }
+    for (const v of [hv, bv]) if (v) { v.lastUse = v.lastMove = now(); if (v.vel) v.ap = null; }
+    h.hist = []; b.hist = []; h.ready = true; b.ready = true; h.post = b.post = 0; h.air = b.air = null; resetAI(b); h.lastShot = {};
+    if (!b.alive) b.respawnAt = Math.max(b.respawnAt || 0, now() + 3000);
+    h.sSeq = 0; h.sw = (h.sw || 0) + 1;
+    if (h.loNext) h.lo = h.loNext;
+    const tk = S.toolOf(mode, h.lo); h.toolN = tk ? S.TOOLS[tk].count : 0;
+    if (h.ab && h.ab.l[1] > S.OSPREY.floor + 0.3) { const c = vehs.find(v => v.id === h.ab.v); h.ab = { v: h.ab.v, l: [0, S.OSPREY.floor + 0.02, h.ab.l[2]] }; if (c) h.p = S.vehMat(c, 0, h.ab.l[1], h.ab.l[2]); } // von der Sitzbank in den Gang stellen
+    const row = p => [p.id, p.team, p.hue, p.alive ? 1 : 0];
+    broadcast({ t: 'swap', h: h.id, b: b.id, r: [row(h), row(b)], pb: b.alive ? b.p.map(r2) : 0, vs: [hv, bv].filter(Boolean).map(v => [v.id, v.seat[0], v.seat[1]]),
+      p: h.p.map(r2), yaw: r3(h.yaw), hp: h.hp, ab: h.ab ? [h.ab.v].concat(h.ab.l.map(r2)) : 0, lo: h.lo, nd: h.nades, tn: h.toolN, sw: h.sw });
+  }
+  function luftSwap(pl, b) {
+    if (!luft() || !AL || state !== 'play') return;
+    const t = now(), no = why => { if (pl.conn) pl.conn.send({ t: 'noswap', why }); };
+    if (!b || !b.bot) return no('real'); // echte Spieler werden nie verdrängt
+    if (!b.alive) return no('dead');
+    if (t - (pl.swapT || 0) < 500) return;
+    if (b.team !== pl.team && humans() > 1 && t - (pl.sideT || 0) < 15000) return no('side'); // online: Seitenwechsel nur alle 15 Sekunden
+    if (b.team !== pl.team) pl.sideT = t;
+    pl.swapT = t; swapBodies(pl, b);
+  }
+  // Mensch verlässt das Spiel: ein neuer Bot übernimmt Platz und Körper
+  function luftLeave(p) {
+    if (!AL || !p.alive) return;
+    const b = addBot(p.team); for (const k of BODY) b[k] = p[k]; b.nades = Object.assign({}, p.nades); b.ready = true;
+    broadcast({ t: 'spawn', id: b.id, p: b.p.map(r2), yaw: r2(b.yaw), lvl: 0, lo: b.lo, nd: b.nades, tn: 0, ar: 0 });
+    const v = vehOf(p); if (v) { const s = p.veh.s; v.seat[s] = b.id; b.veh = { id: v.id, s }; p.veh = null; vehMsg(v); }
   }
   // ---- Trupps (sechs Soldaten je Auftrag) und Ziele
   const SQ = 6, rampY = z => z < 3.8 ? S.OSPREY.floor : Math.max(0.06, S.OSPREY.floor - (z - 3.8) * 0.3), SEATK = i => S.OSPREY.bench[i];
   function flugReset() {
-    FL = null; if (!MAP.flug) return;
+    FL = null; if (!MAP.flug || !MAP.flug.missions) return;
     FL = { i: 0, phase: 0, next: 0, tr: [], v: 0, score: 0, kills: 0, tg: MAP.flug.targets.map((d, i) => ({ i, d, k: d.k, p: [d.x || 0, 0, d.z || 0], yaw: d.yaw || 0, a: d.a || 0, hp: S.TARGETS[d.k].hp, dead: false, at: 0 })) };
     for (const g of FL.tg) tPlace(g);
     squad(0);
@@ -1174,14 +1622,15 @@ function voteOpts() {
   }
 
   // ------------------------------------------------------------------ Bots
-  const CELL = 0.5;
-  let GW = 0, GH = 0, blocked = new Uint8Array(0), bfsPrev = new Int32Array(0), bfsQ = new Int32Array(0);
+  let CELL = 0.5;
+  let NX = 0, NZ = 0, GW = 0, GH = 0, blocked = new Uint8Array(0), bfsPrev = new Int32Array(0), bfsQ = new Int32Array(0);
   function buildGrid() {
-    if (MAP.flug) return; // Übungsgelände: keine Bots, das Wegenetz wäre hier nur teuer
-    GW = Math.round(2 * MAP.HX / CELL); GH = Math.round(2 * MAP.HZ / CELL);
+    if (MAP.flug && !MAP.nav) { GW = GH = 0; return; } // Übungsgelände: keine Bots, das Wegenetz wäre hier nur teuer
+    const A = MAP.nav || { x0: -MAP.HX, z0: -MAP.HZ, x1: MAP.HX, z1: MAP.HZ }; NX = A.x0; NZ = A.z0; CELL = A.cell || 0.5; // nav: Ausschnitt großer Karten
+    GW = Math.round((A.x1 - A.x0) / CELL); GH = Math.round((A.z1 - A.z0) / CELL);
     blocked = new Uint8Array(GW * GH); bfsPrev = new Int32Array(GW * GH); bfsQ = new Int32Array(GW * GH);
     const r = 0.38, T = MAP.terrain, gy = new Float32Array(GW * GH);
-    const cx = gx => -MAP.HX + (gx + 0.5) * CELL, cz = gz => -MAP.HZ + (gz + 0.5) * CELL;
+    const cx = gx => NX + (gx + 0.5) * CELL, cz = gz => NZ + (gz + 0.5) * CELL;
     if (T) { // Geländehöhe je Zelle; zu steil oder Wasser = gesperrt
       for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) gy[gz * GW + gx] = S.terrainH(cx(gx), cz(gz));
       for (let gz = 0; gz < GH; gz++) for (let gx = 0; gx < GW; gx++) {
@@ -1193,8 +1642,8 @@ function voteOpts() {
     }
     // Kästen in die Zellen eintragen (nur die Zellen unter dem Kasten prüfen)
     for (const b of MAP.boxes) {
-      const ax = Math.max(0, Math.floor((b.x0 - r + MAP.HX) / CELL)), bx = Math.min(GW - 1, Math.floor((b.x1 + r + MAP.HX) / CELL));
-      const az = Math.max(0, Math.floor((b.z0 - r + MAP.HZ) / CELL)), bz = Math.min(GH - 1, Math.floor((b.z1 + r + MAP.HZ) / CELL));
+      const ax = Math.max(0, Math.floor((b.x0 - r - NX) / CELL)), bx = Math.min(GW - 1, Math.floor((b.x1 + r - NX) / CELL));
+      const az = Math.max(0, Math.floor((b.z0 - r - NZ) / CELL)), bz = Math.min(GH - 1, Math.floor((b.z1 + r - NZ) / CELL));
       for (let gz = az; gz <= bz; gz++) for (let gx = ax; gx <= bx; gx++) {
         const x = cx(gx), z = cz(gz), i = gz * GW + gx, g = gy[i];
         if (b.y0 < g + 1.75 && b.y1 > g + 0.2 && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) blocked[i] = 1;
@@ -1203,12 +1652,12 @@ function voteOpts() {
   }
   buildGrid();
   const cellOf = (x, z) => {
-    const gx = Math.floor((x + MAP.HX) / CELL), gz = Math.floor((z + MAP.HZ) / CELL);
+    const gx = Math.floor((x - NX) / CELL), gz = Math.floor((z - NZ) / CELL);
     if (gx < 0 || gz < 0 || gx >= GW || gz >= GH) return -1;
     return gz * GW + gx;
   };
   const isBlocked = (x, z) => { const c = cellOf(x, z); return c < 0 || blocked[c] === 1; };
-  const cellPos = c => [-MAP.HX + ((c % GW) + 0.5) * CELL, -MAP.HZ + (Math.floor(c / GW) + 0.5) * CELL];
+  const cellPos = c => [NX + ((c % GW) + 0.5) * CELL, NZ + (Math.floor(c / GW) + 0.5) * CELL];
   function nearestFree(c) {
     if (c >= 0 && !blocked[c]) return c;
     if (c < 0) return -1;
@@ -1260,18 +1709,21 @@ function voteOpts() {
     const k = botKey(b);
     b.ai = { path: null, pi: 0, target: 0, reactAt: 0, nextFire: 0, mag: S.stats(k, b.lo.att[k]).mag, reloadUntil: 0, burst: 0, strafe: 1, strafeUntil: 0, repathAt: 0, scanAt: 0, visible: false, alert: 0, alertUntil: 0 };
   }
-  function addBot() {
-    if (bots().length >= MAX_BOTS || players.size >= MAX_PLAYERS) return;
+  function addBot(team) {
+    if (team === undefined && (bots().length >= MAX_BOTS || players.size >= MAX_PLAYERS)) return;
     const used = new Set([...players.values()].map(p => p.name));
-    const name = BOT_NAMES.find(n => !used.has(n)) || 'Bot ' + nextId;
+    const name = BOT_NAMES.concat(LUFT_NAMES).find(n => !used.has(n)) || 'Bot ' + nextId;
     const b = makePlayer(name, null, true);
+    if (team !== undefined) { b.team = team; b.hue = S.TEAMS[team].hue; }
     resetAI(b);
     broadcast({ t: 'join', p: info(b) });
-    if (state === 'play') spawnPlayer(b);
+    if (state === 'play' && team === undefined) spawnPlayer(b);
+    return b;
   }
-  function removeBot() {
+  function removeBot(who) {
     const bs = bots(); if (!bs.length) return;
-    const b = bs[bs.length - 1];
+    const b = who || bs[bs.length - 1];
+    if (b.veh) leaveVeh(b);
     dropBomb(b); // trägt der Bot die Bombe, bleibt sie liegen statt zu verschwinden
     players.delete(b.id);
     broadcast({ t: 'leave', id: b.id });
@@ -1410,7 +1862,7 @@ function voteOpts() {
       for (const q of players.values()) {
         if (q === b || !q.alive || t < q.protUntil || mate(q, b)) continue;
         const d = dist3(b.p, q.p);
-        if (d > 70) continue;
+        if (d > (AL ? 70 - 42 * AL.fog : 70)) continue;
         const ang = Math.atan2(-(q.p[0] - b.p[0]), -(q.p[2] - b.p[2]));
         let da = ang - b.yaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
         const alerted = ai.alert === q.id && t < ai.alertUntil;
@@ -1471,7 +1923,8 @@ function voteOpts() {
           else { const q = sites[RD.site], k = B && B.carrier === b.id ? 0.5 : 3; goal = [q[0] + rnd(-k, k), q[1] + rnd(-k, k)]; }
         } else if (B && B.planted) goal = [B.p[0], B.p[2]];
         else { const q = sites[(b.id + RD.round) % sites.length]; goal = [q[0] + rnd(-3, 3), q[1] + rnd(-3, 3)]; }
-      } else if (teamMode() && MAP.points.length && !w.melee && Math.random() < 0.7) {
+      } else if (AL) goal = luftGoal(b);
+      else if (teamMode() && MAP.points.length && !w.melee && Math.random() < 0.7) {
         // Ziel: nächster Punkt, der nicht dem eigenen Team gehört (sonst ein zufälliger eigener zum Verteidigen)
         let P = null, bd = 1e9;
         MAP.points.forEach((q, i) => { if (cp.pts[i] && cp.pts[i].owner === b.team) return; const d = Math.hypot(q[0] - b.p[0], q[2] - b.p[2]) * (0.6 + Math.random() * 0.8); if (d < bd) { bd = d; P = q; } });
@@ -1944,6 +2397,7 @@ function voteOpts() {
   }
   // Im Browser teilen sich Host und Client das Modul shared.js: während der Host rechnet, gelten seine Osprey-Lagen
   function withRigs(fn) { const o = S.setRigs(vehs.filter(v => v.vel)); try { return fn(); } finally { S.setRigs(o); } }
+  const withNoRigs = fn => { const o = S.setRigs([]); try { return fn(); } finally { S.setRigs(o); } };
   let lastPing = 0;
   function tick() { withRigs(tick0); }
   function tick0() {
@@ -1954,7 +2408,7 @@ function voteOpts() {
       for (const p of [...players.values()]) {
         if (!p.alive) { if (!roundMode() && t >= p.respawnAt && (p.bot || p.ready) && !(zMode() && p.zOut)) spawnPlayer(p); continue; }
         if (p.bot) {
-          botTick(p, t, dt);
+          if (!AL || !luftBot(p, t, dt)) botTick(p, t, dt);
           p.hist.push({ t, x: p.p[0], y: p.p[1], z: p.p[2], fl: p.fl });
           while (p.hist.length && t - p.hist[0].t > 1200) p.hist.shift();
         }
@@ -1965,7 +2419,7 @@ function voteOpts() {
         if (t >= n.boomAt || (NADES[n.k].impact && n.bounced)) { nades.splice(i, 1); explode(n); }
       }
       for (let i = smokes.length - 1; i >= 0; i--) if (t >= smokes[i].until) smokes.splice(i, 1);
-      if (teamMode() && !roundMode() && MAP.points.length && state === 'play') cpTick(dt);
+      if (luft()) { if (state === 'play') luftTick(t, dt); } else if (teamMode() && !roundMode() && MAP.points.length && state === 'play') cpTick(dt);
       if (zMode() && state === 'play') zTick(t, dt);
       if (roundMode() && state === 'play') rdTick(t);
       if (state === 'play') { ksTick(t, dt); vehTick(t, dt); if (FL) flugTick(t, dt); gadTick(t, dt); if (barrows.length) barrowTick(t, dt); }
@@ -1998,6 +2452,7 @@ function voteOpts() {
     const snap = { t: 'snap', seq: ++snapSeq, st: t, l };
     if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 1000) / 1000, Math.round(v.roll * 1000) / 1000, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10].concat(v.vel ? [r3(v.tilt), (v.plane ? 1 : 0) | (v.gnd ? 2 : 0), r3(v.rpm), r2(v.vel[0]), r2(v.vel[1]), r2(v.vel[2]), r2(v.thr)] : []));
     if (FL) snap.fl = flugRow();
+    if (luft() && AL) snap.lf = [cp.score[0], Math.max(0, Math.ceil((AL.end - t) / 1000)), AL.res, AL.ot ? 1 : 0, Math.round(AL.fog * 100), AL.box ? [AL.box.p.map(r2), Math.round(AL.box.prog * 100), AL.box.tm, Math.round((t - AL.box.at) / 100) / 10] : 0];
     if (zMode()) {
       snap.zs = [Z.wave, Z.phase === 'wave' ? 1 : Z.phase === 'break' ? 2 : 0, Z.toSpawn + Z.list.length, Math.max(0, Math.ceil((Z.next - t) / 1000)), Math.max(0, Math.ceil((Z.insta - t) / 1000)), Math.max(0, Math.ceil((Z.dbl - t) / 1000))];
       snap.zd = Z.drops.map(d => [d.id, ['max', 'insta', 'double', 'nuke'].indexOf(d.k), r2(d.p[0]), r2(d.p[1]), r2(d.p[2])]);
@@ -2035,15 +2490,17 @@ function voteOpts() {
     timer = setInterval(run, 1000 / TICK);
   }
   function stop() { if (!timer) return; if (timer.w) { timer.w.postMessage(0); timer.w.terminate(); } else clearInterval(timer); timer = null; }
-  const nb = Math.max(0, Math.min(MAX_BOTS, opts.bots === undefined ? 2 : +opts.bots | 0));
+  if (luft() && state === 'play') { lobbyBots = 4; resetRound(); }
+  const nb = luft() && state === 'play' ? 0 : Math.max(0, Math.min(MAX_BOTS, opts.bots === undefined ? 2 : +opts.bots | 0));
   for (let i = 0; i < nb; i++) addBot();
+  if (nb) lobbyBots = nb;
   return {
     message(conn, m) { if (m && typeof m === 'object') { try { withRigs(() => onMessage(conn, m)); } catch (e) { log('Fehler in Nachricht: ' + (e && e.stack || e)); } } },
     close(conn) { onClose(conn); },
     start, stop, tick, addBot, removeBot,
     // Test-Hilfe: Serie setzen (z. B. Kills simulieren) – nur im eigenen Browser bzw. Server-Konsole erreichbar
     debugStreak(id, n) { const p = players.get(id); if (!p) return; for (let i = 0; i < n; i++) addStreak(p); },
-    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, debugRD() { return RD; }, debugVote() { return vote; }, get vehs() { return vehs; }, get flug() { return FL; }, get gads() { return gads; },
+    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, debugRD() { return RD; }, debugVote() { return vote; }, get vehs() { return vehs; }, get flug() { return FL; }, get luft() { return AL; }, get gads() { return gads; },
     get mapId() { return mapId; }, get mode() { return mode; },
     humans, bots: () => bots().length
   };
