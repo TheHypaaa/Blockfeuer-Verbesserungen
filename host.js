@@ -285,6 +285,7 @@ function voteOpts() {
       if (m.v !== S.VERSION) { conn.send({ t: 'version', v: S.VERSION }); log('Beitritt abgelehnt: Version ' + (m.v || 'alt') + ' statt ' + S.VERSION); return conn.kill(); }
       const name = String(m.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) || 'Spieler';
       const p = makePlayer(uniqueName(name), conn, false);
+      if (luft() && state !== 'lobby') { const n = [0, 0]; for (const q of players.values()) if (!q.bot && q !== p) n[q.team]++; p.team = n[0] <= n[1] ? 0 : 1; p.hue = S.TEAMS[p.team].hue; } // Bots füllen auf: Menschen gleichmäßig verteilen, der erste greift an
     if (!players.get(leaderId) || players.get(leaderId).bot) leaderId = p.id;
       p.lo = p.loNext = S.sanitizeLoadout(m.lo);
       p.rid = rid;
@@ -1240,6 +1241,7 @@ function voteOpts() {
     h.sSeq = 0; h.sw = (h.sw || 0) + 1;
     if (h.loNext) h.lo = h.loNext;
     const tk = S.toolOf(mode, h.lo); h.toolN = tk ? S.TOOLS[tk].count : 0;
+    if (h.ab && h.ab.l[1] > S.OSPREY.floor + 0.3) { const c = vehs.find(v => v.id === h.ab.v); h.ab = { v: h.ab.v, l: [0, S.OSPREY.floor + 0.02, h.ab.l[2]] }; if (c) h.p = S.vehMat(c, 0, h.ab.l[1], h.ab.l[2]); } // von der Sitzbank in den Gang stellen
     const row = p => [p.id, p.team, p.hue, p.alive ? 1 : 0];
     broadcast({ t: 'swap', h: h.id, b: b.id, r: [row(h), row(b)], pb: b.alive ? b.p.map(r2) : 0, vs: [hv, bv].filter(Boolean).map(v => [v.id, v.seat[0], v.seat[1]]),
       p: h.p.map(r2), yaw: r3(h.yaw), hp: h.hp, ab: h.ab ? [h.ab.v].concat(h.ab.l.map(r2)) : 0, lo: h.lo, nd: h.nades, tn: h.toolN, sw: h.sw });

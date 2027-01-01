@@ -255,7 +255,7 @@
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
     cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
     flug:    { n: 'Osprey-Übung', d: 'Gemeinsam oder allein den V-22 Osprey fliegen: Trupps am Stützpunkt aufnehmen, in den Landezonen absetzen und mit den Bord-Miniguns Ziele auf dem Schießplatz und in der Bucht treffen. Ohne Gegner.', coop: true, map: 'flug' },
-    luft:    { n: 'Luftangriff', d: 'Blau greift mit dem V-22 Osprey vom Schiff aus an und erobert den Stützpunkt Zone für Zone, Rot verteidigt mit Flak und Infanterie. Acht gegen acht, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
+    luft:    { n: 'Luftangriff', d: 'Blau greift mit dem V-22 Osprey vom Schiff aus an und erobert den Stützpunkt Zone für Zone, Rot verteidigt mit Flak und Infanterie. Zehn Angreifer gegen sechs Verteidiger, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
     ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof/Bergstation/Dschungeltempel: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
