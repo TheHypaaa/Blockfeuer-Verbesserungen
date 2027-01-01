@@ -255,7 +255,7 @@
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
     cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
     flug:    { n: 'Osprey-Übung', d: 'Gemeinsam oder allein den V-22 Osprey fliegen: Trupps am Stützpunkt aufnehmen, in den Landezonen absetzen und mit den Bord-Miniguns Ziele auf dem Schießplatz und in der Bucht treffen. Ohne Gegner.', coop: true, map: 'flug' },
-    luft:    { n: 'Luftangriff', d: 'Blau greift mit dem V-22 Osprey vom Schiff aus an und muss alle drei Zonen gleichzeitig halten, in beliebiger Reihenfolge. Rot verteidigt mit Flak und Infanterie und kann Zonen zurückholen. Zehn Angreifer gegen sechs Verteidiger, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
+    luft:    { n: 'Luftangriff', d: 'Blau greift mit zwei V-22 Ospreys vom Schiff und aus zwei Lagern am Strand an und muss vier der fünf Zonen gleichzeitig halten. Rot verteidigt mit Flak und Infanterie, holt Zonen zurück und überfällt die Lager. 23 Angreifer gegen 17 Verteidiger, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
     ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof/Bergstation/Dschungeltempel: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
@@ -6334,33 +6334,64 @@
   }
 
   // =========================================================================
-  // Karte „Nordkap“ (Modus 'luft'): Landungsschiff im Süden, dahinter ein Stützpunkt in drei Zonen (Küstenbatterie, Depot, Kommandozentrale).
-  // luft = { ship, pads (Landeplatz je Zone), lz (alle Absetzstellen), flak (alle Flakstellungen, fünf davon sind besetzt) }.
+  // Karte „Nordkap“ (Modus 'luft'): Landungsschiff im Süden, dahinter eine Küste mit drei Schluchten, fünf Zonen und zwei Feldlagern der Angreifer.
+  // luft = { n = Zahl der Zonen (spätere Punkte sind Feldlager), ship, pads (Landeplatz je Zone), lz (alle Absetzstellen), flak (alle Flakstellungen, acht davon sind besetzt) }.
   // Spawn-Kennungen: 'a' Schiff, 'd0'-'d2' Verteidiger je Abschnitt, 'f0'/'f1' Angreifer an eroberten Landeplätzen.
   // Landeplätze und Absetzstellen brauchen 14 m Umkreis ohne Hindernis (Rotorkreis). nav = Bereich des Wegenetzes der Bots.
   // =========================================================================
-  const LUFT = { side: [10, 6], time: 360, bonus: 110, cap: 13, back: 11, res0: 8, resAdd: 8, resMax: 16, box: 5 }; // Spieler je Seite, Zeit, Zeit für die erste Eroberung je Zone, Sekunden zum Erobern und zum Zurückholen, Nachschub, Umkreis der Kiste
+  const LUFT = { side: [23, 17], need: 4, guns: 3, time: 540, bonus: 110, cap: 19, back: 18, res0: 10, resAdd: 8, resMax: 20, box: 5, camp: 25 }; // Spieler je Seite, so viele Zonen braucht Blau zugleich, besetzte Flak der Bots, Zeit, Zeit für die erste Eroberung je Zone, Sekunden zum Erobern und zum Zurückholen, Nachschub, Umkreis der Kiste, Zeitverlust je verlorenem Lager
   function buildInsel(K) {
-    const { B, D, Q } = K, HX = 150, HZ = 262, M = MAT, R = seeded(4711), rr = (a, b) => a + R() * (b - a), SEA = -0.8;
-    const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k], N = (x0, z0, x1, z1, y0, y1, c, m) => { const b = mk(x0, z0, x1, z1, y0, y1, c, m); b.nd = 1; boxes.push(b); };
-    const SK = schraegKit(K, { ab: null, dk, N, rr });
-    const C = { olive: [0.38, 0.4, 0.28], olive2: [0.3, 0.33, 0.22], sand: [0.72, 0.64, 0.46], conc: [0.62, 0.62, 0.6], concD: [0.47, 0.48, 0.48], white: [0.92, 0.92, 0.9], yellow: [0.9, 0.74, 0.15], red: [0.72, 0.18, 0.14], metal: [0.45, 0.47, 0.5], dark: [0.2, 0.21, 0.23], wood: [0.55, 0.38, 0.22], hull: [0.34, 0.39, 0.44], deck: [0.27, 0.29, 0.31], water: [0.1, 0.28, 0.37] };
-    const FLAT = [[0, 45, 76, 30, 4, 20], [0, -45, 76, 30, 8, 20], [0, -140, 76, 48, 13, 17], [-44, 90, 15, 14, 1.5, 12], [50, 91, 15, 13, 1.5, 11], [-56, 3, 14, 14, 5.5, 9], [58, 1, 14, 14, 5.5, 9]];
+    const HX = 265, HZ = 380, M = MAT, R = seeded(4711), rr = (a, b) => a + R() * (b - a), SEA = -0.8;
+    let ox = 0, oz = 0; const at = (x, z, f) => { ox = x; oz = z; f(); ox = oz = 0; }; // Baugruppen um (x, z) verschoben setzen
+    const B = (x0, z0, x1, z1, ...q) => K.B(x0 + ox, z0 + oz, x1 + ox, z1 + oz, ...q), D = (x0, z0, x1, z1, ...q) => K.D(x0 + ox, z0 + oz, x1 + ox, z1 + oz, ...q);
+    const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k], N = (x0, z0, x1, z1, y0, y1, c, m) => { const b = mk(x0 + ox, z0 + oz, x1 + ox, z1 + oz, y0, y1, c, m); b.nd = 1; boxes.push(b); };
+    const SK = schraegKit(K, { ab: null, dk, N, rr }), V3 = p => [p[0] + ox, p[1], p[2] + oz], hull = (a, b, ...q) => SK.hull(a.map(V3), b.map(V3), ...q), beam = (a, b, ...q) => SK.beam(V3(a), V3(b), ...q);
+    const C = { olive: [0.38, 0.4, 0.28], olive2: [0.3, 0.33, 0.22], sand: [0.72, 0.64, 0.46], conc: [0.62, 0.62, 0.6], concD: [0.47, 0.48, 0.48], white: [0.92, 0.92, 0.9], yellow: [0.9, 0.74, 0.15], red: [0.72, 0.18, 0.14], metal: [0.45, 0.47, 0.5], dark: [0.2, 0.21, 0.23], wood: [0.55, 0.38, 0.22], hull: [0.34, 0.39, 0.44], deck: [0.27, 0.29, 0.31], water: [0.1, 0.28, 0.37], rust: [0.5, 0.3, 0.18], grav: [0.56, 0.52, 0.46] };
+    // ---- Gelände: Hochebene, darin ebene Flächen [x, z, halbe Breite x, z, Höhe, Böschung] und Wege [halbe Breite, Böschung, Punkte [x, z, Höhe]].
+    // Schluchten sind Wege mit tiefer Sohle und steiler Böschung: Bots laufen unten durch, hinauf geht es nur an den Rampen.
+    const ya = 11, yb = 3, yc = 18, yd = 7, ye = 24, pads = [[-68, 112, ya], [184, 140, yb], [-132, -72, yc], [122, -22, yd], [54, -224, ye]];
+    const FLAT = [[-26, 114, 62, 28, ya, 14], [140, 169, 58, 65, yb, 12], [-130, -24, 40, 36, yc, 12], [-132, -72, 17, 16, yc, 10], [115, -70, 32, 26, yd, 7], [122, -22, 15, 15, yd, 7], [0, -214, 76, 48, ye, 16], [-150, 194, 46, 40, 2, 14], [55, 195, 30, 39, 2, 12], [-60, 198, 18, 35, 1.8, 12]];
+    const BRIDGE = [[3, 45, 18], [-179, 32, 17], [178, -8, 17]]; for (const [x, z, y] of BRIDGE) for (const s of [-1, 1]) FLAT.push([x + s * 19, z, 4, 4, y, 8]);
+    const WEG = [
+      [5, 11, [[-150, 165, 2], [-100, 146, 7], [-50, 140, ya], [-20, 118, ya], [25, 128, 10], [50, 130, 9], [95, 134, 5], [140, 140, yb]]], // Küstenstraße
+      [5, 10, [[55, 172, 2], [50, 130, 9]]], [5, 10, [[-60, 161, 1.8], [-50, 138, ya]]],
+      [4.5, 11, [[-20, 112, ya], [-45, 76, 15], [-95, 50, 18], [-128, 25, 18], [-130, -20, yc]]], // Hochweg West
+      [4.5, 11, [[75, 131, 7], [85, 88, 16], [80, 30, 18], [72, -18, 14], [92, -50, yd + 0.5]]], // Hochweg Ost
+      [4.5, 11, [[-110, -36, yc], [-76, -80, 20], [-42, -150, 23], [-10, -195, ye]]],
+      [4.5, 10, [[115, -80, yd], [64, -126, 19], [34, -180, ye]]],
+      [8, 6, [[-150, 160, 2], [-187, 112, 4], [-164, 58, 5], [-196, 8, 7], [-192, -88, 10], [-130, -142, 16], [-62, -188, 22], [-20, -205, ye]]], // Westschlucht
+      [6, 7, [[-194, -10, 7.6], [-166, -20, 14], [-140, -20, yc]]],
+      [8, 6, [[50, 128, 9], [22, 72, 6.5], [-16, 18, 7.5], [25, -36, 9], [0, -92, 13], [6, -150, 20], [0, -182, ye]]], // Mittelschlucht
+      [6, 7, [[-16, 18, 7.5], [-70, -2, 14], [-112, -16, yc]]], [7, 6, [[25, -36, 9], [68, -58, 8], [100, -70, yd]]],
+      [8, 6, [[150, 116, yb], [197, 66, 4.5], [165, 15, 6], [192, -32, 7], [148, -56, yd], [115, -70, yd]]], // Ostschlucht
+      [7, 6, [[115, -50, yd], [122, -22, yd]]], [7, 7, [[115, -70, yd], [166, -132, 13], [98, -182, 21], [30, -198, ye]]]
+    ];
+    const weg = (w, x, z) => { let bd = 1e9, y = 0; for (let i = 1; i < w[2].length; i++) { const [ax, az, ay] = w[2][i - 1], [bx, bz, by] = w[2][i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < bd) { bd = d; y = ay + (by - ay) * t; } } return [bd, y]; };
+    const STRAND = [[-150, 50], [-60, 20], [55, 32], [140, 62]];
     function H(x, z) {
-      let h = 5 + 0.7 * Math.sin(x * 0.05 + 1) * Math.sin(z * 0.045) + 6 * smst(20, -160, z);
-      const a = Math.max(0, Math.abs(x) - 84); h += Math.min(34, a * 0.75) * (0.8 + 0.25 * Math.sin(x * 0.06 + z * 0.05) + 0.12 * Math.sin(z * 0.16)); // Felshänge links und rechts
-      h += Math.min(30, Math.max(0, -z - 196) * 0.8);
-      h = h + (-7 - h) * smst(86 + 5 * Math.sin(x * 0.06), 122, z);
+      let h = 17 + 1.3 * Math.sin(x * 0.045 + 1) * Math.sin(z * 0.04) + 8 * smst(20, -220, z) - 6 * smst(110, 180, z);
+      h += 7 * smst(0.45, 0.95, Math.sin(x * 0.031 + 2.1) * Math.cos(z * 0.027 - 0.6)); // Kuppen
       for (const [p, q, hx, hz, y, e] of FLAT) { const d = Math.hypot(Math.max(0, Math.abs(x - p) - hx), Math.max(0, Math.abs(z - q) - hz)); if (d < e) h += (y - h) * smst(e, 0, d); }
+      for (const w of WEG) { const [d, y] = weg(w, x, z); if (d < w[0] + w[1]) h += (y - h) * smst(w[0] + w[1], w[0], d); }
+      const a = Math.max(0, Math.abs(x) - 214 - 5 * Math.sin(z * 0.05)); h += Math.min(38, a * 0.9) * (0.85 + 0.25 * Math.sin(x * 0.06 + z * 0.05) + 0.12 * Math.sin(z * 0.16)) * (1 - 0.6 * smst(120, 190, z));
+      h += Math.min(36, Math.max(0, -z - 276) * 0.85);
+      let b = 0; for (const [p, r] of STRAND) b = Math.max(b, smst(r + 16, r, Math.abs(x - p))); // zwischen den Stränden fällt die Küste steil ab
+      h = h + (-7 - h) * smst(190 + 2 * Math.sin(x * 0.07), 201 + 18 * b, z);
       return Math.max(-7, h);
     }
-    const nz = (x, z) => Math.sin(x * 0.17 + z * 0.11) * 0.5 + Math.sin(x * 0.07 - z * 0.13) * 0.5;
+    // Absetzstellen neben den Landeplätzen und Flakstellungen bekommen eine ebene Stelle auf ihrer natürlichen Höhe
+    const eben = (l, r, e) => l.map(q => { const y = H(q[0], q[1]); FLAT.push([q[0], q[1], r, r, y, e]); return [q[0], q[1], y, q[2]]; });
+    const FELD = eben([[-62, 30, 'Hochfläche West'], [45, 16, 'Hochfläche Mitte'], [132, 48, 'Hochfläche Ost'], [-112, -212, 'Feld Nordwest'], [140, -212, 'Feld Nordost'], [-38, -72, 'Feld Mitte'], [172, -82, 'Osthöhe'], [-60, 177, 'Strand Mitte'], [100, 168, 'Hafenkai'], [-186, 172, 'Strand West']], 14, 9).map(q => ({ n: q[3], p: [q[0], q[2], q[1]] }));
+    const FL = eben([[-96, 104], [150, 176], [-92, 4], [88, -92], [-38, -178], [0, 80], [2, 146], [112, 114], [-166, -52], [-106, -98], [150, -6], [34, -244], [-62, -232], [72, -176], [44, -14], [-20, -112], [98, 142]], 4.5, 6), vehicles = [];
+    const nz = (x, z) => Math.sin(x * 0.17 + z * 0.11) * 0.5 + Math.sin(x * 0.07 - z * 0.13) * 0.5, wegD = (x, z) => { let d = 1e9, k = 0; WEG.forEach(w => { const e = weg(w, x, z)[0] - w[0]; if (e < d) { d = e; k = w[1] < 8 ? 1 : 0; } }); return [d, k]; };
+    const ZP = [[-20, 112, ya, 'Küstenbatterie'], [140, 140, yb, 'Hafen'], [-130, -15, yc, 'Depot'], [115, -70, yd, 'Steinbruch'], [0, -205, ye, 'Kommandozentrale']];
     function paint(x, y, z, ny) {
       const v = 1 + nz(x, z) * 0.06, c = q => [q[0] * v, q[1] * v, q[2] * v];
-      if (y < 2.2 && z > 70) return { c: c([0.8, 0.73, 0.55]), m: M.sand };
-      if (ny < 0.8) return { c: c([0.47, 0.45, 0.42]), m: M.stone };
-      if (Math.abs(x) < 4.2 && z > -190 && z < 78) return { c: c([0.5, 0.46, 0.38]), m: M.sand }; // Hauptweg
-      for (const z0 of [45, -45, -140]) if (Math.hypot(x, z - z0) < 24 || (Math.abs(z - z0) < 3.5 && Math.abs(x) < 50)) return { c: c([0.56, 0.52, 0.43]), m: M.sand };
+      if (y < 3.4 && z > 155) return { c: c([0.8, 0.73, 0.55]), m: M.sand };
+      if (ny < 0.8) return { c: c(y < 20 ? [0.56, 0.45, 0.35] : [0.5, 0.47, 0.43]), m: M.sand };
+      const [d, k] = wegD(x, z); if (d < (k ? 0 : -1)) return { c: c(k ? [0.6, 0.5, 0.37] : [0.5, 0.46, 0.38]), m: M.sand };
+      if (Math.abs(x - 115) < 36 && Math.abs(z + 70) < 30) return { c: c([0.6, 0.54, 0.45]), m: M.sand };
+      for (const q of ZP) if (Math.hypot(x - q[0], z - q[1]) < 24) return { c: c([0.56, 0.52, 0.43]), m: M.sand };
       const g = nz(x * 0.6, z * 0.6); return { c: c(g > 0.5 ? [0.4, 0.43, 0.25] : g < -0.5 ? [0.25, 0.34, 0.18] : [0.31, 0.38, 0.21]), m: M.grass };
     }
     const pad = (x, z, y, r, c) => {
@@ -6384,77 +6415,108 @@
     const mast = (x, z, y, h) => { D(x - 0.1, z - 0.1, x + 0.1, z + 0.1, y, y + h, C.metal, M.metal); D(x - 0.45, z - 0.3, x + 0.45, z + 0.3, y + h - 0.2, y + h + 0.1, [1, 0.95, 0.75], M.lamp); N(x - 0.15, z - 0.15, x + 0.15, z + 0.15, y, y + 2, C.metal, M.metal); };
     const turm = (x, z, y) => { for (const a of [-1, 1]) for (const b of [-1, 1]) B(x + a * 1.5 - 0.12, z + b * 1.5 - 0.12, x + a * 1.5 + 0.12, z + b * 1.5 + 0.12, y, y + 5.2, C.wood, M.wood); B(x - 2, z - 2, x + 2, z + 2, y + 5.2, y + 5.4, dk(C.wood, 0.8), M.wood); for (const [a, b, c, d] of [[-2, -2, 2, -1.85], [-2, 1.85, 2, 2], [-2, -2, -1.85, 2], [1.85, -2, 2, 2]]) B(x + a, z + b, x + c, z + d, y + 5.4, y + 6.4, C.olive, M.metal); for (const a of [-1, 1]) for (const b of [-1, 1]) D(x + a * 1.8 - 0.06, z + b * 1.8 - 0.06, x + a * 1.8 + 0.06, z + b * 1.8 + 0.06, y + 6.4, y + 7.7, C.metal, M.metal); B(x - 2.3, z - 2.3, x + 2.3, z + 2.3, y + 7.7, y + 7.9, C.olive2, M.metal); };
 
-    const ya = 4, yb = 8, yc = 13, pads = [[48, 45, ya], [-48, -45, yb], [48, -140, yc]];
+
     pads.forEach(([x, z, y]) => pad(x, z, y, 13));
-    pad(-44, 90, 1.5, 12, [0.62, 0.57, 0.45]);
 
     // ---- Zone A: Küstenbatterie
+    at(-20, 67, () => {
     bau(-7, 24, 7, 32, ya, 3.1, C.conc, M.concrete, { s: [win(-4), door(0, 2), win(4)], n: [door(-3.5), win(3.5)], w: [win(28)], e: [door(28)] });
     sacks(-6, 41, false, 3, ya); sacks(7, 47, false, 3, ya); sacks(0, 54, true, 5, ya); sacks(-12, 52, true, 2, ya); sacks(13, 39, true, 3, ya); kiste(2.5, 40, 0.8, ya, 1.5); kiste(4.2, 40.3, 0.6, ya, 1.1); kiste(-3, 48, 0.75, ya, 1.4);
     cont(-19, 44, false, ya, [0.3, 0.36, 0.24]); cont(-23, 34, true, ya, [0.5, 0.42, 0.28]); cont(24, 50, false, ya, [0.34, 0.38, 0.42]); cont(22, 32, true, ya, [0.3, 0.36, 0.24]);
     for (const x of [-16, 4]) { // zwei Küstengeschütze mit Blick aufs Meer
-      B(x - 2.6, 66, x + 2.6, 70.5, ya, ya + 0.5, C.concD, M.concrete); B(x - 1.5, 66.6, x + 1.5, 69.4, ya + 0.5, ya + 2.5, C.olive, M.metal); SK.beam([x, ya + 1.9, 69.2], [x, ya + 3.1, 76], 0.42, C.dark, M.metal); D(x - 1.7, 69.3, x + 1.7, 69.6, ya + 0.5, ya + 2.9, C.olive2, M.metal);
+      B(x - 2.6, 66, x + 2.6, 70.5, ya, ya + 0.5, C.concD, M.concrete); B(x - 1.5, 66.6, x + 1.5, 69.4, ya + 0.5, ya + 2.5, C.olive, M.metal); beam([x, ya + 1.9, 69.2], [x, ya + 3.1, 76], 0.42, C.dark, M.metal); D(x - 1.7, 69.3, x + 1.7, 69.6, ya + 0.5, ya + 2.9, C.olive2, M.metal);
       sacks(x - 4, 70, false, 2, ya); }
-    turm(-60, 66, ya); mast(-12, 20, ya, 7); mast(30, 24, ya, 7);
+    mast(-12, 20, ya, 7); mast(30, 24, ya, 7);
+    }); turm(-112, 128, H(-112, 128));
 
-    // ---- Zone B: Depot (Halle mit offenen Toren)
-    bau(-12, -55, 12, -35, yb, 6.2, [0.42, 0.46, 0.44], M.metal, { s: [[0, 6, 0, 4.4], win(-8, 2.4), win(8, 2.4)], n: [[0, 6, 0, 4.4], win(-8, 2.4), win(8, 2.4)], w: [door(-45, 3)], e: [door(-45, 3)] });
-    for (const x of [-6.5, 6.5]) for (const z of [-50, -40]) { B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, yb, yb + 6.2, C.yellow, M.paint); }
-    for (const [x, z, h] of [[-8, -47.5, 2.1], [-5.8, -47.8, 1.1], [7.5, -41, 2.1], [5.5, -41.4, 1.2], [2.6, -47, 1.1], [-2.8, -42.6, 1.1], [8.3, -51, 1.3]]) kiste(x, z, 0.95, yb, h);
-    for (const [x, z] of [[-4, -45], [4, -45]]) D(x - 1, z - 0.15, x + 1, z + 0.15, yb + 5.9, yb + 6.05, [1, 0.96, 0.8], M.lamp);
-    cont(-22, -32, true, yb, [0.62, 0.2, 0.16]); cont(-24, -60, false, yb, [0.2, 0.34, 0.55]); cont(21, -56, true, yb, [0.3, 0.36, 0.24]); cont(20, -36, false, yb, [0.55, 0.5, 0.4]); cont(21, -58.6, true, yb, [0.5, 0.42, 0.28]);
-    for (const x of [60, 68]) { SK.hull(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * 3, yb, -20 + Math.sin(i * 0.628) * 3]), Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * 3, yb + 5, -20 + Math.sin(i * 0.628) * 3]), C.white, M.paint); N(x - 2.6, -22.6, x + 2.6, -17.4, yb, yb + 5, C.white, M.metal); }
-    sacks(0, -29, true, 4, yb); sacks(-15, -40, false, 3, yb); sacks(15, -48, false, 3, yb); sacks(0, -61, true, 4, yb); turm(66, -70, yb); mast(-16, -24, yb, 7); mast(16, -66, yb, 7);
+    // ---- Zone C: Depot (Halle mit offenen Toren)
+    at(-130, 30, () => {
+    bau(-12, -55, 12, -35, yc, 6.2, [0.42, 0.46, 0.44], M.metal, { s: [[0, 6, 0, 4.4], win(-8, 2.4), win(8, 2.4)], n: [[0, 6, 0, 4.4], win(-8, 2.4), win(8, 2.4)], w: [door(-45, 3)], e: [door(-45, 3)] });
+    for (const x of [-6.5, 6.5]) for (const z of [-50, -40]) { B(x - 0.2, z - 0.2, x + 0.2, z + 0.2, yc, yc + 6.2, C.yellow, M.paint); }
+    for (const [x, z, h] of [[-8, -47.5, 2.1], [-5.8, -47.8, 1.1], [7.5, -41, 2.1], [5.5, -41.4, 1.2], [2.6, -47, 1.1], [-2.8, -42.6, 1.1], [8.3, -51, 1.3]]) kiste(x, z, 0.95, yc, h);
+    for (const [x, z] of [[-4, -45], [4, -45]]) D(x - 1, z - 0.15, x + 1, z + 0.15, yc + 5.9, yc + 6.05, [1, 0.96, 0.8], M.lamp);
+    cont(-22, -32, true, yc, [0.62, 0.2, 0.16]); cont(-24, -60, false, yc, [0.2, 0.34, 0.55]); cont(21, -56, true, yc, [0.3, 0.36, 0.24]); cont(20, -36, false, yc, [0.55, 0.5, 0.4]); cont(21, -58.6, true, yc, [0.5, 0.42, 0.28]);
+    sacks(0, -29, true, 4, yc); sacks(-15, -40, false, 3, yc); sacks(15, -48, false, 3, yc); sacks(0, -61, true, 4, yc); mast(-16, -24, yc, 7); mast(16, -66, yc, 7);
+    });
 
-    // ---- Zone C: Kommandozentrale (Erdgeschoss begehbar, Funkmasten auf dem Dach)
-    bau(-11, -149, 11, -131, yc, 3.6, [0.66, 0.63, 0.55], M.concrete, { s: [door(0, 2.4), win(-6.5), win(6.5)], n: [door(5), win(-5)], w: [door(-136), win(-144)], e: [door(-144), win(-136)] });
-    B(-3.2, -141, -2.8, -131, yc, yc + 3.6, C.conc, M.plaster); B(-11, -141.2, -8.4, -140.8, yc, yc + 3.6, C.conc, M.plaster); B(-6.4, -141.2, -3.2, -140.8, yc, yc + 3.6, C.conc, M.plaster); B(4, -138.2, 11, -137.8, yc, yc + 3.6, C.conc, M.plaster);
-    for (const [a, b, c, d] of [[-9, -134.6, -5, -133.4], [0.5, -142, 3.5, -140.8], [6, -147, 9, -146]]) { B(a, b, c, d, yc, yc + 0.95, C.wood, M.wood); D((a + c) / 2 - 0.6, b + 0.3, (a + c) / 2 + 0.6, b + 0.4, yc + 1, yc + 1.6, [0.35, 0.8, 1], M.lamp); }
-    B(-5, -145, 5, -135, yc + 3.95, yc + 6.6, [0.6, 0.57, 0.5], M.concrete); D(-5.05, -144, 5.05, -136, yc + 5, yc + 6, [0.3, 0.45, 0.52], M.glass); for (const [x, h] of [[-8, 9], [8, 12]]) { D(x - 0.12, -140.1, x + 0.12, -139.9, yc + 3.9, yc + 3.9 + h, C.red, M.metal); D(x - 0.25, -140.25, x + 0.25, -139.75, yc + 3.7 + h, yc + 4.1 + h, [1, 0.2, 0.12], M.lamp); }
-    SK.hull([[-1, yc + 6.6, -141], [1, yc + 6.6, -141], [1, yc + 6.6, -139], [-1, yc + 6.6, -139]], [[-2.2, yc + 9, -142], [2.2, yc + 9, -142], [2.2, yc + 9.6, -138], [-2.2, yc + 9.6, -138]], C.white, M.metal);
-    cont(-20, -128, true, yc, C.olive); cont(21, -126, false, yc, [0.5, 0.42, 0.28]); cont(-22, -150, false, yc, [0.3, 0.36, 0.24]); cont(18, -158, true, yc, [0.34, 0.38, 0.42]);
-    sacks(-5, -124, true, 3, yc); sacks(6, -124, true, 3, yc); sacks(-15, -137, false, 3, yc); sacks(15, -146, false, 3, yc); sacks(0, -155, true, 4, yc); turm(-64, -168, yc); turm(64, -108, yc); mast(-16, -116, yc, 7); mast(18, -112, yc, 7);
-    for (const x of [-44, -30]) { bau(x - 5, -178, x + 5, -170, yc, 2.9, C.olive, M.metal, { s: [door(x), win(x - 3, 1.4), win(x + 3, 1.4)], n: [win(x)], w: [], e: [] }); } // Unterkünfte
+    // ---- Zone E: Kommandozentrale (Erdgeschoss begehbar, Funkmasten auf dem Dach)
+    at(0, -65, () => {
+    bau(-11, -149, 11, -131, ye, 3.6, [0.66, 0.63, 0.55], M.concrete, { s: [door(0, 2.4), win(-6.5), win(6.5)], n: [door(5), win(-5)], w: [door(-136), win(-144)], e: [door(-144), win(-136)] });
+    B(-3.2, -141, -2.8, -131, ye, ye + 3.6, C.conc, M.plaster); B(-11, -141.2, -8.4, -140.8, ye, ye + 3.6, C.conc, M.plaster); B(-6.4, -141.2, -3.2, -140.8, ye, ye + 3.6, C.conc, M.plaster); B(4, -138.2, 11, -137.8, ye, ye + 3.6, C.conc, M.plaster);
+    for (const [a, b, c, d] of [[-9, -134.6, -5, -133.4], [0.5, -142, 3.5, -140.8], [6, -147, 9, -146]]) { B(a, b, c, d, ye, ye + 0.95, C.wood, M.wood); D((a + c) / 2 - 0.6, b + 0.3, (a + c) / 2 + 0.6, b + 0.4, ye + 1, ye + 1.6, [0.35, 0.8, 1], M.lamp); }
+    B(-5, -145, 5, -135, ye + 3.95, ye + 6.6, [0.6, 0.57, 0.5], M.concrete); D(-5.05, -144, 5.05, -136, ye + 5, ye + 6, [0.3, 0.45, 0.52], M.glass); for (const [x, h] of [[-8, 9], [8, 12]]) { D(x - 0.12, -140.1, x + 0.12, -139.9, ye + 3.9, ye + 3.9 + h, C.red, M.metal); D(x - 0.25, -140.25, x + 0.25, -139.75, ye + 3.7 + h, ye + 4.1 + h, [1, 0.2, 0.12], M.lamp); }
+    hull([[-1, ye + 6.6, -141], [1, ye + 6.6, -141], [1, ye + 6.6, -139], [-1, ye + 6.6, -139]], [[-2.2, ye + 9, -142], [2.2, ye + 9, -142], [2.2, ye + 9.6, -138], [-2.2, ye + 9.6, -138]], C.white, M.metal);
+    cont(-20, -128, true, ye, C.olive); cont(21, -126, false, ye, [0.5, 0.42, 0.28]); cont(-22, -150, false, ye, [0.3, 0.36, 0.24]); cont(18, -158, true, ye, [0.34, 0.38, 0.42]);
+    sacks(-5, -124, true, 3, ye); sacks(6, -124, true, 3, ye); sacks(-15, -137, false, 3, ye); sacks(15, -146, false, 3, ye); sacks(0, -155, true, 4, ye); turm(-64, -168, ye); turm(64, -108, ye); mast(-16, -116, ye, 7); mast(18, -112, ye, 7);
+    for (const x of [-44, -30]) { bau(x - 5, -178, x + 5, -170, ye, 2.9, C.olive, M.metal, { s: [door(x), win(x - 3, 1.4), win(x + 3, 1.4)], n: [win(x)], w: [], e: [] }); } // Unterkünfte
+    });
 
-    // ---- Flakstellungen: Ring aus Sandsäcken, hinten offen
-    // elf Stellungen, fünf Geschütze: Wo sie stehen, lost der Host jede Runde neu aus. In leeren Stellungen steht nur der Sockel.
-    const FL = [[-34, 56, ya], [34, -28, yb], [-36, -120, yc], [20, 66, ya], [26, -168, yc], [-64, 32, ya], [66, 22, ya], [-30, -62, yb], [66, -42, yb], [30, -112, yc], [-62, -124, yc]], vehicles = [];
-    for (const [x, z, y] of FL) { D(x - 2.6, z - 2.6, x + 2.6, z + 2.6, y, y + 0.05, C.concD, M.concrete); sacks(x, z + 3, true, 4, y); sacks(x - 3, z, false, 4, y); sacks(x + 3, z, false, 4, y); B(x - 0.38, z - 0.38, x + 0.38, z + 0.38, y, y + 0.95, C.dark, M.metal); if (vehicles.length < 5) vehicles.push({ k: 'flak', p: [x, z], y, yaw: Math.PI, team: 1 }); }
+    // ---- Zone B: Hafen (Lagerhaus, Kran, Kai mit Booten, Tanks)
+    at(140, 140, () => {
+      bau(-10, -24, 12, -12, yb, 4.6, [0.5, 0.33, 0.27], M.brick || M.concrete, { s: [[-4, 4, 0, 3.4], win(5, 2.4)], n: [door(6, 2.2), win(-4)], w: [door(-18, 2.2)], e: [win(-18, 2.4)] });
+      kiste(-6, -20, 1, yb, 2); kiste(2, -15, 0.9, yb, 1.2); kiste(8, -21, 0.9, yb, 1.9);
+      cont(-9, 3, false, yb, [0.2, 0.34, 0.55]); cont(-6, 3, false, yb, [0.62, 0.2, 0.16]); cont(9, -3, true, yb, [0.55, 0.5, 0.4]); cont(10, 7, false, yb, [0.3, 0.36, 0.24]); cont(-3, 15, true, yb, [0.34, 0.38, 0.42]); cont(16, 14, true, yb, [0.62, 0.2, 0.16]); cont(-26, 10, false, yb, [0.5, 0.42, 0.28]); cont(-26, -8, true, yb, [0.2, 0.34, 0.55]);
+      sacks(0, -6, true, 4, yb); sacks(-13, 8, false, 3, yb); sacks(3, 9, true, 3, yb); kiste(4, 1, 0.8, yb, 1.3); kiste(-1, 4, 0.7, yb, 1.1); mast(-18, -4, yb, 7); mast(22, 2, yb, 7);
+      for (const x of [26, 35]) { hull(Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * 3.4, yb, -26 + Math.sin(i * 0.628) * 3.4]), Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * 3.4, yb + 5.5, -26 + Math.sin(i * 0.628) * 3.4]), C.white, M.paint); N(x - 3, -29, x + 3, -23, yb, yb + 5.5, C.white, M.metal); }
+      B(-36, 44, 46, 56, -7, yb + 0.05, C.conc, M.concrete); for (const x of [-20, 24]) B(x - 2.5, 56, x + 2.5, 84, 1.2, 1.7, C.wood, M.wood); for (let x = -34; x < 46; x += 8) B(x - 0.25, 55.2, x + 0.25, 55.7, yb + 0.05, yb + 0.6, C.dark, M.metal);
+      for (const [x, z, w, l, c] of [[-13, 70, 2.3, 7, [0.16, 0.3, 0.42]], [32, 69, 2.6, 8, [0.5, 0.2, 0.16]]]) { hull([[x - w * 0.6, -1.4, z - l], [x + w * 0.6, -1.4, z - l], [x + w * 0.6, -1.4, z + l * 0.6], [x, -1.4, z + l * 0.9], [x - w * 0.6, -1.4, z + l * 0.6]], [[x - w, 0.9, z - l], [x + w, 0.9, z - l], [x + w, 0.9, z + l * 0.6], [x, 1.2, z + l * 1.1], [x - w, 0.9, z + l * 0.6]], c, M.paint, C.wood); N(x - w, z - l, x + w, z + l * 0.7, -1.4, 0.9, c, M.metal); B(x - w * 0.6, z - l * 0.7, x + w * 0.6, z - l * 0.1, 0.9, 3.2, C.white, M.paint); D(x - w * 0.62, z - l * 0.12, x + w * 0.62, z - l * 0.08, 1.9, 2.8, [0.3, 0.45, 0.52], M.glass); D(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0.9, 6, C.metal, M.metal); }
+      for (const a of [-3, 3]) for (const b of [36, 42]) B(a - 0.35, b - 0.35, a + 0.35, b + 0.35, yb, yb + 11, C.yellow, M.paint); B(-4, 35, 4, 43, yb + 11, yb + 13.5, C.yellow, M.paint); beam([0, yb + 13, 36], [0, yb + 16, 66], 0.7, C.yellow, M.paint); beam([0, yb + 15.3, 62], [0, yb + 6, 62], 0.1, C.dark, M.metal);
+    });
+    // ---- Zone D: Steinbruch (Brecherhaus, Förderband, Schotterhalden, Kipplaster)
+    at(115, -70, () => {
+      bau(-8, -10, 6, 4, yd, 5, C.rust, M.metal, { s: [[-1, 5, 0, 3.6]], n: [door(3, 2.2), win(-4)], w: [door(-3, 2.2)], e: [[-3, 4, 0, 3.2]] });
+      kiste(-5, -7, 0.9, yd, 1.9); kiste(3.5, 1.5, 0.8, yd, 1.2); beam([6, yd + 4.6, -6], [22, yd + 9, -16], 1.1, C.metal, M.metal); for (const k of [0.35, 0.8]) beam([6 + 16 * k, yd - 0.5, -6 - 10 * k], [6 + 16 * k, yd + 4.6 + 4.4 * k, -6 - 10 * k], 0.35, C.metal, M.metal);
+      for (const [x, z, r, h] of [[23, -17, 6.5, 4.8], [-24, 14, 5.5, 3.6], [-22, -17, 4.5, 3], [20, 17, 4.2, 2.8]]) { SK.spitz ? SK.spitz(x + ox, z + oz, r, yd - 0.1, h, C.grav, M.sand, 9) : 0; for (let i = 0; i < 4; i++) { const q = r * (0.86 - i * 0.22); N(x - q * 0.8, z - q * 0.8, x + q * 0.8, z + q * 0.8, yd, yd + h * (i + 1) * 0.22, C.grav, M.sand); } }
+      B(-15, 7, -9, 10, yd + 0.9, yd + 1.3, C.dark, M.metal); B(-11.2, 7, -9, 10, yd + 1.3, yd + 3.1, C.yellow, M.paint); B(-15, 7, -11.5, 10, yd + 1.3, yd + 2.6, C.yellow, M.paint); for (const x of [-14, -10.2]) for (const z of [7.1, 9.9]) B(x - 0.75, z - 0.3, x + 0.75, z + 0.3, yd, yd + 1.5, C.dark, M.metal);
+      sacks(1, 9, true, 4, yd); sacks(12, 1, false, 3, yd); sacks(-13, -2, false, 3, yd); cont(14, -3, false, yd, [0.5, 0.42, 0.28]); cont(4, 15, true, yd, C.olive); cont(-6, -17, true, yd, [0.34, 0.38, 0.42]); mast(-17, 3, yd, 7); mast(12, 10, yd, 7); kiste(-3, 12, 0.8, yd, 1.3);
+    });
+    // ---- zwei Feldlager der Angreifer am Strand: Zelte, Funkmast, Kisten
+    const CAMP = [[-150, 170, 2, 'Lager West'], [55, 170, 2, 'Lager Ost']];
+    for (const [x, z, y] of CAMP) at(x, z, () => {
+      for (const [a, b] of [[-9, 4], [8, 7]]) { const c = [0.33, 0.37, 0.27]; hull([[a - 3.2, y, b - 2.6], [a + 3.2, y, b - 2.6], [a + 3.2, y, b + 2.6], [a - 3.2, y, b + 2.6]], [[a - 3.2, y + 2.7, b - 0.1], [a + 3.2, y + 2.7, b - 0.1], [a + 3.2, y + 2.7, b + 0.1], [a - 3.2, y + 2.7, b + 0.1]], c, M.cloth || M.sand); N(a - 3.1, b - 1.7, a + 3.1, b + 1.7, y, y + 1.2, c, M.sand); N(a - 3.1, b - 0.8, a + 3.1, b + 0.8, y + 1.2, y + 2.3, c, M.sand); }
+      B(-0.9, -0.9, 0.9, 0.9, y, y + 1.1, C.olive, M.metal); D(-0.1, -0.1, 0.1, 0.1, y + 1.1, y + 9, C.metal, M.metal); D(-1, -0.05, 1, 0.05, y + 7.6, y + 7.75, C.metal, M.metal); D(-0.2, -0.2, 0.2, 0.2, y + 8.9, y + 9.2, [0.3, 0.55, 1], M.lamp);
+      sacks(-4, -7, true, 4, y); sacks(5, -7, true, 3, y); sacks(-10.5, -4, false, 3, y); sacks(11, -2, false, 3, y); kiste(3.5, 2.5, 0.8, y, 1.4); kiste(-3.5, 1, 0.7, y, 1.1); kiste(3.2, 4.2, 0.6, y, 1);
+    });
+    // ---- Brücken über die Schluchten (für Spieler: guter Blick in die Tiefe)
+    for (const [x, z, y] of BRIDGE) { B(x - 19, z - 2, x + 19, z + 2, y - 0.45, y + 0.06, C.wood, M.wood); for (const s of [-1, 1]) { B(x - 19, z + s * 1.95 - 0.06, x + 19, z + s * 1.95 + 0.06, y + 0.95, y + 1.05, C.wood, M.wood); N(x - 19, z + s * 1.95 - 0.06, x + 19, z + s * 1.95 + 0.06, y, y + 1, C.wood, M.wood); for (let i = -18; i <= 18; i += 3) D(x + i - 0.07, z + s * 1.95 - 0.07, x + i + 0.07, z + s * 1.95 + 0.07, y, y + 1, dk(C.wood, 0.8), M.wood); for (const k of [-5, 5]) SK.beam([x + k, H(x + k, z) - 1, z + s * 1.5], [x + k * 1.7, y - 0.4, z + s * 1.5], 0.35, dk(C.wood, 0.75), M.wood); } }
 
-    // Absetzstellen neben den Landeplätzen
-    const FELD = [['Strand West', -44, 1.5, 90], ['Strand Ost', 50, 1.5, 91], ['Westhang', -56, 5.5, 3], ['Osthang', 58, 5.5, 1], ['Feld Ost', 54, yb, -66], ['Feld West', -52, yc, -104], ['Feld Nordwest', -58, yc, -147]].map(q => ({ n: q[0], p: [q[1], q[2], q[3]], p2: [q[1], q[3]] }));
+    // ---- Flakstellungen: Ring aus Sandsäcken, hinten offen. Wo die acht Geschütze stehen, lost der Host jede Runde neu aus.
+    for (const [x, z, y] of FL) { D(x - 2.6, z - 2.6, x + 2.6, z + 2.6, y, y + 0.05, C.concD, M.concrete); sacks(x, z + 3, true, 4, y); sacks(x - 3, z, false, 4, y); sacks(x + 3, z, false, 4, y); B(x - 0.38, z - 0.38, x + 0.38, z + 0.38, y, y + 0.95, C.dark, M.metal); if (vehicles.length < 8) vehicles.push({ k: 'flak', p: [x, z], y, yaw: Math.PI, team: 1 }); }
 
-    // ---- verstreute Deckung zwischen den Zonen, Bäume und Felsen
-    const frei = (x, z, e) => pads.concat(FELD.map(q => q.p2)).every(q => Math.max(Math.abs(x - q[0]), Math.abs(z - q[1])) > 15 + e) && FL.every(q => Math.hypot(x - q[0], z - q[1]) > 7 + e) && [45, -45, -140].every(q => Math.hypot(x, z - q) > 25 + e);
-    for (let i = 0, n = 0; i < 400 && n < 44; i++) { const x = rr(-70, 70), z = rr(-185, 74); if (!frei(x, z, 0) || Math.abs(x) < 3.5) continue; const y = H(x, z) - 0.15, t = R(); if (t < 0.45) SK.fels(x, z, rr(0.9, 1.8), rr(0.9, 1.7), rr(1.1, 1.9), y, [0.5, 0.48, 0.44]); else if (t < 0.75) sacks(x, z, R() < 0.5, 3, y); else kiste(x, z, 0.8, y, 1.5); n++; }
-    for (let i = 0, n = 0; i < 1500 && n < 170; i++) { const x = rr(-HX + 4, HX - 4), z = rr(-HZ + 4, 74), y = H(x, z); if (y < 2.5 || y > 38 || (Math.abs(x) < 78 && z > -192) || nz(x * 0.35, z * 0.35) < -0.15) continue; SK.tanne(x, z, rr(7, 11), y, [0.17, 0.31, 0.17], null, { l: 2, w: 0.3 }); N(x - 0.3, z - 0.3, x + 0.3, z + 0.3, y - 1, y + 5, C.wood, M.wood); n++; }
-    for (let i = 0, n = 0; i < 300 && n < 16; i++) { const x = rr(-74, 74), z = rr(-180, 72); if (!frei(x, z, 4) || Math.abs(x) < 30) continue; const y = H(x, z); SK.tanne(x, z, rr(6, 8), y, [0.19, 0.34, 0.18], null, { l: 2, w: 0.3 }); B(x - 0.25, z - 0.25, x + 0.25, z + 0.25, y - 1, y + 4, C.wood, M.wood); n++; }
+    // ---- verstreute Deckung, Bäume und Felsen
+    const LZP = pads.map(q => [q[0], q[1]]).concat(FELD.map(q => [q.p[0], q.p[2]])), frei = (x, z, e) => LZP.every(q => Math.max(Math.abs(x - q[0]), Math.abs(z - q[1])) > 15 + e) && FL.every(q => Math.hypot(x - q[0], z - q[1]) > 7 + e) && ZP.every(q => Math.hypot(x - q[0], z - q[1]) > 27 + e) && CAMP.every(q => Math.hypot(x - q[0], z - q[1]) > 22 + e) && BRIDGE.every(q => Math.abs(z - q[1]) > 5 || Math.abs(x - q[0]) > 26);
+    const flach = (x, z) => Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) < 1.6 && Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 1.6;
+    for (let i = 0, n = 0; i < 1600 && n < 190; i++) { const x = rr(-205, 205), z = rr(-265, 180), [d, k] = wegD(x, z); if (!frei(x, z, 0) || !flach(x, z) || (d < 1 && (k ? d < -4 : 1))) continue; const y = H(x, z) - 0.15, t = R(); if (t < 0.55) SK.fels(x, z, rr(0.9, 2), rr(0.9, 1.9), rr(1.1, 2.2), y, [0.5, 0.46, 0.4]); else if (t < 0.8) sacks(x, z, R() < 0.5, 3, y); else kiste(x, z, 0.8, y, 1.5); n++; }
+    const tanne = (x, z, h) => { const y = H(x, z); SK.tanne(x, z, h, y, [0.17, 0.31, 0.17], null, { l: 2, w: 0.3 }); B(x - 0.25, z - 0.25, x + 0.25, z + 0.25, y - 1, y + 4, C.wood, M.wood); };
+    for (let i = 0, n = 0; i < 1500 && n < 120; i++) { const x = rr(-212, 212), z = rr(-272, 176); if (!frei(x, z, 4) || nz(x * 0.3, z * 0.3) < 0.1 || wegD(x, z)[0] < 8 || !flach(x, z) || H(x, z) < 8.5) continue; tanne(x, z, rr(6, 10)); n++; }
+    for (let i = 0, n = 0; i < 900 && n < 110; i++) { const x = rr(-HX + 4, HX - 4), z = rr(-330, 160), y = H(x, z); if (y < 6 || y > 52 || (Math.abs(x) < 218 && z > -280)) continue; tanne(x, z, rr(7, 11)); n++; }
 
-    // ---- Landungsschiff „Seeadler“: Flugdeck längs der Küste, Aufbau hinten rechts
-    const sz = 205, dy = 12, sx0 = -58, sx1 = 58;
+    // ---- Landungsschiff „Seeadler“: Flugdeck mit zwei Startplätzen längs der Küste, Aufbau hinten rechts
+    const sz = 325, dy = 12, sx0 = -96, sx1 = 58, SP = [-14, -56];
     SK.hull([[sx0 + 8, -7, sz - 9], [sx1 - 12, -7, sz - 9], [sx1 - 2, -7, sz], [sx1 - 12, -7, sz + 9], [sx0 + 8, -7, sz + 9]], [[sx0, dy - 0.02, sz - 18], [sx1 - 8, dy - 0.02, sz - 18], [sx1 + 8, dy - 0.02, sz], [sx1 - 8, dy - 0.02, sz + 18], [sx0, dy - 0.02, sz + 18]], C.hull, M.metal, C.deck);
     N(sx0 + 3, sz - 14, sx1 - 8, sz + 14, -7, dy - 1, C.hull, M.metal); B(sx0, sz - 18, sx1 - 8, sz + 18, dy - 1, dy, C.deck, M.metal);
-    pad(-12, sz, dy, 13, C.deck);
+    for (const x of SP) pad(x, sz, dy, 13, C.deck);
     for (let x = sx0 + 2; x < 36; x += 6) D(x, sz - 16.3, x + 3, sz - 16, dy, dy + 0.02, C.yellow, M.paint);
     for (const s of [-1, 1]) { B(sx0, sz + s * 17.9 - 0.06, sx1 - 8, sz + s * 17.9 + 0.06, dy + 0.9, dy + 1.0, C.white, M.metal); for (let x = sx0; x <= sx1 - 8; x += 5) B(x - 0.06, sz + s * 17.9 - 0.06, x + 0.06, sz + s * 17.9 + 0.06, dy, dy + 1, C.white, M.metal); K.hide(true); B(sx0, sz + s * 17.9 - 0.1, sx1 - 8, sz + s * 17.9 + 0.1, dy, dy + 1, C.white, M.metal); K.hide(false); }
     B(32, sz + 5, 46, sz + 15, dy, dy + 9, C.hull, M.metal); B(30.5, sz + 3.5, 46, sz + 16, dy + 9, dy + 12.5, C.hull, M.metal); D(30.4, sz + 4.5, 30.5, sz + 15, dy + 10.2, dy + 11.8, [0.3, 0.5, 0.58], M.glass); D(31, sz + 3.4, 45, sz + 3.5, dy + 10.2, dy + 11.8, [0.3, 0.5, 0.58], M.glass); B(36, sz + 8, 41, sz + 12, dy + 12.5, dy + 17, dk(C.hull, 0.8), M.metal); D(38.3, sz + 9.8, 38.7, sz + 10.2, dy + 17, dy + 25, C.metal, M.metal); D(35.5, sz + 9.85, 41.5, sz + 10.15, dy + 20, dy + 20.3, C.metal, M.metal); D(38.1, sz + 9.6, 38.9, sz + 10.4, dy + 24.8, dy + 25.4, [1, 0.2, 0.12], M.lamp);
-    cont(-50, sz + 12, true, dy, C.olive); cont(-50, sz - 12, true, dy, [0.5, 0.42, 0.28]); kiste(27, sz - 9, 0.9, dy, 1.6); kiste(29.2, sz - 9.4, 0.7, dy, 1.2); kiste(24, sz + 15.5, 0.7, dy, 1.2);
-    D(-900, 60, 900, 1100, -8, SEA, C.water, M.glass);
+    cont(-90, sz - 12, true, dy, C.olive); cont(-82, sz - 12, true, dy, [0.5, 0.42, 0.28]); kiste(27, sz - 9, 0.9, dy, 1.6); kiste(29.2, sz - 9.4, 0.7, dy, 1.2); kiste(24, sz + 15.5, 0.7, dy, 1.2);
+    D(-1100, 150, 1100, 1300, -8, SEA, C.water, M.glass);
     const W = (x0, z0, x1, z1) => { const b = mk(x0, z0, x1, z1, -12, 150, [0, 0, 0], 0); b.inv = 1; b.rand = 1; boxes.push(b); };
     W(-HX - 1, -HZ - 1, HX + 1, -HZ); W(-HX - 1, HZ, HX + 1, HZ + 1); W(-HX - 1, -HZ, -HX, HZ); W(HX, -HZ, HX + 1, HZ);
 
-    vehicles.push({ k: 'v22', p: [-12, sz], y: dy + 0.06, yaw: 0, team: 0 }); const par = vehicles.length; for (let g = 0; g < 2; g++) vehicles.push({ k: 'mini', p: [-12, sz], y: dy + 0.06, yaw: 0, team: 0, par, gi: g });
-    const spawns = [], sp = (l, tag) => l.forEach(([x, z]) => spawns.push([x, H(x, z) + 20, z, tag]));
-    for (const x of [10, 13.5, 17, 20.5]) for (const z of [sz + 9, sz + 13]) spawns.push([x, 30, z, 'a']);
-    sp([[-22, -14], [-14, -11], [14, -11], [24, -14], [-30, -12], [32, -8], [-62, 46], [70, 62], [-52, 24]], 'd0'); sp([[-24, -98], [-13, -102], [12, -103], [24, -99], [-8, -106], [33, -97], [-68, -62], [70, -58]], 'd1'); sp([[-22, -182], [-10, -180], [8, -182], [16, -181], [-6, -184], [2, -178]], 'd2');
-    sp([[41, 63], [45, 65], [50, 65], [55, 63], [38, 66]], 'f0'); sp([[-55, -28], [-50, -26], [-45, -26], [-41, -28], [-58, -25]], 'f1'); sp([[41, -121], [45, -119], [50, -119], [55, -121], [37, -122]], 'f2');
-    const lz = [{ n: 'Schiff', k: 'S', p: [-12, dy, sz], r: 20, wait: [-12, 222] }, { n: 'Landeplatz A', k: 'A', p: [48, ya, 45], r: 20, wait: [48, 64] }, { n: 'Landeplatz B', k: 'B', p: [-48, yb, -45], r: 20, wait: [-48, -26] }, { n: 'Landeplatz C', k: 'C', p: [48, yc, -140], r: 20, wait: [48, -121] }];
+    for (const x of SP) { vehicles.push({ k: 'v22', p: [x, sz], y: dy + 0.06, yaw: 0, team: 0 }); const par = vehicles.length; for (let g = 0; g < 2; g++) vehicles.push({ k: 'mini', p: [x, sz], y: dy + 0.06, yaw: 0, team: 0, par, gi: g }); }
+    for (const [x, z, yaw, team] of [[-34, -212, Math.PI, 1], [-150, -44, Math.PI, 1], [98, -84, Math.PI, 1], [-136, 160, 0, 0], [68, 160, 0, 0]]) vehicles.push({ k: 'mquad', p: [x, z], yaw, team });
+    // ---- Spawns: a = Schiff, c5/c6 = Feldlager, d0-d4 = Verteidiger bei Zone, f0-f4 = Angreifer am Landeplatz einer eroberten Zone
+    const spawns = []; for (const x of [10, 13.5, 17, 20.5]) for (const z of [sz + 9, sz + 13]) spawns.push([x, 30, z, 'a']); for (const x of [-90, -86.5, -83, -79.5]) for (const z of [sz + 9, sz + 13]) spawns.push([x, 30, z, 'a']);
+    const ring = (x, z, r0, r1, n, tag, y, hi) => { for (let i = 0, k = 0; i < 300 && k < n; i++) { const a = rr(0, 6.283), r = rr(r0, r1), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = H(px, pz); if (Math.abs(h - y) > hi || !flach(px, pz) || boxes.some(b => px > b.x0 - 1 && px < b.x1 + 1 && pz > b.z0 - 1 && pz < b.z1 + 1 && b.y1 > h + 0.2 && b.y0 < h + 3)) continue; spawns.push([px, h + 2.5, pz, tag]); k++; } };
+    ZP.forEach(([x, z, y], i) => { ring(x, z, 28, 46, 12, 'd' + i, y, 2.5); ring(pads[i][0], pads[i][1], 15, 22, 6, 'f' + i, y, 2.5); }); CAMP.forEach(([x, z, y], i) => ring(x, z + 4, 9, 20, 8, 'c' + (5 + i), y, 1));
+    const lz = [{ n: 'Schiff', k: 'S', p: [-14, dy, sz], r: 20, wait: [-14, sz + 17] }];
     return {
-      HX, HZ, spawns, items: [[0, ya + 3, 28], [-20, 20, 60], [0, yb + 3, -52], [26, 25, -46], [-9, yc + 3, -146], [16, 30, -134]], big: true, vehicles, ceil: 125,
-      point: [0, ya, 45, 13], points: [[0, ya, 45, 13, 'Küstenbatterie', 'A'], [0, yb, -45, 13, 'Depot', 'B'], [0, yc, -140, 14, 'Kommandozentrale', 'C']],
-      flug: { sea: SEA, lz, targets: [] }, nav: { x0: -86, z0: -196, x1: 86, z1: 108 },
-      luft: { ship: [-12, dy, sz], pads, flak: FL.map(q => [q[0], q[2], q[1]]), lz: pads.map((q, i) => ({ n: 'Landeplatz ' + 'ABC'[i], p: [q[0], q[2], q[1]], pad: i })).concat(FELD.map(q => ({ n: q.n, p: q.p }))) },
-      terrain: { x0: -HX - 90, z0: -HZ - 90, x1: HX + 90, z1: HZ + 30, cs: 4, h: H, paint },
+      HX, HZ, spawns, items: [[-22, ya + 3, 95], [140, yb + 3, 122], [-130, yc + 3, -22], [112, yd + 3, -73], [-9, ye + 3, -211], [-16, 10, 20], [-190, 10, -40], [168, 9, 12], [3, 21, 45], [60, 30, -125]], big: true, vehicles, ceil: 125,
+      point: [ZP[0][0], ya, ZP[0][1], 14], points: ZP.map((q, i) => [q[0], q[2], q[1], 14, q[3], 'ABCDE'[i]]).concat(CAMP.map((q, i) => [q[0], q[2], q[1], 11, q[3], '12'[i]])),
+      flug: { sea: SEA, lz, targets: [] }, nav: { x0: -222, z0: -290, x1: 222, z1: 200, cell: 1 },
+      luft: { n: 5, ship: [-14, dy, sz], pads, flak: FL.map(q => [q[0], q[2], q[1]]), lz: pads.map((q, i) => ({ n: 'Landeplatz ' + 'ABCDE'[i], p: [q[0], q[2], q[1]], pad: i })).concat(FELD) },
+      terrain: { x0: -HX - 90, z0: -HZ - 60, x1: HX + 90, z1: 250, cs: 4, h: H, paint },
       env: { sun: [-0.55, 0.5, 0.42], sunCol: [3.1, 2.7, 2.2], ambT: [0.36, 0.41, 0.52], ambB: [0.25, 0.23, 0.2], fog: [0.76, 0.79, 0.84], fogD: 0.0022, skyZ: [0.24, 0.42, 0.74], skyH: [0.86, 0.84, 0.82], sunC: [1, 0.9, 0.72], clouds: 0.6 }
     };
   }
@@ -6468,7 +6530,7 @@
     berg:   { n: 'Bergstation', d: 'Verschneites Bergdorf mit Talstation, Gasthof, Eisplatz und Piste – drei Wege, zwei Bombenplätze', build: buildBerg },
     tempel: { n: 'Dschungeltempel', d: 'Überwucherte Ruinenstadt mit Stufenpyramide, Tunneln, Bächen und Wasserfällen – kompakt, viel Nahkampf', build: buildTempel },
     flug:   { n: 'Fliegerhorst', d: 'Übungsgelände für den V-22 Osprey: Stützpunkt, vier Landezonen, Schießplatz und Bucht', build: buildFlug, hidden: true },
-    insel:  { n: 'Nordkap', d: 'Küstenstützpunkt in drei Zonen mit Flak, davor ein Landungsschiff mit Osprey (Luftangriff)', build: buildInsel, hidden: true },
+    insel:  { n: 'Nordkap', d: 'Große Küste mit fünf Zonen, Schluchten, Hafen und Steinbruch, davor ein Landungsschiff mit zwei Ospreys (Luftangriff)', build: buildInsel, hidden: true },
     range:  { n: 'Schießstand', d: 'Übungsplatz mit Zielscheiben', build: buildRange, hidden: true },
     tanke:  { n: 'Tankstelle', d: 'Verlassene Tankstelle in der Dämmerung (Zombies)', build: buildTanke, hidden: true },
     cqb1:   { n: 'Häuserkampf 1: Vorstadthaus', d: 'Leicht · Einfamilienhaus, geführt vom Vorgarten bis zum Balkon', build: buildCqb1, hidden: true, cqb: true },
