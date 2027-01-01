@@ -2367,6 +2367,7 @@ function vehCam() {
   if (kind === 'ride') return null;
   if (fly(v)) return craftCam(v);
   if (v.par) { const k = clamp((-0.4 - me.pitch + (v.gi ? v.po.roll : -v.po.roll)) / 0.5, 0, 1); return { eye: M.pt(turretM(v), 0, lerp(0.27, 0.34, k), lerp(0.72, 0.34, k)), yaw: me.yaw, pitch: me.pitch }; } // steil nach unten: Kopf durchs Fenster, sonst ist der Rahmen im Bild
+  if (v.k === 'flak') return { eye: M.pt(turretM(v), 0, 0.5, 0.6), yaw: me.yaw, pitch: me.pitch }; // über die Rohre hinweg, damit das Ziel frei bleibt
   if (vT(v).fixed) return { eye: M.pt(turretM(v), 0, 0.27, 0.72), yaw: me.yaw, pitch: me.pitch }; // Ich-Ansicht über das Minigun
   let yaw, pitch, tg, dist;
   if (kind === 'drive') { yaw = v.yaw + me.vcam; pitch = me.pitch; tg = [v.p[0], v.p[1] + 1.75, v.p[2]]; dist = 5.4; }
@@ -5436,7 +5437,7 @@ function luftMarks() { // Markierungen: Zone, Landeplätze, Flak, Osprey
   if (!(a && c)) L.push([P[0], P[1] + 7, P[2], 'Zone ' + P[5], cpPt(LF.z).n[0] && cpPt(LF.z).n[1] ? '#ffd36b' : a ? '#ffb52e' : '#ff8a7a', 1]);
   if (a && c && !c.dead) for (const z of MAP.luft.lz[LF.z]) L.push([z.p[0], z.p[1] + 9, z.p[2], z.n, z.hot ? '#ffb52e' : '#7dff9a', z.hot ? 0 : 1]);
   if (a && !c) for (const q of crafts()) if (!q.dead && far(q.p) > 14) L.push([q.p[0], q.p[1] + 8.5, q.p[2], 'Osprey', '#cfe3ff', me.p[2] > MAP.luft.ship[2] - 30 && me.p[1] > MAP.luft.ship[1] - 3 ? 1 : 0]);
-  if (!a && v && v.k === 'flak') for (const q of crafts()) if (!q.dead && q.p[2] < MAP.luft.ship[2] - 20) L.push([q.p[0], q.p[1] + 7, q.p[2], 'Osprey', '#8fc1ff', 1]);
+  if (!a && v && v.k === 'flak') for (const q of crafts()) if (!q.dead && q.p[2] < MAP.luft.ship[2] - 20) L.push([q.p[0], q.p[1] + 8 + far(q.p) * 0.09, q.p[2], 'Osprey', '#8fc1ff', 1]);
   for (const f of luftFlaks()) if (!f.dead && MAP.luft.flak[f.id - 1] >= LF.z && (a ? far(f.p) < 260 : !f.seat[1] && far(f.p) < 70 && !v)) L.push([f.p[0], f.p[1] + 3.4, f.p[2], a ? flakName(f) : 'Flak frei', a ? '#ff8a7a' : '#ddd', 0, far(f.p)]);
   return L;
 }
@@ -5457,7 +5458,7 @@ function drawFlak(v, t) {
     if (on && t - (v.fireT || -9) < 0.04) drawPrim(M.box(T2, s * 0.3, 0, -2.95, 0.4, 0.4, 0.7, TMP), PRIM.sph, [1, 0.8, 0.4], 1, 0);
   }
   P(0, -0.36, -0.5, 0.82, 0.22, 0.04, ol); // Schild unten, in der Mitte frei für die Sicht
-  if (!burnt) { R(0, 0.2, -0.46, 0.02, 0.16, 0.02, met); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; for (const q of [0.1, 0.055]) drawPrim(limbM(M.pt(T2, Math.cos(a) * q, 0.34 + Math.sin(a) * q, -0.46), M.pt(T2, Math.cos(b) * q, 0.34 + Math.sin(b) * q, -0.46), 0.006), PRIM.cyl, dark, 0, 14); } }
+  if (!burnt) { R(0, 0.1, -0.46, 0.02, 0.6, 0.02, met); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; for (const q of [0.1]) drawPrim(limbM(M.pt(T2, Math.cos(a) * q, 0.5 + Math.sin(a) * q, -0.46), M.pt(T2, Math.cos(b) * q, 0.5 + Math.sin(b) * q, -0.46), 0.006), PRIM.cyl, dark, 0, 14); } }
   else if (Math.random() < 0.2) parts.push({ p: [v.p[0] + rnd(-0.4, 0.4), v.p[1] + 1.2, v.p[2] + rnd(-0.4, 0.4)], v: [rnd(-0.3, 0.3), rnd(1.4, 2.6), rnd(-0.3, 0.3)], life: rnd(1.5, 3), max: 3, s0: 0.4, s1: 2, c: [0.12, 0.11, 0.1], a: 0.5, soft: 0.3, g: -0.3 });
 }
 Object.assign(NET, {
