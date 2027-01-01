@@ -305,11 +305,11 @@ Der CS-Modus: **Angreifer** (starten im Osten) legen die Bombe auf **Platz A ode
 - **Seitenwechsel** nach 6 Runden (Geld und Waffen werden zurückgesetzt), wer zuerst **7 Runden** gewinnt, gewinnt das Spiel.
 - Bots kaufen selbst ein, tragen und legen die Bombe und entschärfen sie.
 
-#### Luftangriff (Karte „Nordkap“)
+#### Luftangriff (Karte „Kraterinseln“)
 
 **Luftangriff** im Menü startet sofort allein gegen Bots; in der Lobby geht der Modus auch mit Freunden (bis zu 24 Menschen). 23 Angreifer (Blau) treten gegen 17 Verteidiger (Rot) an, freie Plätze füllen Bots auf.
 
-- **Karte:** rund 440 × 490 m spielbares Land. Drei Schluchten führen von der Küste ins Innere, dazu gibt es Hochwege, drei Brücken und drei Strände.
+- **Karte:** eine Inselkette von rund 530 × 530 m um eine flache Lagune. Jede Zone hat ihre eigene Insel: das Kap mit Steilküste, der flache Hafen, das Hochland mit dem Depot, der Steinbruch zwischen Felswänden und die Kommandozentrale neben dem Vulkan. Sandbänke verbinden die Inseln, drei Schluchten führen hinauf. Durch das Wasser waten Menschen langsam und ohne Deckung, Bots bleiben auf den Sandbänken.
 - **Zonen:** A Küstenbatterie, B Hafen, C Depot, D Steinbruch, E Kommandozentrale. Alle sind von Anfang an offen. Blau gewinnt, sobald es vier der fünf gleichzeitig hält, Rot, wenn die Zeit abläuft. Rot kann Zonen zurückholen. Die erste Eroberung jeder Zone bringt mehr Zeit, ihre Flak fällt aus, und ihr Landeplatz gehört Blau, solange es die Zone hält.
 - **Wege hinein:** mit einem der zwei Ospreys vom Schiff zu 15 Absetzstellen, oder zu Fuß und mit dem Militär-Quad aus den zwei Feldlagern am Strand. Landet ein Osprey auf einem eroberten Landeplatz, steigt dort der Nachschub: So viele Angreifer spawnen dann vorne.
 - **Gegenstoß:** Rot kann die Feldlager erobern. Blau verliert dann den Einstieg dort, 25 Sekunden und die Hälfte des Nachschubs, bis es das Lager zurückholt. Hält Rot alle Zonen und beide Lager, gewinnt es sofort. Bot-Trupps ziehen von Zeit zu Zeit los, drei Militär-Quads mit MG stehen bereit.

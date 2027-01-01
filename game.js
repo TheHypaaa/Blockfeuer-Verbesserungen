@@ -3724,6 +3724,7 @@ function walkMe(t, dt) {
   if (walking) sp *= 0.52;
   if (me.sprint) sp *= 1.32;
   if (me.crouch) sp *= 0.42;
+  if (MAP.luft && me.onGround && me.p[1] < MAP.flug.sea - 0.45) sp *= 0.62; // Waten durch die Lagune
   sp *= (1 - 0.32 * me.ads) * (1 - 0.25 * (me.draw || 0));
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
   let wx = 0, wz = 0;
@@ -5424,7 +5425,7 @@ function renderRoles() {
 }
 function luftTeamMsg() {
   const mine = players.get(myId); if (!mine) return;
-  announce(mine.team ? 'Verteidiger' : 'Angreifer', mine.team ? 'Haltet die Zonen, holt die Ospreys vom Himmel und überfallt die Lager am Strand' : 'Haltet vier der fünf Zonen gleichzeitig, mit dem Osprey oder durch die Schluchten', 3.4);
+  announce(mine.team ? 'Verteidiger' : 'Angreifer', mine.team ? 'Haltet die Zonen, holt die Ospreys vom Himmel und überfallt die Lager am Strand' : 'Haltet vier der fünf Zonen gleichzeitig, mit dem Osprey oder über die Sandbänke', 3.4);
 }
 function luftTop(mine, t) {
   craftClasses(); setDisp('rangehud', 'none');
@@ -6984,8 +6985,8 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
   { t: 'Neuer Modus „Luftangriff“', d: '01.01.2027', items: [
-    ['n', 'Im Menü „Luftangriff“ (oder in der Lobby mit Freunden): Blau fliegt mit dem V-22 Osprey vom Schiff aus an, setzt Trupps ab und gewinnt, sobald es vier der fünf Zonen von Nordkap gleichzeitig hält. Die Reihenfolge ist frei, und Rot kann Zonen zurückholen. Jede eroberte Zone wird zum Landeplatz für Nachschub.'],
-    ['n', 'Nordkap ist eine große Küste mit Hafen, Steinbruch, drei Schluchten und Brücken. Blau kommt mit zwei Ospreys, zu Fuß oder mit dem Quad von zwei Lagern am Strand. Rot kann diese Lager überfallen und Blau so Zeit und Nachschub nehmen.'],
+    ['n', 'Im Menü „Luftangriff“ (oder in der Lobby mit Freunden): Blau fliegt mit dem V-22 Osprey vom Schiff aus an, setzt Trupps ab und gewinnt, sobald es vier der fünf Zonen der Kraterinseln gleichzeitig hält. Die Reihenfolge ist frei, und Rot kann Zonen zurückholen. Jede eroberte Zone wird zum Landeplatz für Nachschub.'],
+    ['n', 'Die Kraterinseln liegen um eine flache Lagune: Vulkan, Steilklippen, Schluchten, Hafen und Steinbruch, verbunden durch Sandbänke. Durch das Wasser kann man waten, aber nur langsam und ohne Deckung. Blau kommt mit zwei Ospreys, zu Fuß oder mit dem Quad von zwei Lagern am Strand. Rot kann diese Lager überfallen und Blau so Zeit und Nachschub nehmen.'],
     ['n', 'Keine Runde läuft wie die andere: Die Flak steht jedes Mal woanders, Bot-Piloten wählen Weg und Landestelle nach der Lage, Trupps kommen über die Flanke, und mal zieht Nebel auf oder eine Nachschubkiste fällt zwischen die Zonen.'],
     ['n', 'Rot verteidigt mit Infanterie, Flak und Militär-Quads. Die Geschütze lassen sich zu Fuß ausschalten, dann wird der Anflug sicherer.'],
     ['n', 'Platz tauschen: Mit B (Touch: Knopf „⇄“) übernimmst du jederzeit den Platz eines Bots, als Pilot, Bordschütze, Flakschütze oder Soldat, auf beiden Seiten. Der Bot macht auf deinem Platz weiter. Plätze echter Spieler sind tabu.'],
