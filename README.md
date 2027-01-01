@@ -309,9 +309,11 @@ Der CS-Modus: **Angreifer** (starten im Osten) legen die Bombe auf **Platz A ode
 
 **Luftangriff** im Menü startet sofort allein gegen Bots; in der Lobby geht der Modus auch mit Freunden. Zehn Angreifer (Blau) starten auf einem Landungsschiff, sechs Verteidiger (Rot) halten den Stützpunkt. Freie Plätze füllen Bots auf.
 
-- **Zonen:** A Küstenbatterie, B Depot, C Kommandozentrale, immer der Reihe nach. Angreifer erobern eine Zone, indem sie ohne Gegner darin stehen. Jede Zone bringt mehr Zeit, ihre Flak fällt aus, und ihr Landeplatz gehört dann Blau. Rot gewinnt, wenn die Zeit abläuft.
-- **Osprey:** bringt Trupps vom Schiff an den Strand oder auf den Landeplatz an der Zone (kürzer, aber unter Flakfeuer). Landet er auf dem vordersten eroberten Landeplatz, steigt dort der Nachschub: So viele Angreifer spawnen dann vorne statt auf dem Schiff. Repariert wird auf dem Schiff und auf eroberten Landeplätzen.
-- **Flak:** Fünf Geschütze. Angreifer können sie mit Handwaffen, Sprengstoff oder der Bord-Minigun ausschalten, nach 75 Sekunden stehen sie wieder, solange ihre Zone hält.
+- **Zonen:** A Küstenbatterie, B Depot, C Kommandozentrale. Alle drei sind von Anfang an offen, die Reihenfolge bestimmen die Spieler. Rot kann verlorene Zonen zurückholen. Blau gewinnt, sobald es alle drei gleichzeitig hält, Rot, wenn die Zeit abläuft. Die erste Eroberung jeder Zone bringt mehr Zeit, ihre Flak fällt aus, und ihr Landeplatz gehört Blau, solange es die Zone hält.
+- **Osprey:** zehn Absetzstellen an Strand, Hängen, Feldern und Landeplätzen. Grün markierte liegen gerade außerhalb besetzter Flak. Landet er auf einem eroberten Landeplatz, steigt dort der Nachschub: So viele Angreifer spawnen dann vorne statt auf dem Schiff. Repariert wird auf dem Schiff und auf eroberten Landeplätzen.
+- **Flak:** Fünf Geschütze, jede Runde auf elf Stellungen neu verteilt. Angreifer können sie mit Handwaffen, Sprengstoff oder der Bord-Minigun ausschalten. Nach 75 Sekunden steht das Geschütz wieder, aber in einer anderen Stellung.
+- **Bots:** Piloten wählen Absetzstelle, Flugweg und Höhe nach der Lage und weichen bei Beschuss aus. Trupps greifen an, wo wenig Gegner stehen, kommen auch über die Flanke, und Verteidiger verteilen sich nach der Bedrohung und holen Zonen zurück.
+- **Ereignisse:** Zu zufälligen Zeiten zieht **Nebel** auf (alle sehen weniger weit, auch Bots und Flak), oder eine **Nachschubkiste** landet zwischen den Zonen. Wer vier Sekunden allein daneben steht, bekommt sie: Blau sechs Plätze für vorne, Rot sofort eine neue Flak (stehen noch alle, verliert Blau 30 Sekunden).
 - **Platz tauschen:** **B** (Touch: **⇄**) zeigt alle Plätze beider Seiten. Jeden Bot kannst du sofort ablösen, er übernimmt dafür deinen Platz. Plätze echter Spieler lassen sich nicht übernehmen. Spielen mehrere Menschen mit, geht ein Seitenwechsel nur alle 15 Sekunden. Auch **E** am Cockpit oder Geschütz und **X** im Osprey lösen Bots ab.
 
 ### Karte Werk

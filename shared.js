@@ -255,7 +255,7 @@
     range:   { n: 'Schießstand', d: 'Alle Waffen ausprobieren und auf Zielscheiben schießen.', practice: true },
     cqb:     { n: 'Häuserkampf', d: 'Taktischer Häuserkampf in sechs detaillierten Einsatzorten mit steigendem Schwierigkeitsgrad.', practice: true },
     flug:    { n: 'Osprey-Übung', d: 'Gemeinsam oder allein den V-22 Osprey fliegen: Trupps am Stützpunkt aufnehmen, in den Landezonen absetzen und mit den Bord-Miniguns Ziele auf dem Schießplatz und in der Bucht treffen. Ohne Gegner.', coop: true, map: 'flug' },
-    luft:    { n: 'Luftangriff', d: 'Blau greift mit dem V-22 Osprey vom Schiff aus an und erobert den Stützpunkt Zone für Zone, Rot verteidigt mit Flak und Infanterie. Zehn Angreifer gegen sechs Verteidiger, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
+    luft:    { n: 'Luftangriff', d: 'Blau greift mit dem V-22 Osprey vom Schiff aus an und muss alle drei Zonen gleichzeitig halten, in beliebiger Reihenfolge. Rot verteidigt mit Flak und Infanterie und kann Zonen zurückholen. Zehn Angreifer gegen sechs Verteidiger, Bots füllen alle freien Plätze. Mit jedem Bot kannst du jederzeit den Platz tauschen: Pilot, Bordschütze, Soldat oder Flak.', teams: true, map: 'insel', swap: true },
     ctp:     { n: 'Punkt erobern', d: 'Team Blau gegen Team Rot. Erobert die Punkte und haltet sie – wer genug Punkte sammelt, gewinnt (Altstadt/Wüstendorf/Werk/Gutshof/Bergstation/Dschungeltempel: ein Punkt, 180 gewinnen; Küstenland: fünf Punkte A–E, 300 gewinnen).', limit: 180, teams: true, capTime: 7 }
   };
   // Häuserkampf-Levels (CQB): vier voll ausgestattete Gebäude-Modelle von Leicht bis Experte
@@ -6335,17 +6335,17 @@
 
   // =========================================================================
   // Karte „Nordkap“ (Modus 'luft'): Landungsschiff im Süden, dahinter ein Stützpunkt in drei Zonen (Küstenbatterie, Depot, Kommandozentrale).
-  // points = Zonen in der Reihenfolge der Eroberung. luft = { ship, pads (Landeplatz je Zone), lz (Absetzstellen je Zone), flak (Zone je Geschütz) }.
+  // luft = { ship, pads (Landeplatz je Zone), lz (alle Absetzstellen), flak (alle Flakstellungen, fünf davon sind besetzt) }.
   // Spawn-Kennungen: 'a' Schiff, 'd0'-'d2' Verteidiger je Abschnitt, 'f0'/'f1' Angreifer an eroberten Landeplätzen.
   // Landeplätze und Absetzstellen brauchen 14 m Umkreis ohne Hindernis (Rotorkreis). nav = Bereich des Wegenetzes der Bots.
   // =========================================================================
-  const LUFT = { side: [10, 6], time: 360, bonus: 200, cap: 11, res0: 6, resAdd: 8, resMax: 16 }; // Spieler je Seite, Zeit, Zeit je Zone, Sekunden zum Erobern, Nachschub
+  const LUFT = { side: [10, 6], time: 360, bonus: 110, cap: 13, back: 11, res0: 8, resAdd: 8, resMax: 16, box: 5 }; // Spieler je Seite, Zeit, Zeit für die erste Eroberung je Zone, Sekunden zum Erobern und zum Zurückholen, Nachschub, Umkreis der Kiste
   function buildInsel(K) {
     const { B, D, Q } = K, HX = 150, HZ = 262, M = MAT, R = seeded(4711), rr = (a, b) => a + R() * (b - a), SEA = -0.8;
     const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k], N = (x0, z0, x1, z1, y0, y1, c, m) => { const b = mk(x0, z0, x1, z1, y0, y1, c, m); b.nd = 1; boxes.push(b); };
     const SK = schraegKit(K, { ab: null, dk, N, rr });
     const C = { olive: [0.38, 0.4, 0.28], olive2: [0.3, 0.33, 0.22], sand: [0.72, 0.64, 0.46], conc: [0.62, 0.62, 0.6], concD: [0.47, 0.48, 0.48], white: [0.92, 0.92, 0.9], yellow: [0.9, 0.74, 0.15], red: [0.72, 0.18, 0.14], metal: [0.45, 0.47, 0.5], dark: [0.2, 0.21, 0.23], wood: [0.55, 0.38, 0.22], hull: [0.34, 0.39, 0.44], deck: [0.27, 0.29, 0.31], water: [0.1, 0.28, 0.37] };
-    const FLAT = [[0, 45, 76, 30, 4, 20], [0, -45, 76, 30, 8, 20], [0, -140, 76, 48, 13, 17], [-44, 90, 15, 14, 1.5, 12]];
+    const FLAT = [[0, 45, 76, 30, 4, 20], [0, -45, 76, 30, 8, 20], [0, -140, 76, 48, 13, 17], [-44, 90, 15, 14, 1.5, 12], [50, 91, 15, 13, 1.5, 11], [-56, 3, 14, 14, 5.5, 9], [58, 1, 14, 14, 5.5, 9]];
     function H(x, z) {
       let h = 5 + 0.7 * Math.sin(x * 0.05 + 1) * Math.sin(z * 0.045) + 6 * smst(20, -160, z);
       const a = Math.max(0, Math.abs(x) - 84); h += Math.min(34, a * 0.75) * (0.8 + 0.25 * Math.sin(x * 0.06 + z * 0.05) + 0.12 * Math.sin(z * 0.16)); // Felshänge links und rechts
@@ -6417,11 +6417,15 @@
     for (const x of [-44, -30]) { bau(x - 5, -178, x + 5, -170, yc, 2.9, C.olive, M.metal, { s: [door(x), win(x - 3, 1.4), win(x + 3, 1.4)], n: [win(x)], w: [], e: [] }); } // Unterkünfte
 
     // ---- Flakstellungen: Ring aus Sandsäcken, hinten offen
-    const FL = [[-34, 56, ya, 0], [20, 66, ya, 0], [34, -28, yb, 1], [-36, -120, yc, 2], [26, -168, yc, 2]], vehicles = [];
-    for (const [x, z, y] of FL) { D(x - 2.6, z - 2.6, x + 2.6, z + 2.6, y, y + 0.05, C.concD, M.concrete); sacks(x, z + 3, true, 4, y); sacks(x - 3, z, false, 4, y); sacks(x + 3, z, false, 4, y); N(x - 0.5, z - 0.5, x + 0.5, z + 0.5, y, y + 1.1, C.dark, M.metal); vehicles.push({ k: 'flak', p: [x, z], y, yaw: Math.PI, team: 1 }); }
+    // elf Stellungen, fünf Geschütze: Wo sie stehen, lost der Host jede Runde neu aus. In leeren Stellungen steht nur der Sockel.
+    const FL = [[-34, 56, ya], [34, -28, yb], [-36, -120, yc], [20, 66, ya], [26, -168, yc], [-64, 32, ya], [66, 22, ya], [-30, -62, yb], [66, -42, yb], [30, -112, yc], [-62, -124, yc]], vehicles = [];
+    for (const [x, z, y] of FL) { D(x - 2.6, z - 2.6, x + 2.6, z + 2.6, y, y + 0.05, C.concD, M.concrete); sacks(x, z + 3, true, 4, y); sacks(x - 3, z, false, 4, y); sacks(x + 3, z, false, 4, y); B(x - 0.38, z - 0.38, x + 0.38, z + 0.38, y, y + 0.95, C.dark, M.metal); if (vehicles.length < 5) vehicles.push({ k: 'flak', p: [x, z], y, yaw: Math.PI, team: 1 }); }
+
+    // Absetzstellen neben den Landeplätzen
+    const FELD = [['Strand West', -44, 1.5, 90], ['Strand Ost', 50, 1.5, 91], ['Westhang', -56, 5.5, 3], ['Osthang', 58, 5.5, 1], ['Feld Ost', 54, yb, -66], ['Feld West', -52, yc, -104], ['Feld Nordwest', -58, yc, -147]].map(q => ({ n: q[0], p: [q[1], q[2], q[3]], p2: [q[1], q[3]] }));
 
     // ---- verstreute Deckung zwischen den Zonen, Bäume und Felsen
-    const frei = (x, z, e) => pads.concat([[-44, 90], [54, -66], [-52, -100]]).every(q => Math.max(Math.abs(x - q[0]), Math.abs(z - q[1])) > 15 + e) && FL.every(q => Math.hypot(x - q[0], z - q[1]) > 7 + e) && [45, -45, -140].every(q => Math.hypot(x, z - q) > 25 + e);
+    const frei = (x, z, e) => pads.concat(FELD.map(q => q.p2)).every(q => Math.max(Math.abs(x - q[0]), Math.abs(z - q[1])) > 15 + e) && FL.every(q => Math.hypot(x - q[0], z - q[1]) > 7 + e) && [45, -45, -140].every(q => Math.hypot(x, z - q) > 25 + e);
     for (let i = 0, n = 0; i < 400 && n < 44; i++) { const x = rr(-70, 70), z = rr(-185, 74); if (!frei(x, z, 0) || Math.abs(x) < 3.5) continue; const y = H(x, z) - 0.15, t = R(); if (t < 0.45) SK.fels(x, z, rr(0.9, 1.8), rr(0.9, 1.7), rr(1.1, 1.9), y, [0.5, 0.48, 0.44]); else if (t < 0.75) sacks(x, z, R() < 0.5, 3, y); else kiste(x, z, 0.8, y, 1.5); n++; }
     for (let i = 0, n = 0; i < 1500 && n < 170; i++) { const x = rr(-HX + 4, HX - 4), z = rr(-HZ + 4, 74), y = H(x, z); if (y < 2.5 || y > 38 || (Math.abs(x) < 78 && z > -192) || nz(x * 0.35, z * 0.35) < -0.15) continue; SK.tanne(x, z, rr(7, 11), y, [0.17, 0.31, 0.17], null, { l: 2, w: 0.3 }); N(x - 0.3, z - 0.3, x + 0.3, z + 0.3, y - 1, y + 5, C.wood, M.wood); n++; }
     for (let i = 0, n = 0; i < 300 && n < 16; i++) { const x = rr(-74, 74), z = rr(-180, 72); if (!frei(x, z, 4) || Math.abs(x) < 30) continue; const y = H(x, z); SK.tanne(x, z, rr(6, 8), y, [0.19, 0.34, 0.18], null, { l: 2, w: 0.3 }); B(x - 0.25, z - 0.25, x + 0.25, z + 0.25, y - 1, y + 4, C.wood, M.wood); n++; }
@@ -6442,14 +6446,14 @@
     vehicles.push({ k: 'v22', p: [-12, sz], y: dy + 0.06, yaw: 0, team: 0 }); const par = vehicles.length; for (let g = 0; g < 2; g++) vehicles.push({ k: 'mini', p: [-12, sz], y: dy + 0.06, yaw: 0, team: 0, par, gi: g });
     const spawns = [], sp = (l, tag) => l.forEach(([x, z]) => spawns.push([x, H(x, z) + 20, z, tag]));
     for (const x of [10, 13.5, 17, 20.5]) for (const z of [sz + 9, sz + 13]) spawns.push([x, 30, z, 'a']);
-    sp([[-22, -14], [-14, -11], [14, -11], [24, -14], [-30, -12], [32, -8]], 'd0'); sp([[-24, -98], [-13, -102], [12, -103], [24, -99], [-8, -106], [33, -97]], 'd1'); sp([[-22, -182], [-10, -180], [8, -182], [16, -181], [-6, -184], [2, -178]], 'd2');
-    sp([[41, 63], [45, 65], [50, 65], [55, 63], [38, 66]], 'f0'); sp([[-55, -28], [-50, -26], [-45, -26], [-41, -28], [-58, -25]], 'f1');
+    sp([[-22, -14], [-14, -11], [14, -11], [24, -14], [-30, -12], [32, -8], [-62, 46], [70, 62], [-52, 24]], 'd0'); sp([[-24, -98], [-13, -102], [12, -103], [24, -99], [-8, -106], [33, -97], [-68, -62], [70, -58]], 'd1'); sp([[-22, -182], [-10, -180], [8, -182], [16, -181], [-6, -184], [2, -178]], 'd2');
+    sp([[41, 63], [45, 65], [50, 65], [55, 63], [38, 66]], 'f0'); sp([[-55, -28], [-50, -26], [-45, -26], [-41, -28], [-58, -25]], 'f1'); sp([[41, -121], [45, -119], [50, -119], [55, -121], [37, -122]], 'f2');
     const lz = [{ n: 'Schiff', k: 'S', p: [-12, dy, sz], r: 20, wait: [-12, 222] }, { n: 'Landeplatz A', k: 'A', p: [48, ya, 45], r: 20, wait: [48, 64] }, { n: 'Landeplatz B', k: 'B', p: [-48, yb, -45], r: 20, wait: [-48, -26] }, { n: 'Landeplatz C', k: 'C', p: [48, yc, -140], r: 20, wait: [48, -121] }];
     return {
       HX, HZ, spawns, items: [[0, ya + 3, 28], [-20, 20, 60], [0, yb + 3, -52], [26, 25, -46], [-9, yc + 3, -146], [16, 30, -134]], big: true, vehicles, ceil: 125,
       point: [0, ya, 45, 13], points: [[0, ya, 45, 13, 'Küstenbatterie', 'A'], [0, yb, -45, 13, 'Depot', 'B'], [0, yc, -140, 14, 'Kommandozentrale', 'C']],
       flug: { sea: SEA, lz, targets: [] }, nav: { x0: -86, z0: -196, x1: 86, z1: 108 },
-      luft: { ship: [-12, dy, sz], pads, flak: FL.map(q => q[3]), lz: [[{ n: 'Strand', p: [-44, 1.5, 90] }, { n: 'Landeplatz A', p: [48, ya, 45], hot: 1 }], [{ n: 'Landeplatz A', p: [48, ya, 45] }, { n: 'Feld Ost', p: [54, yb, -66], hot: 1 }], [{ n: 'Landeplatz B', p: [-48, yb, -45] }, { n: 'Feld West', p: [-52, yc, -104], hot: 1 }]] },
+      luft: { ship: [-12, dy, sz], pads, flak: FL.map(q => [q[0], q[2], q[1]]), lz: pads.map((q, i) => ({ n: 'Landeplatz ' + 'ABC'[i], p: [q[0], q[2], q[1]], pad: i })).concat(FELD.map(q => ({ n: q.n, p: q.p }))) },
       terrain: { x0: -HX - 90, z0: -HZ - 90, x1: HX + 90, z1: HZ + 30, cs: 4, h: H, paint },
       env: { sun: [-0.55, 0.5, 0.42], sunCol: [3.1, 2.7, 2.2], ambT: [0.36, 0.41, 0.52], ambB: [0.25, 0.23, 0.2], fog: [0.76, 0.79, 0.84], fogD: 0.0022, skyZ: [0.24, 0.42, 0.74], skyH: [0.86, 0.84, 0.82], sunC: [1, 0.9, 0.72], clouds: 0.6 }
     };

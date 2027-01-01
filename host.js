@@ -199,7 +199,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
     const vo = voteOpts(); vote = vo ? { opts: vo, v: new Map() } : null;
     if (RD) RD.phase = 'off';
     if (typeof winner === 'number') { // Team-Sieg: jeder Mensch im Siegerteam bekommt ein Glückspaket
-      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: sdMode() ? RD.score.slice() : cp.score.map(Math.floor), zones: luft() && AL ? AL.z : undefined, vote: vo });
+      broadcast({ t: 'win', id: 0, team: winner, name: 'Team ' + S.TEAMS[winner].n, ms: ROUND_END_MS, mode, score: sdMode() ? RD.score.slice() : cp.score.map(Math.floor), zones: luft() && AL ? cp.score[0] : undefined, vote: vo });
       log('Runde gewonnen von Team ' + S.TEAMS[winner].n);
       for (const p of players.values()) if (p.team === winner) openPack(p);
       return;
@@ -943,7 +943,7 @@ function voteOpts() {
     for (const v of vehs) {
       if (v.vel) { flugVeh(v, t, dt); continue; }
       if (v.par) { v.dead = v.po.dead; gunAt(v); }
-      if (v.dead && !v.par) { if (t >= v.respawnAt) { const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
+      if (v.dead && !v.par) { if (t >= v.respawnAt) { if (AL && v.k === 'flak' && !gunMove(v, t)) continue; const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
       // Sitzplätze aufräumen (tot, weg, gewechselt)
       v.seat.forEach((id, i) => { const p = players.get(id); if (id && (!p || !p.alive || !p.veh || p.veh.id !== v.id || p.veh.s !== i)) { v.seat[i] = 0; vehMsg(v); } });
       if (!v.seat[0]) v.spd = 0;
@@ -993,21 +993,36 @@ function voteOpts() {
     if (!crew.length && (home > 5 || !v.gnd) && t - v.lastUse > (v.gnd ? 90000 : 20000)) { flugHome(v, v.home); vehMsg(v); }
   }
   // --------------------------------------------- Luftangriff (Modus 'luft')
-  // Blau (0) fliegt vom Schiff an und erobert die Zonen A, B, C der Reihe nach, Rot (1) verteidigt. 10 gegen 6, Bots füllen auf.
-  // AL: z = umkämpfte Zone, end = Ablauf der Zeit, res = Nachschub am vordersten Landeplatz (so viele Angreifer spawnen dort statt auf dem Schiff).
+  // Blau (0) fliegt vom Schiff an, Rot (1) verteidigt drei Zonen. Alle Zonen sind von Anfang an offen und können hin und her gehen; Blau gewinnt, sobald es alle drei hält.
+  // Nichts davon hat eine feste Reihenfolge: Flakstellungen, Absetzstellen, Flugwege, Ziele der Trupps und Ereignisse ergeben sich in jeder Runde neu.
+  // AL: end = Ablauf der Zeit, got = schon einmal eroberte Zonen (Zeitbonus nur einmal), res = Nachschub (so viele Angreifer spawnen an eroberten Zonen statt auf dem Schiff),
+  //     main = Schwerpunkt der Angreifer, hot = Absetzstellen, an denen es zuletzt Treffer gab, fog/fogTo = Nebel, box = Nachschubkiste.
   // Rollen ergeben sich aus dem Platz: Pilot, zwei Bordschützen, Flak, sonst Soldat. Platz tauschen = Mensch und Bot tauschen ihre Körper (swapBodies).
   let AL = null, lobbyBots = 2;
-  const LU = S.LUFT, lzone = () => MAP.points[Math.min(AL.z, MAP.points.length - 1)];
+  const LU = S.LUFT, own = i => cp.pts[i].owner, zonesOf = tm => MAP.points.map((_, i) => i).filter(i => own(i) === tm), zd = (p, i) => Math.hypot(p[0] - MAP.points[i][0], p[2] - MAP.points[i][2]);
+  const nearZone = (p, L) => (L || MAP.points.map((_, i) => i)).reduce((a, i) => a < 0 || zd(p, i) < zd(p, a) ? i : a, -1), anyOf = L => L[Math.floor(Math.random() * L.length)];
   const craft0 = () => vehs.find(v => v.vel), flaks = () => vehs.filter(v => v.k === 'flak');
   const onShip = p => p[2] > MAP.luft.ship[2] - 25 && p[1] > MAP.luft.ship[1] - 2 && p[1] < MAP.luft.ship[1] + 8;
   const craftMul = w => w === WEAPONS.flak ? 0.7 : w.mounted ? 0.5 : w.melee ? 0 : 0.14; // Handwaffen kratzen den Osprey nur an
   function vDist(v, q) { const l = S.rigLocal(v, q); return Math.hypot(Math.max(0, Math.abs(l[0]) - 1.7), Math.max(0, -l[1], l[1] - 4.6), Math.max(0, -9.2 - l[2], l[2] - 10.8)); }
   function luftReset() {
-    AL = null; if (!luft() || !MAP.luft) return;
-    AL = { z: 0, end: now() + LU.time * 1000, res: 0, ot: false, rolesAt: 0, fillAt: 0 };
+    AL = null; if (!luft() || !MAP.luft) return; const t = now();
+    AL = { end: t + LU.time * 1000, got: [], res: 0, ot: false, rolesAt: 0, fillAt: 0, main: -1, mainT: 0, hot: {}, fog: 0, fogTo: 0, fogEnd: 0, evAt: t + rnd(45, 90) * 1000, ev: '', box: null, boxN: 0 };
     cp.pts.forEach(c => { c.owner = 1; });
+    for (const p of players.values()) { p.tz = undefined; p.boxGo = 0; }
+    // Flak auslosen: je Zone ein Geschütz, die übrigen irgendwo
+    const all = MAP.luft.flak.slice().sort(() => Math.random() - 0.5), pick = MAP.points.map((_, i) => all.find(q => nearZone(q) === i));
+    for (const q of all) if (pick.length < flaks().length && !pick.includes(q)) pick.push(q);
+    flaks().forEach((f, i) => gunAtSpot(f, pick[i]));
   }
-  // auf 10 gegen 6 bringen: fehlende Plätze mit Bots füllen, überzählige Bots (zuerst tote, dann Soldaten) gehen
+  function gunAtSpot(f, q) { f.home = Object.assign({}, f.home, { p: q.slice() }); f.p = q.slice(); f.luck = rnd(0, 120); }
+  // Ausgefallene Flak kommt in einer anderen freien Stellung bei einer roten Zone wieder
+  function gunMove(f, t) {
+    const L = MAP.luft.flak.filter(q => own(nearZone(q)) === 1 && !flaks().some(o => o !== f && !o.dead && dist3(o.p, q) < 2) && ![...players.values()].some(p => p.alive && p.team === 0 && !p.ab && !craftOf(p) && dist3(p.p, q) < 22));
+    const M2 = L.filter(q => dist3(q, f.p) > 2), q = anyOf(M2.length ? M2 : L); if (!q) { f.respawnAt = t + 5000; return false; }
+    gunAtSpot(f, q); broadcast({ t: 'lmsg', k: 'gun', i: nearZone(q) }); return true;
+  }
+  // auf die Sollstärke bringen: fehlende Plätze mit Bots füllen, überzählige Bots (zuerst tote, dann Soldaten) gehen
   function luftFill() {
     if (!luft() || !AL) return;
     for (const tm of [0, 1]) {
@@ -1016,14 +1031,17 @@ function voteOpts() {
     }
   }
   function luftSpawns(p) {
-    if (p.team) return MAP.spawns.filter(s => s.tag === 'd' + Math.min(2, AL ? AL.z : 0));
-    if (AL && AL.z > 0 && AL.res > 0) { AL.res--; return MAP.spawns.filter(s => s.tag === 'f' + Math.min(1, AL.z - 1)); }
-    return MAP.spawns.filter(s => s.tag === 'a');
+    const tag = x => MAP.spawns.filter(s => s.tag === x), calm = L => { const q = L.filter(i => !cp.pts[i].n[p.team ? 0 : 1]); return q; };
+    p.tz = undefined; p.boxGo = 0;
+    if (!AL) return tag(p.team ? 'd0' : 'a');
+    if (p.team) { const R = zonesOf(1), L = calm(R); return tag('d' + (anyOf(L.length ? L : R) || 0)); } // bei einer eigenen, möglichst ruhigen Zone
+    const L = calm(zonesOf(0)); if (L.length && AL.res > 0) { AL.res--; return tag('f' + anyOf(L)); }
+    return tag('a');
   }
   const padAt = p => MAP.luft.pads.findIndex(q => Math.hypot(p[0] - q[0], p[2] - q[1]) < 18);
-  function luftPad(v) { if (onShip(v.p)) return true; const i = padAt(v.p); return i >= 0 && i < AL.z; } // Schiff und eroberte Landeplätze reparieren
+  function luftPad(v) { if (onShip(v.p)) return true; const i = padAt(v.p); return i >= 0 && own(i) === 0; } // Schiff und eroberte Landeplätze reparieren
   function luftLost(v, by) {
-    if (v.vel) broadcast({ t: 'lmsg', k: 'craft', by: by ? by.id : 0 });
+    if (v.vel) { if (v.lzn) AL.hot[v.lzn] = now(); broadcast({ t: 'lmsg', k: 'craft', by: by ? by.id : 0 }); }
     else { broadcast({ t: 'lmsg', k: 'flak', i: v.id, by: by ? by.id : 0 }); if (by) by.kills++; }
   }
   // ---- Zonen, Zeit, Nachschub
@@ -1031,33 +1049,65 @@ function voteOpts() {
     if (!AL) return;
     if (t >= AL.fillAt) { AL.fillAt = t + 1000; luftFill(); }
     if (t >= AL.rolesAt) { AL.rolesAt = t + 400; luftRoles(t, false); }
-    const P = lzone(), c = cp.pts[AL.z], n = [0, 0];
-    for (const p of players.values()) if (p.alive && !p.ab && !craftOf(p) && Math.hypot(p.p[0] - P[0], p.p[2] - P[2]) < P[3] && Math.abs(p.p[1] - P[1]) < 4) n[p.team]++;
-    c.n = n;
-    if (n[0] && !n[1]) { c.cap = 0; c.prog += dt / LU.cap * Math.min(2, 1 + 0.3 * (n[0] - 1)); }
-    else if (n[1] && !n[0]) c.prog = Math.max(0, c.prog - dt / LU.cap);
-    else if (!n[0]) c.prog = Math.max(0, c.prog - dt / LU.cap * 0.25);
-    if (!c.prog && !n[0]) c.cap = -1;
-    if (c.prog >= 1) {
-      c.owner = 0; c.cap = -1; c.prog = 0; c.n = [0, 0]; const i = AL.z++; cp.score[0] = AL.z;
-      broadcast({ t: 'lmsg', k: 'zone', i });
-      if (AL.z >= MAP.points.length) { endRound(0); return; }
-      AL.end = Math.max(AL.end, t) + LU.bonus * 1000; AL.res = LU.res0; AL.ot = false;
-      for (const f of flaks()) if (MAP.luft.flak[vehs.indexOf(f)] <= i) { const o = players.get(f.seat[1]); if (o) leaveVeh(o); f.dead = true; f.respawnAt = Infinity; broadcast({ t: 'veh', id: f.id, seat: [0, 0] }); }
-      for (const b of bots()) if (b.ai) b.ai.path = null;
-      return;
-    }
-    if (t >= AL.end) { if (n[0]) AL.ot = true; else { cp.score[1] = 1; endRound(1); return; } } // Verlängerung, solange Angreifer in der Zone stehen
-    luftLanded(t);
+    MAP.points.forEach((P, i) => {
+      const c = cp.pts[i], o = c.owner, k = 1 - o, n = [0, 0];
+      for (const p of players.values()) if (p.alive && !p.ab && !craftOf(p) && Math.hypot(p.p[0] - P[0], p.p[2] - P[2]) < P[3] && Math.abs(p.p[1] - P[1]) < 4) n[p.team]++;
+      c.n = n;
+      if (n[k] && !n[o]) { c.cap = k; c.prog += dt / (k ? LU.back : LU.cap) * Math.min(2, 1 + 0.3 * (n[k] - 1)); }
+      else if (n[o] && !n[k]) c.prog = Math.max(0, c.prog - dt / LU.cap);
+      else if (!n[k]) c.prog = Math.max(0, c.prog - dt / LU.cap * 0.25);
+      if (!c.prog && !n[k]) c.cap = -1;
+      if (c.prog >= 1) luftTake(i, k, t);
+    });
+    if (state !== 'play') return;
+    if (t >= AL.end) { if (zonesOf(1).some(i => cp.pts[i].n[0])) AL.ot = true; else { cp.score[1] = 1; endRound(1); return; } } // Verlängerung, solange Angreifer in einer roten Zone stehen
+    else AL.ot = false;
+    luftLanded(t); luftEvents(t, dt);
     // Nachschub: voll beladen ab Schiff, entladen auf einem eroberten Landeplatz
     for (const v of vehs) if (v.vel && !v.dead && v.gnd) {
       if (onShip(v.p)) v.cargo = 1;
-      else if (v.cargo && AL.z > 0 && padAt(v.p) === AL.z - 1) { v.cargo = 0; AL.res = Math.min(LU.resMax, AL.res + LU.resAdd); broadcast({ t: 'lmsg', k: 'res', n: AL.res }); }
+      else if (v.cargo && luftPad(v)) { v.cargo = 0; AL.res = Math.min(LU.resMax, AL.res + LU.resAdd); broadcast({ t: 'lmsg', k: 'res', n: AL.res }); }
     }
+  }
+  // Zone wechselt den Besitzer
+  function luftTake(i, k, t) {
+    const c = cp.pts[i]; c.owner = k; c.cap = -1; c.prog = 0; c.n = [0, 0]; const blue = zonesOf(0).length; cp.score[0] = blue;
+    broadcast({ t: 'lmsg', k: 'zone', i, tm: k, n: blue });
+    if (blue >= MAP.points.length) { endRound(0); return; }
+    if (k === 0) {
+      if (!AL.got[i]) { AL.got[i] = 1; AL.end = Math.max(AL.end, t) + LU.bonus * 1000; AL.res = Math.min(LU.resMax, AL.res + LU.res0); }
+      for (const f of flaks()) if (!f.dead && nearZone(f.p) === i) { const o = players.get(f.seat[1]); if (o) leaveVeh(o); f.dead = true; f.respawnAt = Infinity; broadcast({ t: 'veh', id: f.id, seat: [0, 0] }); }
+    } else { const f = flaks().find(q => q.dead && q.respawnAt === Infinity); if (f) f.respawnAt = t + 20000; }
+    for (const b of bots()) { b.tz = undefined; if (b.ai) b.ai.path = null; }
+  }
+  // ---- Ereignisse: Nebel zieht auf, oder eine Nachschubkiste fällt irgendwo zwischen die Zonen
+  function luftEvents(t, dt) {
+    AL.fog += Math.max(-dt / 8, Math.min(dt / 8, AL.fogTo - AL.fog)); if (AL.fogTo && t >= AL.fogEnd) AL.fogTo = 0;
+    if (t >= AL.evAt) {
+      AL.evAt = t + rnd(60, 110) * 1000; AL.ev = AL.ev === 'fog' ? 'box' : AL.ev === 'box' && Math.random() < 0.6 ? 'fog' : Math.random() < 0.5 ? 'fog' : 'box';
+      if (AL.ev === 'fog') { AL.fogTo = rnd(0.6, 1); AL.fogEnd = t + rnd(35, 60) * 1000; broadcast({ t: 'lmsg', k: 'fog' }); }
+      else for (let i = 0; i < 40; i++) {
+        const x = rnd(-58, 58), z = rnd(-165, 62); if (isBlocked(x, z) || MAP.points.some(P => Math.hypot(x - P[0], z - P[2]) < P[3] + 8) || !luftReach([x, 0, z])) continue;
+        const y = gy(x, z, 26); if (y > 20 || Math.abs(y - gy(x + 1, z, y + 1)) > 0.7) continue;
+        AL.box = { p: [x, y, z], at: t, end: t + 90000, prog: 0, tm: -1, id: ++AL.boxN }; broadcast({ t: 'lmsg', k: 'box', i: nearZone([x, 0, z]) });
+        for (const tm of [0, 1]) for (const b of bots().filter(b => b.alive && b.team === tm && !b.veh && !b.ab && !b.post && !onShip(b.p)).sort((a, c) => dist3(a.p, AL.box.p) - dist3(c.p, AL.box.p)).slice(0, 2)) { b.boxGo = AL.boxN; b.ai.path = null; }
+        break;
+      }
+    }
+    const B = AL.box; if (!B || t < B.at + 6000) return;
+    const n = [0, 0]; for (const p of players.values()) if (p.alive && !p.ab && !p.veh && Math.hypot(p.p[0] - B.p[0], p.p[2] - B.p[2]) < LU.box && Math.abs(p.p[1] - B.p[1]) < 3) n[p.team]++;
+    const tm = n[0] && !n[1] ? 0 : n[1] && !n[0] ? 1 : -1;
+    if (tm >= 0) { if (B.tm !== tm) { B.tm = tm; B.prog = 0; } B.prog += dt / 4; } else if (!n[0]) B.prog = Math.max(0, B.prog - dt / 4);
+    if (B.prog >= 1) {
+      if (tm === 0) AL.res = Math.min(LU.resMax, AL.res + 6);
+      else { const f = flaks().find(q => q.dead); if (f) f.respawnAt = t; else AL.end -= 30000; }
+      broadcast({ t: 'lmsg', k: 'boxed', tm, n: AL.res }); AL.box = null;
+    } else if (t >= B.end) AL.box = null;
   }
   // ---- Plätze besetzen: Pilot und Bordschützen kommen von Bord bzw. vom Schiffsdeck, Flakschützen laufen hin (zu Beginn sitzen alle schon)
   function sit(b, v, s) { if (b.veh) leaveVeh(b); v.seat[s] = b.id; b.veh = { id: v.id, s }; b.ab = null; b.air = null; v.lastUse = v.lastMove = now(); if (!v.vel) { v.ty = b.yaw; v.tp = 0; } vehMsg(v); }
-  const flakWant = () => flaks().filter(f => !f.dead).sort((a, b) => MAP.luft.flak[vehs.indexOf(a)] - MAP.luft.flak[vehs.indexOf(b)]).slice(0, 2);
+  // Besetzt werden zwei Geschütze: möglichst nah am Osprey, dazu Zufall (luck); wer schon schießt, bleibt eher sitzen
+  const flakWant = () => { const v = craft0(), q = v && !v.dead && !onShip(v.p) ? v.p : null; return flaks().filter(f => !f.dead).map(f => ({ f, d: f.luck + (q ? Math.hypot(f.p[0] - q[0], f.p[2] - q[2]) : 60) - (f.seat[1] ? 70 : 0) })).sort((a, b) => a.d - b.d).slice(0, 2).map(x => x.f); };
   function luftRoles(t, start) {
     if (!AL) return;
     for (const v of vehs) if (v.vel && !v.dead) {
@@ -1078,20 +1128,52 @@ function voteOpts() {
     }
     for (const b of L) if (b.veh && !want.some(f => f.id === b.veh.id)) leaveVeh(b);
   }
-  // ---- Ziele der Soldaten
-  function luftGoal(b) {
-    const P = lzone(), near = (x, z, r) => [x + rnd(-r, r), z + rnd(-r, r)];
-    if (b.team === 1) {
-      const f = b.post && vehs.find(v => v.id === b.post); if (f) return [f.p[0] + 0.2, f.p[2] - 2.2];
-      if (cp.pts[AL.z].n[0] || b.id % 3) return near(P[0], P[2], P[3] * 0.65);
-      const v = craft0(); return v && !v.dead && v.gnd && !onShip(v.p) ? near(v.p[0], v.p[2], 16) : near(P[0], P[2] + 14, 12); // jeder dritte geht dem gelandeten Osprey entgegen
+  // ---- Ziele der Soldaten. b.tz = Zone, b.tzT = bis wann, b.wp = Umweg über die Flanke
+  // Angreifer: Schwerpunkt ist die Zone, die gerade schwach gedeckt und gut erreichbar ist; er wandert
+  function luftMain(t) {
+    if (AL.main >= 0 && own(AL.main) === 1 && t < AL.mainT) return AL.main;
+    const R = zonesOf(1), foot = [...players.values()].filter(p => p.alive && !p.ab && !craftOf(p) && !onShip(p.p)); let bs = -1;
+    for (const i of R) { const near = (tm, r) => foot.filter(p => p.team === tm && zd(p.p, i) < r).length, s = (1 + 0.5 * near(0, 70)) / (1.5 + near(1, 35)) * rnd(0.4, 1.6); if (s > bs) { bs = s; AL.main = i; } }
+    AL.mainT = t + rnd(45, 90) * 1000; return AL.main;
+  }
+  function luftZone(b, t) {
+    if (b.tz !== undefined && t < b.tzT) return b.tz;
+    const foot = [...players.values()].filter(p => p.alive && !p.ab && !craftOf(p)), cnt = (tm, i, r) => foot.filter(p => p.team === tm && zd(p.p, i) < r).length, v = craft0(); let best = 0, bs = -1;
+    MAP.points.forEach((P, i) => {
+      const d = zd(b.p, i), mates = bots().filter(q => q !== b && q.alive && q.team === b.team && q.tz === i && !q.post && !q.veh).length; let s;
+      if (b.team === 0) s = own(i) === 1 ? (i === luftMain(t) ? 1.7 : 1) / (1 + d / 60) : cnt(1, i, 40) && !cnt(0, i, 15) ? 0.9 / (1 + d / 40) / (1 + mates) : 0;
+      else {
+        const press = cnt(0, i, 45) + (v && !v.dead && !onShip(v.p) && zd(v.p, i) < 75 ? 2 : 0);
+        s = (own(i) === 1 ? 0.8 + press : 1.1 + 0.4 / (1 + press)) / (1 + 0.8 * mates) / (1 + d / 110); // verlorene Zonen werden zurückgeholt
+      }
+      s *= rnd(0.65, 1.35); if (s > bs) { bs = s; best = i; }
+    });
+    const fresh = b.tz !== best; b.tz = best; b.tzT = t + (b.team ? rnd(8, 18) : rnd(30, 60)) * 1000;
+    if (fresh) { // jeder zweite kommt nicht gerade, sondern von der Seite
+      const P = MAP.points[best], dx = P[0] - b.p[0], dz = P[2] - b.p[2], d = Math.hypot(dx, dz); b.wp = null;
+      if (d > 38 && Math.random() < 0.55) { const s = Math.random() < 0.5 ? -1 : 1, o = rnd(20, 42), k = rnd(0.55, 0.95), x = Math.max(-72, Math.min(72, b.p[0] + dx * k - dz / d * o * s)), z = b.p[2] + dz * k + dx / d * o * s; if (!isBlocked(x, z)) { b.wp = [x, z]; b.wpT = t + 25000; } }
     }
-    const f = flaks().filter(q => !q.dead && MAP.luft.flak[vehs.indexOf(q)] === AL.z).sort((a, c) => dist3(a.p, b.p) - dist3(c.p, b.p))[0];
-    if (f && b.id % 2 && !cp.pts[AL.z].n[0]) { const dx = b.p[0] - f.p[0], dz = b.p[2] - f.p[2], d = Math.hypot(dx, dz) || 1; return d > 15 ? [f.p[0] + dx / d * 11, f.p[2] + dz / d * 11] : near(b.p[0], b.p[2], 3); }
+    return best;
+  }
+  function luftGoal(b) {
+    const t = now(), near = (x, z, r) => [x + rnd(-r, r), z + rnd(-r, r)];
+    if (b.post) { const f = vehs.find(v => v.id === b.post); if (f) return [f.p[0] + 0.2, f.p[2] - 2.2]; }
+    if (b.boxGo && AL.box && AL.box.id === b.boxGo) return near(AL.box.p[0], AL.box.p[2], 2);
+    const i = luftZone(b, t), P = MAP.points[i], c = cp.pts[i];
+    if (b.wp) { if (t > b.wpT || Math.hypot(b.wp[0] - b.p[0], b.wp[1] - b.p[2]) < 7) b.wp = null; else return b.wp; }
+    if (b.team === 1 && own(i) === 1 && !c.n[0]) { // ruhig: dem gelandeten Osprey entgegen, Streife gehen oder in der Zone bleiben
+      const v = craft0(); if (v && !v.dead && v.gnd && !onShip(v.p) && dist3(v.p, b.p) < 85 && Math.random() < 0.55) return near(v.p[0], v.p[2], 16);
+      if (Math.random() < 0.45) { const a = rnd(0, 6.283), r = rnd(P[3], P[3] + 20), x = P[0] + Math.cos(a) * r, z = P[2] + Math.sin(a) * r; if (!isBlocked(x, z)) return [x, z]; }
+      return near(P[0], P[2], P[3] * 0.65);
+    }
+    if (b.team === 0 && !c.n[0]) { // Flak am Weg ausschalten, bevor der nächste Osprey kommt
+      const f = flaks().filter(q => !q.dead && dist3(q.p, b.p) < 55).sort((a, c) => dist3(a.p, b.p) - dist3(c.p, b.p))[0];
+      if (f && (b.id + AL.boxN + AL.got.length) % 2) { const dx = b.p[0] - f.p[0], dz = b.p[2] - f.p[2], d = Math.hypot(dx, dz) || 1; return d > 15 ? [f.p[0] + dx / d * 11, f.p[2] + dz / d * 11] : near(b.p[0], b.p[2], 3); }
+    }
     return near(P[0], P[2], P[3] * 0.55);
   }
-  // Kommt man von hier zu Fuß zur umkämpften Zone? (sonst steigt kein Trupp aus)
-  function luftReach(p) { const P = lzone(), c = cellOf(p[0], p[2]); return c >= 0 && nearestFree(c) >= 0 && !!findPath(p[0], p[2], P[0], P[2]); }
+  // Kommt man von hier zu Fuß zu einer roten Zone? (sonst steigt kein Trupp aus)
+  function luftReach(p) { const i = nearZone(p, zonesOf(1)), c = cellOf(p[0], p[2]); if (i < 0) return false; const P = MAP.points[i]; return c >= 0 && nearestFree(c) >= 0 && !!findPath(p[0], p[2], P[0], P[2]); }
   // ---- ein Bot pro Takt: true = erledigt, false = normale Soldaten-KI
   function luftBot(b, t, dt) {
     if (b.veh) { const v = vehOf(b); if (!v) { b.veh = null; return true; } b.fl = v.vel ? 1 : 0; b.slot = 0; if (!v.vel) mountTick(b, v, t, dt); else b.yaw = v.yaw; return true; }
@@ -1137,7 +1219,7 @@ function voteOpts() {
     else if (!v.gnd && s.l[2] < 6) { A.st = 'in'; A.q = 1; }
     else if (!A.q) { if (inner(s, 0, s.l[2], 2.2, dt)) A.q = 1; }
     else if (inner(s, 0, 8.3, 4, dt)) { // unten: seitlich am Osprey vorbei nach vorne
-      b.p = S.vehMat(v, 0, 0.1, 8.3); b.p[1] = gy(b.p[0], b.p[2], b.p[1]); const P = lzone(), l = S.rigLocal(v, [P[0], v.p[1], P[2]]); b.ab = null; b.ai.path = null;
+      b.p = S.vehMat(v, 0, 0.1, 8.3); b.p[1] = gy(b.p[0], b.p[2], b.p[1]); b.tz = undefined; if (Math.random() < 0.8 && own(v.sq) === 1) { b.tz = v.sq; b.tzT = t + rnd(40, 80) * 1000; b.wp = null; } const P = MAP.points[luftZone(b, t)], l = S.rigLocal(v, [P[0], v.p[1], P[2]]); b.ab = null; b.ai.path = null;
       b.air = l[2] < 9 ? { st: 'run', path: around(v, [P[0], 0, P[2]]).slice(1).filter(w => !isBlocked(w[0], w[1])) } : null; if (b.air && !b.air.path.length) b.air = null; return;
     }
     b.ab.l = s.l; b.yaw = v.yaw + s.ly; b.pitch = 0;
@@ -1154,8 +1236,8 @@ function voteOpts() {
       const sees = (a, q) => { const d = dist3(a, pv) || 1, r = q.vel ? 2.6 : q.k ? 1.5 : 0.4, k = Math.max(0, d - r) / d; if (smokes.some(s => S.segSphere(pv, a, s.p, NADES.smoke.radius))) return false; return S.losClear([pv[0] + (a[0] - pv[0]) * 1.3 / d, pv[1] + (a[1] - pv[1]) * 1.3 / d, pv[2] + (a[2] - pv[2]) * 1.3 / d], [pv[0] + (a[0] - pv[0]) * k, pv[1] + (a[1] - pv[1]) * k, pv[2] + (a[2] - pv[2]) * k]); };
       if (t >= ai.scanAt) {
         ai.scanAt = t + 220; let best = null, bd = 1e9; const L = [];
-        if (flak) { for (const q of vehs) if (q.vel && !q.dead && !onShip(q.p)) L.push([q, 150, 0]); } else for (const q of flaks()) if (!q.dead) L.push([q, 130, 10]);
-        for (const q of players.values()) if (q.alive && q.team !== b.team && !q.veh && !q.ab && t >= q.protUntil) L.push([q, flak ? 45 : 110, flak ? 200 : 0]);
+        if (flak) { for (const q of vehs) if (q.vel && !q.dead && !onShip(q.p)) L.push([q, 150 - 95 * AL.fog, 0]); } else for (const q of flaks()) if (!q.dead) L.push([q, 130 - 75 * AL.fog, 10]);
+        for (const q of players.values()) if (q.alive && q.team !== b.team && !q.veh && !q.ab && t >= q.protUntil) L.push([q, flak ? 45 : 110 - 60 * AL.fog, flak ? 200 : 0]);
         for (const [q, R, add] of L) { const a = aimOf(q), g = angles(a); if (g[2] > R || !fits(g) || g[2] + add >= bd || !sees(a, q)) continue; bd = g[2] + add; best = q; }
         if (best !== ai.mt) { ai.mt = best; ai.reactAt = t + sk.react * rnd(0.8, 1.3); }
       }
@@ -1181,47 +1263,67 @@ function voteOpts() {
     const I = { on: 1, fwd: 0, turn: 0, side: 0, up: 0 }, cl = (x, a, c) => Math.max(a, Math.min(c, x));
     const troops = () => [...players.values()].filter(p => p.alive && p.ab && p.ab.v === v.id);
     let A = v.ap;
-    if (!A) A = v.ap = v.gnd ? { st: onShip(v.p) ? 'load' : 'drop', at: t } : troops().length ? { st: 'fly', to: luftLZ(v), at: t } : { st: 'fly', to: ship, at: t };
+    if (!A) A = v.ap = v.gnd ? { st: onShip(v.p) ? 'load' : 'drop', at: t } : troops().length ? luftFly(v, t) : luftFly(v, t, ship);
     if (A.st === 'load') {
       const on = troops(), ground = [...players.values()].filter(p => p.alive && p.team === 0 && !p.veh && !p.ab && onShip(p.p)), human = ground.some(p => !p.bot), ready = on.filter(p => !p.bot || (p.air && p.air.st === 'sit')).length;
-      if (!ready && !(AL.z > 0 && AL.res < 4 && t - A.at > 9000)) { if (!on.length) A.at = Math.max(A.at, t - 9000); return I; }
-      if (!A.first) A.first = t; const w = t - A.first;
-      if (on.length > ready ? w < 20000 : ground.length && w < (human ? 25000 : 14000)) return I;
+      if (!ready && !(zonesOf(0).length && AL.res < 4 && t - A.at > 9000)) { if (!on.length) A.at = Math.max(A.at, t - 9000); return I; }
+      if (!A.first) { A.first = t; A.max = rnd(7, 15) * 1000; } const w = t - A.first;
+      if (on.length > ready ? w < 20000 : ground.length && w < (human ? 25000 : A.max)) return I;
       if (w < 2500) return I;
-      v.ap = { st: 'fly', to: luftLZ(v), at: t, go: 1 }; broadcast({ t: 'lmsg', k: 'go', n: v.ap.to.n }); return I;
+      v.ap = Object.assign(luftFly(v, t), { go: 1 }); broadcast({ t: 'lmsg', k: 'go', n: v.ap.to.n }); return I;
     }
     if (A.st === 'drop') {
       const on = troops(), rep = luftPad(v) && v.hp < S.VEH.v22.hp * 0.7;
       if (!v.gnd) { v.ap = null; return I; }
       if (t - A.at < 3500 || ((on.some(p => p.bot) && v.drop) ? t - A.at < 12000 : on.some(p => !p.bot) && t - A.at < 9000) || (rep && t - A.at < 15000)) return I;
-      v.ap = { st: 'fly', to: on.some(p => p.bot) ? luftLZ(v) : ship, at: t }; return I;
+      v.ap = luftFly(v, t, on.some(p => p.bot) ? null : ship); return I;
     }
     // Flug zum Ziel
-    const T = A.to.p, dx = T[0] - v.p[0], dz = T[2] - v.p[2], d = Math.hypot(dx, dz), fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), agl = v.agl === undefined ? 0 : v.agl;
+    // Viel abbekommen: andere Absetzstelle suchen, oder mit letzter Kraft zurück
+    if (!A.to.ship && !A.down && !v.gnd) {
+      if (A.hp - v.hp > S.VEH.v22.hp * 0.28 && !A.re) { AL.hot[A.to.n] = t; const o = A.to, B = luftFly(v, t); if (B.to !== o) { A = v.ap = Object.assign(B, { re: 1, via: [] }); luftTell(v, 'divert', B.to.n); } else A.re = 1; }
+      else if (v.hp < S.VEH.v22.hp * 0.25 && Math.hypot(A.to.p[0] - v.p[0], A.to.p[2] - v.p[2]) > 80) { A = v.ap = luftFly(v, t, ship); luftTell(v, 'divert', 'Schiff'); }
+    }
+    const T = A.to.p; while (A.via.length && Math.hypot(A.via[0][0] - v.p[0], A.via[0][1] - v.p[2]) < (v.plane ? 50 : 25)) A.via.shift();
+    const W = A.via[0] || [T[0], T[2]], dx = W[0] - v.p[0], dz = W[1] - v.p[2], da = Math.hypot(dx, dz), d = A.via.length ? da + Math.hypot(W[0] - T[0], W[1] - T[2]) : da, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), agl = v.agl === undefined ? 0 : v.agl;
     if (v.gnd) { if (d < 6 && t - A.at > 3000) { v.ap = { st: A.to.ship ? 'load' : 'drop', at: t }; return I; } I.up = v.rpm > 0.95 ? 1 : 0; return I; }
     if (A.to.ship && t - A.at > 90000 && d > 60) A.at = t;
-    let need = T[1] + 16; for (const q of [0, 30, 60, 95]) { if (q > d + 12 && q) break; const g = withNoRigs(() => S.flyGround(v.p[0] + dx / (d || 1) * q, S.FLY.CEIL + 5, v.p[2] + dz / (d || 1) * q)); need = Math.max(need, g.y + (q ? 22 : 15)); }
+    let need = T[1] + 16 + (d > 70 ? A.alt : 0); for (const q of [0, 30, 60, 95]) { if (q > da + 12 && q) break; const g = withNoRigs(() => S.flyGround(v.p[0] + dx / (da || 1) * q, S.FLY.CEIL + 5, v.p[2] + dz / (da || 1) * q)); need = Math.max(need, g.y + (q ? 22 : 15)); }
     const wrap = a => { a %= 6.28319; return a > Math.PI ? a - 6.28319 : a < -Math.PI ? a + 6.28319 : a; };
-    const landing = d < 3.2 || (A.down && d < 7), yawTo = d > 28 ? Math.atan2(-dx, -dz) : A.to.ship ? v.home.yaw : Math.atan2(-(lzone()[0] - T[0]), -(lzone()[2] - T[2])), dy = wrap(yawTo - v.yaw);
+    const landing = d < 3.2 || (A.down && d < 7), yawTo = d > 28 ? Math.atan2(-dx, -dz) : A.to.ship ? v.home.yaw : Math.atan2(-(A.look[0] - T[0]), -(A.look[2] - T[2])), dy = wrap(yawTo - v.yaw);
     I.turn = cl(dy * 1.6, -1, 1);
     if (v.plane) { if (d < 135) v.plane = 0; } else if (d > 185 && agl > 12 && Math.abs(dy) < 0.3 && v.p[1] > need - 4) v.plane = 1;
     if (v.tilt > 0.3) { I.fwd = d < 150 ? -1 : 0.6; I.up = cl((need - v.p[1]) * 0.15, -0.6, 1); return I; }
     if (landing) { A.down = 1; I.up = -1; } else { A.down = 0; I.up = cl((need + cl((d - 20) * 0.1, 0, 8) - v.p[1]) * 0.35, -1, 1); }
-    const climb = v.p[1] < need - 7 && !A.down ? 0.25 : 1, sp = Math.min(17, d * 0.3) * climb, vx = dx / (d || 1) * sp, vz = dz / (d || 1) * sp, f = vx * fx + vz * fz, sd = vx * rx + vz * rz;
+    const climb = v.p[1] < need - 7 && !A.down ? 0.25 : 1, sp = Math.min(17, d * 0.3) * climb, vx = dx / (da || 1) * sp, vz = dz / (da || 1) * sp, f = vx * fx + vz * fz, sd = vx * rx + vz * rz;
     I.fwd = cl(f > 0 ? f / S.FLY.HOV : f / S.FLY.BACK, -1, 1); I.side = cl(sd / S.FLY.SIDE, -1, 1);
     return I;
   }
-  // Absetzstelle: die heiße nah an der Zone nur, wenn wenig Flak steht; sonst die sichere
-  function luftLZ(v) {
-    const L = MAP.luft.lz[Math.min(AL.z, 2)], alive = flaks().filter(f => !f.dead && f.seat[1]).length, hot = v.hp > S.VEH.v22.hp * 0.6 && Math.random() < (alive > 2 ? 0.15 : alive > 1 ? 0.35 : 0.65);
-    return AL.z > 0 && AL.res < 3 ? L[0] : hot ? L[1] : L[0];
+  function luftTell(v, k, n) { for (const p of players.values()) if (p.conn && (craftOf(p) === v || (p.ab && p.ab.v === v.id))) p.conn.send({ t: 'lmsg', k, n }); }
+  // Neuer Flug: Ziel, Umweg über eine Flanke und Höhe sind jedes Mal anders
+  function luftFly(v, t, to) {
+    to = to || luftLZ(v, t); const T = to.p, far = Math.hypot(T[0] - v.p[0], T[2] - v.p[2]), i = nearZone(T, zonesOf(1)), A = { st: 'fly', to, at: t, hp: v.hp, via: [], alt: to.ship ? 0 : anyOf([0, 0, 8, 18, 30]), look: MAP.points[i < 0 ? 0 : i] };
+    if (far > 95 && Math.random() < 0.7) { const s = Math.random() < 0.5 ? -1 : 1, k = rnd(0.4, 0.65); A.via.push([s * rnd(70, 125), v.p[2] + (T[2] - v.p[2]) * k]); }
+    v.lzn = to.ship ? v.lzn : to.n; return A;
+  }
+  // Absetzstelle nach Lage: nah an einer roten Zone, wenig besetzte Flak und Gegner, zuletzt nicht beschossen; dazu etwas Zufall
+  function luftLZ(v, t) {
+    const R = zonesOf(1), main = luftMain(t), guns = flaks().filter(f => !f.dead && f.seat[1]), foes = [...players.values()].filter(p => p.alive && p.team === 1 && !p.veh), weak = v.hp < S.VEH.v22.hp * 0.6 ? 1.8 : 1; let best = null, bs = 1e9;
+    for (const L of MAP.luft.lz) {
+      const P = [L.p[0], L.p[1], L.p[2]], dz = Math.min(...R.map(i => zd(P, i) * (i === main ? 0.65 : 1))); let s = dz + rnd(0, 65);
+      for (const f of guns) s += Math.max(0, 1 - dist3(f.p, P) / 95) * 75 * weak; for (const q of foes) if (dist3(q.p, P) < 32) s += 14;
+      if (AL.hot[L.n] && t - AL.hot[L.n] < 100000) s += 55; if (dz > 85) s += 60; if (v.lzn === L.n) s += 30;
+      if (L.pad !== undefined && own(L.pad) === 0 && v.cargo && AL.res < 5) s -= 50; // Nachschub vorne fehlt
+      if (s < bs) { bs = s; best = L; }
+    }
+    return best;
   }
   // Landung: einmal prüfen, ob der Trupp von hier weiterkommt
   function luftLanded(t) {
     for (const v of vehs) if (v.vel) {
       if (v.dead || !v.gnd) { v.drop = undefined; continue; }
       if (v.drop !== undefined || onShip(v.p)) continue;
-      v.drop = luftReach(v.p); v.dropAt = t + 300;
+      v.drop = luftReach(v.p); v.dropAt = t + 300; v.sq = nearZone(v.p, zonesOf(1)); // der Trupp bleibt meist zusammen
       const n = [...players.values()].filter(p => p.bot && p.ab && p.ab.v === v.id).length, pl = players.get(v.seat[0]);
       if (pl && pl.conn && n) pl.conn.send({ t: 'lmsg', k: v.drop ? 'out' : 'nodrop', n });
     }
@@ -1711,7 +1813,7 @@ function voteOpts() {
       for (const q of players.values()) {
         if (q === b || !q.alive || t < q.protUntil || mate(q, b)) continue;
         const d = dist3(b.p, q.p);
-        if (d > 70) continue;
+        if (d > (AL ? 70 - 42 * AL.fog : 70)) continue;
         const ang = Math.atan2(-(q.p[0] - b.p[0]), -(q.p[2] - b.p[2]));
         let da = ang - b.yaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
         const alerted = ai.alert === q.id && t < ai.alertUntil;
@@ -2301,7 +2403,7 @@ function voteOpts() {
     const snap = { t: 'snap', seq: ++snapSeq, st: t, l };
     if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 1000) / 1000, Math.round(v.roll * 1000) / 1000, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10].concat(v.vel ? [r3(v.tilt), (v.plane ? 1 : 0) | (v.gnd ? 2 : 0), r3(v.rpm), r2(v.vel[0]), r2(v.vel[1]), r2(v.vel[2]), r2(v.thr)] : []));
     if (FL) snap.fl = flugRow();
-    if (luft() && AL) snap.lf = [AL.z, Math.max(0, Math.ceil((AL.end - t) / 1000)), AL.res, AL.ot ? 1 : 0];
+    if (luft() && AL) snap.lf = [cp.score[0], Math.max(0, Math.ceil((AL.end - t) / 1000)), AL.res, AL.ot ? 1 : 0, Math.round(AL.fog * 100), AL.box ? [AL.box.p.map(r2), Math.round(AL.box.prog * 100), AL.box.tm, Math.round((t - AL.box.at) / 100) / 10] : 0];
     if (zMode()) {
       snap.zs = [Z.wave, Z.phase === 'wave' ? 1 : Z.phase === 'break' ? 2 : 0, Z.toSpawn + Z.list.length, Math.max(0, Math.ceil((Z.next - t) / 1000)), Math.max(0, Math.ceil((Z.insta - t) / 1000)), Math.max(0, Math.ceil((Z.dbl - t) / 1000))];
       snap.zd = Z.drops.map(d => [d.id, ['max', 'insta', 'double', 'nuke'].indexOf(d.k), r2(d.p[0]), r2(d.p[1]), r2(d.p[2])]);

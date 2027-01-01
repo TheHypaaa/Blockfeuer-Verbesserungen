@@ -2319,14 +2319,15 @@ function flugMarks(vp, el) {
   if (!c && !MAP.luft) for (const q of crafts()) if (!q.dead && Math.hypot(q.p[0] - me.p[0], q.p[2] - me.p[2]) > 12) L.push([q.p[0], q.p[1] + 8.5, q.p[2], 'Osprey', '#cfe3ff', 0]);
   if (v && v.par) for (const g of FLG.tg) if (g && g.hp > 0 && g.k !== 'puppe' && Math.hypot(g.p[0] - cam.p[0], g.p[2] - cam.p[2]) < 330) L.push([g.p[0], g.p[1] + 4, g.p[2], S.TARGETS[g.k].n, '#ff8a7a', 0, Math.hypot(g.p[0] - cam.p[0], g.p[2] - cam.p[2])]);
   { const T = L.filter(q => q[6]).sort((a, b) => a[6] - b[6]); T.slice(1).forEach(q => { q[3] = '◆'; }); } // nur das nächste Ziel bekommt einen Namen
-  while (el.children.length < L.length) mk('div', 'cpm', '', el);
+  while (el.children.length < L.length) mk('div', 'cpm', '', el); const put = [], top = luft() && TOUCH.on ? (c ? 132 : 104) : 64;
   for (let i = 0; i < el.children.length; i++) {
     const d = el.children[i], q = L[i]; if (!q) { d.style.display = 'none'; continue; }
     const [x, y, z, n, col, keep] = q; let cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12], cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]; const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
-    let sx = (cx / Math.abs(cw) * 0.5 + 0.5) * innerWidth, sy = (1 - (cy / Math.abs(cw) * 0.5 + 0.5)) * innerHeight; const out = cw < 0.1 || sx < 70 || sx > innerWidth - 70 || sy < 60 || sy > innerHeight - 40;
+    let sx = (cx / Math.abs(cw) * 0.5 + 0.5) * innerWidth, sy = (1 - (cy / Math.abs(cw) * 0.5 + 0.5)) * innerHeight; const out = cw < 0.1 || sx < 70 || sx > innerWidth - 70 || sy < (luft() ? top : 60) || sy > innerHeight - 40;
     if (out && !keep) { d.style.display = 'none'; continue; }
     const MR = TOUCH.on ? 300 : 105;
-    if (out) { if (cw < 0.1) { sx = cx > 0 ? innerWidth - MR : 105; sy = clamp(sy, innerHeight * 0.3, innerHeight * 0.6); } sx = clamp(sx, 105, innerWidth - MR); sy = clamp(sy, sx < 320 ? Math.min(250, innerHeight * 0.5) : 64, innerHeight - 120); }
+    if (out) { if (cw < 0.1) { sx = cx > 0 ? innerWidth - MR : 105; sy = clamp(sy, innerHeight * 0.3, innerHeight * 0.6); } sx = clamp(sx, 105, innerWidth - MR); sy = clamp(sy, sx < 320 ? Math.min(250, innerHeight * 0.5) : top, innerHeight - 120); }
+    if (luft()) { for (let k = 0; k < 6; k++) { const o = put.find(r => Math.abs(r[0] - sx) < 120 && Math.abs(r[1] - sy) < 21); if (!o) break; sy = o[1] + 22; } put.push([sx, sy]); } // Schilder nicht übereinander
     d.style.display = 'block'; d.style.left = sx + 'px'; d.style.top = sy + 'px'; const txt = (out ? (sx > innerWidth / 2 ? '▶ ' : '◀ ') : '') + n + (n === '◆' ? '' : '  ' + Math.round(Math.hypot(x - cam.p[0], z - cam.p[2])) + ' m'); if (d.textContent !== txt) d.textContent = txt; if (d.dataset.c !== col) { d.dataset.c = col; d.style.borderColor = d.style.color = col; }
   }
 }
@@ -2507,7 +2508,7 @@ const NET = {
     if (m.cp && m.cp.s) { CP.score = m.cp.s; CP.pts = m.cp.p.map(q => ({ owner: q[0], cap: q[1], prog: q[2] / 100, n: [q[3], q[4]] })); }
     if (m.v) for (const r of m.v) vehSnap(r, ts);
     if (m.fl) flugSnap(m.fl, t);
-    if (m.lf) { LF.z = Math.min(m.lf[0], MAP.points.length - 1); LF.left = m.lf[1]; LF.res = m.lf[2]; LF.ot = m.lf[3]; }
+    if (m.lf) { LF.left = m.lf[1]; LF.res = m.lf[2]; LF.ot = m.lf[3]; LF.fogTo = (m.lf[4] || 0) / 100; const b = m.lf[5]; LF.box = b ? { p: b[0], prog: b[1], tm: b[2], t0: LF.box && LF.box.p[0] === b[0][0] && LF.box.p[2] === b[0][2] ? LF.box.t0 : t - b[3] } : null; }
     for (const e of m.l) {
       if (e[0] === myId) continue;
       const p = players.get(e[0]); if (!p) continue;
@@ -2774,7 +2775,7 @@ const NET = {
     const h1 = mk('h1', '', m.team !== undefined ? (myWin ? 'Dein Team gewinnt!' : m.name + ' gewinnt!') : (myWin ? 'Du gewinnst!' : m.name + ' gewinnt!'), el);
     if (m.team !== undefined) h1.style.color = TEAMS[m.team].css;
     if (Array.isArray(m.rw)) for (const [id, n] of m.rw) RDc.rw.set(id, n);
-    mk('p', '', m.mode === 'sd' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – Runden gewonnen' : m.mode === 'luft' ? (m.team ? 'Der Stützpunkt hält: ' + m.zones + ' von 3 Zonen erobert' : 'Alle drei Zonen erobert') : m.mode === 'duel' ? (RDc.rw.get(m.id) || S.DUEL.win) + ' Runden gewonnen – Duell beendet' : m.mode === 'ctp' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – ' + (MAP.points.length > 1 ? 'Punkte gehalten' : 'Punkt gehalten') : MODES[m.mode] && MODES[m.mode].ffa ? dmLimit + ' Kills – Runde beendet' : 'Tomahawk-Kill – Runde beendet', el);
+    mk('p', '', m.mode === 'sd' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – Runden gewonnen' : m.mode === 'luft' ? (m.team ? 'Der Stützpunkt hält: Blau hatte am Ende ' + m.zones + ' von 3 Zonen' : 'Alle drei Zonen erobert') : m.mode === 'duel' ? (RDc.rw.get(m.id) || S.DUEL.win) + ' Runden gewonnen – Duell beendet' : m.mode === 'ctp' ? 'Blau ' + m.score[0] + ' : ' + m.score[1] + ' Rot – ' + (MAP.points.length > 1 ? 'Punkte gehalten' : 'Punkt gehalten') : MODES[m.mode] && MODES[m.mode].ffa ? dmLimit + ' Kills – Runde beendet' : 'Tomahawk-Kill – Runde beendet', el);
     const ol = mk('ol', '', '', el);
     const rows2 = m.mode === 'duel' ? [...players.values()].sort((a, b) => (RDc.rw.get(b.id) || 0) - (RDc.rw.get(a.id) || 0) || b.kills - a.kills).slice(0, 3) : rows;
     rows2.forEach((p, i) => mk('li', '', (i + 1) + '.  ' + p.name + '  ·  ' + (m.mode === 'duel' ? (RDc.rw.get(p.id) || 0) + ' Runden  ·  ' : mode !== 'gungame' ? '' : 'Stufe ' + (p.lvl + 1) + '  ·  ') + p.kills + ' Kills', ol));
@@ -5385,12 +5386,15 @@ $('shclose').addEventListener('click', () => closeShop(true));
 // ================================================================== Luftangriff (Modus 'luft'): Plätze tauschen, Anzeigen
 // LF: Stand vom Host. Die Rollen-Übersicht (Taste B) nutzt das Shop-Fenster; die Zeilen bleiben stehen und werden nur neu beschriftet,
 // damit ein Tipp während der Aktualisierung nicht ins Leere geht.
-const LF = { z: 0, left: 0, res: 0, ot: 0, t: 0 }, luft = () => mode === 'luft';
+const LF = { left: 0, res: 0, ot: 0, fog: 0, fogTo: 0, box: null }, luft = () => mode === 'luft';
+const lzNear = (p, L) => { let b = -1, bd = 1e9; for (const i of L || MAP.points.map((_, k) => k)) { const d = Math.hypot(MAP.points[i][0] - p[0], MAP.points[i][2] - p[2]); if (d < bd) { bd = d; b = i; } } return b; }; // nächste Zone
+const lzOf = tm => MAP.points.map((_, i) => i).filter(i => (cpPt(i).owner === 0 ? 0 : 1) === tm), lzKeys = L => L.map(i => MAP.points[i][5]).join(' · ');
+const lzAim = () => lzNear(me.p, lzOf(1)); // nächste rote Zone
 const LZONE = i => MAP.points[i] ? MAP.points[i][5] + ' – ' + MAP.points[i][4] : '';
 const seatFree = (v, s) => { const p = players.get(v.seat[s]); return !v.seat[s] || (luft() && !!p && p.bot); }; // im Luftangriff löst man Bots ab
 const seatMine = v => { const d = luft() && MAP.vehicles.find(q => q.id === (v.par || v.id)); return !d || d.team === undefined || d.team < 0 || d.team === myTeam(); };
 const luftFlaks = () => [...VH.values()].filter(v => v.k === 'flak');
-const flakName = v => { const z = MAP.luft.flak[v.id - 1], l = luftFlaks().filter(q => MAP.luft.flak[q.id - 1] === z); return 'Flak ' + MAP.points[z][5] + (l.length > 1 ? l.indexOf(v) + 1 : ''); };
+const flakName = v => { const z = lzNear(v.p), l = luftFlaks().filter(q => !q.dead && lzNear(q.p) === z); return 'Flak ' + MAP.points[z][5] + (l.length > 1 ? l.indexOf(v) + 1 : ''); };
 function luftRole(p) { // [Rang, Rolle, wo]
   const where = () => { const q = p.id === myId ? me.p : p.pos, sh = MAP.luft.ship; if (q[2] > sh[2] - 30 && q[1] > sh[1] - 3) return 'auf dem Schiff'; let b = 0, bd = 1e9; MAP.points.forEach((P, i) => { const d = Math.hypot(P[0] - q[0], P[2] - q[2]); if (d < bd) { bd = d; b = i; } }); return bd < 32 ? 'Zone ' + MAP.points[b][5] : Math.round(bd) + ' m vor Zone ' + MAP.points[b][5]; };
   for (const v of VH.values()) { const s = v.seat.indexOf(p.id); if (s < 0) continue; if (v.k === 'flak') return [0, 'Flak', flakName(v)]; return fly(v) ? [s ? 3 : 0, s ? 'Kopilot' : 'Pilot', 'V-22 Osprey'] : [1 + v.gi, 'Bordschütze ' + (v.gi ? 'rechts' : 'links'), 'V-22 Osprey']; }
@@ -5419,26 +5423,33 @@ function renderRoles() {
 }
 function luftTeamMsg() {
   const mine = players.get(myId); if (!mine) return;
-  announce(mine.team ? 'Verteidiger' : 'Angreifer', mine.team ? 'Haltet die Zonen und holt den Osprey vom Himmel' : 'Fliegt an und erobert Zone A, B und C', 3.4);
+  announce(mine.team ? 'Verteidiger' : 'Angreifer', mine.team ? 'Haltet die Zonen und holt den Osprey vom Himmel' : 'Haltet alle drei Zonen gleichzeitig, die Reihenfolge wählt ihr', 3.4);
 }
 function luftTop(mine, t) {
   craftClasses(); setDisp('rangehud', 'none');
-  const c = cpPt(LF.z), tm = mine ? mine.team : 0, left = Math.max(0, LF.left), con = c.n[0] > 0 && c.n[1] > 0;
-  setTxt('topbar', (tm ? 'Verteidige ' : 'Erobere ') + LZONE(LF.z) + (!tm && LF.z ? '   ·   Nachschub vorne: ' + LF.res : '') + (TOUCH.on ? '' : '   ·   ' + keyName('KeyB') + ' = Platz tauschen'));
-  setTxt('cpa', String(LF.z)); setTxt('cpb', String(MAP.points.length - LF.z));
-  setTxt('cpst', (LF.ot ? 'Verlängerung' : fmtT(left)) + '  ·  ' + (con ? 'Umkämpft!' : c.prog > 0 ? 'Blau erobert … ' + Math.round(c.prog * 100) + ' %' : 'Zone ' + MAP.points[LF.z][5] + ' hält'));
-  const f = $('cpfill'), w = Math.round(c.prog * 100), col = TEAMS[0].css; if (hc.cpw !== w + col) { hc.cpw = w + col; f.style.width = w + '%'; f.style.background = col; }
-  const key = 'L' + LF.z; if (hc.cppts !== key) { hc.cppts = key; const el = $('cppts'); el.textContent = ''; el.style.display = 'flex'; MAP.points.forEach((P, k) => { mk('span', k === LF.z ? 'on' : '', P[5], el).style.background = TEAMS[k < LF.z ? 0 : 1].css; }); }
+  const tm = mine ? mine.team : 0, left = Math.max(0, LF.left), B = lzOf(0), R = lzOf(1), con = i => cpPt(i).n[0] > 0 && cpPt(i).n[1] > 0;
+  setTxt('topbar', (tm ? (B.length ? 'Hole zurück: ' + lzKeys(B) + '   ·   Halte: ' : 'Halte: ') + lzKeys(R) : 'Erobere: ' + lzKeys(R) + (B.length ? '   ·   Nachschub vorne: ' + LF.res : '')) + (TOUCH.on ? '' : '   ·   ' + keyName('KeyB') + ' = Platz tauschen'));
+  setTxt('cpa', String(B.length)); setTxt('cpb', String(R.length));
+  // im Blick: die Zone, in der ich stehe, sonst die, um die gerade am meisten gekämpft wird
+  let z = -1, zs = 0; MAP.points.forEach((P, i) => { const c = cpPt(i), s = c.prog + (con(i) ? 0.5 : 0) + (me.alive && Math.hypot(me.p[0] - P[0], me.p[2] - P[2]) < P[3] ? 2 : 0); if (s > zs) { zs = s; z = i; } });
+  const c = cpPt(Math.max(0, z)), k = c.cap < 0 ? 1 - (c.owner === 0 ? 0 : 1) : c.cap, nm = z >= 0 ? MAP.points[z][5] : '', pr = z >= 0 ? c.prog : 0;
+  setTxt('cpst', (LF.ot ? 'Verlängerung' : fmtT(left)) + '  ·  ' + (z < 0 ? (B.length ? 'Blau hält ' + B.length + ' von ' + MAP.points.length : 'Rot hält alles') : con(z) ? nm + ' umkämpft!' : pr > 0 ? TEAMS[k].n + ' erobert ' + nm + ' … ' + Math.round(pr * 100) + ' %' : TEAMS[c.owner === 0 ? 0 : 1].n + ' hält ' + nm));
+  const f = $('cpfill'), w = Math.round(pr * 100), col = TEAMS[k].css; if (hc.cpw !== w + col) { hc.cpw = w + col; f.style.width = w + '%'; f.style.background = col; }
+  const key = 'L' + MAP.points.map((_, i) => (cpPt(i).owner === 0 ? 0 : 1) + (cpPt(i).n[0] && cpPt(i).n[1] || cpPt(i).prog ? 'x' : '') + (i === z ? 'z' : '')).join(); if (hc.cppts !== key) { hc.cppts = key; const el = $('cppts'); el.textContent = ''; el.style.display = 'flex'; MAP.points.forEach((P, i) => { mk('span', i === z || cpPt(i).prog ? 'on' : '', P[5], el).style.background = TEAMS[cpPt(i).owner === 0 ? 0 : 1].css; }); }
   if (SHOP.open && t > (hc.shopT || 0)) { hc.shopT = t + 0.3; renderRoles(); }
 }
 function luftMarks() { // Markierungen: Zone, Landeplätze, Flak, Osprey
-  const L = [], P = MAP.points[LF.z], a = myTeam() === 0, c = myCraft(), v = myVeh(); if (!P) return L;
-  const far = p => Math.hypot(p[0] - cam.p[0], p[2] - cam.p[2]);
-  if (!(a && c)) L.push([P[0], P[1] + 7, P[2], 'Zone ' + P[5], cpPt(LF.z).n[0] && cpPt(LF.z).n[1] ? '#ffd36b' : a ? '#ffb52e' : '#ff8a7a', 1]);
-  if (a && c && !c.dead) for (const z of MAP.luft.lz[LF.z]) L.push([z.p[0], z.p[1] + 9, z.p[2], z.n, z.hot ? '#ffb52e' : '#7dff9a', z.hot ? 0 : 1]);
+  const L = [], a = myTeam() === 0, c = myCraft(), v = myVeh(), R = lzOf(1);
+  const far = p => Math.hypot(p[0] - cam.p[0], p[2] - cam.p[2]), aim = a ? lzAim() : -1, guns = luftFlaks().filter(f => !f.dead && f.seat[1]);
+  if (!(a && c)) MAP.points.forEach((P, i) => { const q = cpPt(i), hot = (q.n[0] && q.n[1]) || q.prog > 0; L.push([P[0], P[1] + 7, P[2], 'Zone ' + P[5] + (hot ? '!' : ''), hot ? '#ffd36b' : q.owner === 0 ? '#8fc1ff' : '#ff8a7a', hot || i === aim || (!a && lzNear(me.p) === i) ? 1 : 0]); });
+  if (a && c && !c.dead) { // Absetzstellen: die drei besten am Rand festgehalten; grün = gerade kein besetztes Geschütz in der Nähe
+    const Z = MAP.luft.lz.map(z => { const u = guns.some(f => Math.hypot(f.p[0] - z.p[0], f.p[2] - z.p[2]) < 62), d = Math.min(...R.map(i => Math.hypot(MAP.points[i][0] - z.p[0], MAP.points[i][2] - z.p[2]))), o = z.pad !== undefined && cpPt(z.pad).owner === 0; return { z, u, d, s: d + (u ? 45 : 0), o }; }).filter(q => q.d < 85 || q.o).sort((p, q) => p.s - q.s);
+    Z.forEach((q, i) => L.push([q.z.p[0], q.z.p[1] + 9, q.z.p[2], q.z.n + (q.o ? ' (eigener)' : ''), q.o ? '#8fc1ff' : q.u ? '#ffb52e' : '#7dff9a', i < 3 ? 1 : 0]));
+  }
+  if (LF.box) L.push([LF.box.p[0], LF.box.p[1] + 4, LF.box.p[2], 'Nachschubkiste' + (LF.box.prog ? ' ' + LF.box.prog + ' %' : ''), '#ffe08a', c ? 0 : far(LF.box.p) < 110 ? 1 : 0]);
   if (a && !c) for (const q of crafts()) if (!q.dead && far(q.p) > 14) L.push([q.p[0], q.p[1] + 8.5, q.p[2], 'Osprey', '#cfe3ff', me.p[2] > MAP.luft.ship[2] - 30 && me.p[1] > MAP.luft.ship[1] - 3 ? 1 : 0]);
   if (!a && v && v.k === 'flak') for (const q of crafts()) if (!q.dead && q.p[2] < MAP.luft.ship[2] - 20) L.push([q.p[0], q.p[1] + 8 + far(q.p) * 0.09, q.p[2], 'Osprey', '#8fc1ff', 1]);
-  for (const f of luftFlaks()) if (!f.dead && MAP.luft.flak[f.id - 1] >= LF.z && (a ? far(f.p) < 260 : !f.seat[1] && far(f.p) < 70 && !v)) L.push([f.p[0], f.p[1] + 3.4, f.p[2], a ? flakName(f) : 'Flak frei', a ? '#ff8a7a' : '#ddd', 0, far(f.p)]);
+  for (const f of luftFlaks()) if (!f.dead && (a ? far(f.p) < 260 : !f.seat[1] && far(f.p) < 70 && !v)) L.push([f.p[0], f.p[1] + 3.4, f.p[2], a ? flakName(f) : 'Flak frei', a ? '#ff8a7a' : '#ddd', 0, far(f.p)]);
   return L;
 }
 // Flak: Zwillingsgeschütz auf Drehkranz, der Schütze steht hinter dem Schild
@@ -5461,10 +5472,28 @@ function drawFlak(v, t) {
   if (!burnt) { R(0, 0.1, -0.46, 0.02, 0.6, 0.02, met); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; for (const q of [0.1]) drawPrim(limbM(M.pt(T2, Math.cos(a) * q, 0.5 + Math.sin(a) * q, -0.46), M.pt(T2, Math.cos(b) * q, 0.5 + Math.sin(b) * q, -0.46), 0.006), PRIM.cyl, dark, 0, 14); } }
   else if (Math.random() < 0.2) parts.push({ p: [v.p[0] + rnd(-0.4, 0.4), v.p[1] + 1.2, v.p[2] + rnd(-0.4, 0.4)], v: [rnd(-0.3, 0.3), rnd(1.4, 2.6), rnd(-0.3, 0.3)], life: rnd(1.5, 3), max: 3, s0: 0.4, s1: 2, c: [0.12, 0.11, 0.1], a: 0.5, soft: 0.3, g: -0.3 });
 }
+// Nebel (Ereignis): Dichte und Himmel der Karte werden weich verschoben
+function luftFog(dt) {
+  const e = MAP.env; if (!MAP.luft || !e) return; const b = e.klar || (e.klar = { fogD: e.fogD, skyZ: e.skyZ, skyH: e.skyH, sunCol: e.sunCol });
+  LF.fog = luft() ? lerp(LF.fog, LF.fogTo, Math.min(1, dt * 1.5)) : 0; const k = LF.fog < 0.005 ? 0 : LF.fog, mix = (p, q, w) => p.map((v, i) => v + (q[i] - v) * w);
+  e.fogD = b.fogD + 0.0135 * k; e.skyZ = mix(b.skyZ, e.fog, 0.9 * k); e.skyH = mix(b.skyH, e.fog, 0.9 * k); e.sunCol = mix(b.sunCol, [1, 1, 1], 0.6 * k);
+}
+// Nachschubkiste: sechs Sekunden am Fallschirm, dann steht sie mit Ring am Boden
+function drawLuftBox(t) {
+  const B = LF.box; if (!B || !luft()) return; const fall = Math.max(0, 6 - (t - B.t0)) / 6, m = M.mul(M.trans(B.p[0], B.p[1] + fall * 45, B.p[2]), M.rotY(0.5 + fall * 2)), W = [0.42, 0.34, 0.2], K2 = [0.24, 0.27, 0.19];
+  drawPrim(M.box(m, 0, 0.6, 0, 1.5, 1.1, 1.1, TMP), PRIM.rbox, W, 0, 30); for (const x of [-0.55, 0, 0.55]) drawPrim(M.box(m, x, 0.6, 0, 0.12, 1.16, 1.16, TMP), PRIM.rbox, K2, 0, 14); drawPrim(M.box(m, 0, 1.2, 0, 0.3, 0.1, 0.3, TMP), PRIM.cyl, [1, 0.75, 0.2], (t * 2 % 1) < 0.5 ? 1 : 0.15, 14);
+  if (fall > 0) { for (let i = -3; i <= 3; i++) { const a = i * 0.32; drawPrim(M.box(M.mul(M.mul(m, M.trans(Math.sin(a) * 3.1, 2.6 + Math.cos(a) * 3.1, 0)), M.rotZ(-a)), 0, 0, 0, 1.05, 0.14, 2.4, TMP), PRIM.rbox, i & 1 ? [0.85, 0.42, 0.1] : [0.9, 0.88, 0.8], 0, 30); if (i & 1) drawPrim(limbM(M.pt(m, 0, 1.2, 0), M.pt(m, Math.sin(a) * 3.1, 2.55 + Math.cos(a) * 3.1, 0), 0.015), PRIM.cyl, [0.1, 0.1, 0.1], 0, 30); } return; }
+  const c = B.prog ? B.tm === 1 ? [1, 0.31, 0.27] : [0.31, 0.55, 1] : [1, 0.85, 0.5], n = 24, r = S.LUFT.box; for (let i = 0; i < n; i++) { const a = (i + t * 0.3) / n * 6.283, x = B.p[0] + Math.cos(a) * r, z = B.p[2] + Math.sin(a) * r; drawPrim(M.box(M.mul(M.trans(x, B.p[1] + 0.25, z), M.rotY(-a)), 0, 0, 0, 0.08, 0.12, 0.55, TMP), PRIM.rbox, c, 0.8, 14); }
+}
 Object.assign(NET, {
   lmsg(m) {
     const a = myTeam() === 0, c = myCraft(), by = players.get(m.by), nm = by ? by.name : '';
-    if (m.k === 'zone') { announce('Zone ' + MAP.points[m.i][5] + (a ? ' erobert!' : ' verloren!'), m.i < MAP.points.length - 1 ? (a ? 'Neuer Landeplatz frei · weiter zu ' : 'Zurück zu ') + LZONE(m.i + 1) : '', 3.2); if (a) Snd.level(); else Snd.death(); feedSys('Blau erobert Zone ' + LZONE(m.i)); }
+    if (m.k === 'zone') { const own = m.tm === myTeam(); announce('Zone ' + MAP.points[m.i][5] + (own ? m.tm ? ' zurückgeholt!' : ' erobert!' : ' verloren!'), m.n >= MAP.points.length ? '' : m.tm === 0 ? (a ? 'Neuer Landeplatz frei · es fehlen noch ' + (MAP.points.length - m.n) : 'Holt sie zurück, ihre Flak ist weg') : a ? 'Blau hält noch ' + m.n + ' von ' + MAP.points.length : 'Blau hält noch ' + m.n, 3.2); if (own) Snd.level(); else Snd.death(); feedSys(TEAMS[m.tm].n + ' erobert Zone ' + LZONE(m.i)); }
+    else if (m.k === 'gun') { feedSys('Neue Flak bei Zone ' + MAP.points[m.i][5]); if (!a) announce('Neue Flak', 'Steht bei Zone ' + MAP.points[m.i][5], 2); }
+    else if (m.k === 'fog') announce('Nebel zieht auf', a ? 'Gute Zeit für einen Anflug, die Flak sieht weniger weit' : 'Die Flak sieht jetzt weniger weit', 3);
+    else if (m.k === 'box') { announce('Nachschubkiste', (a ? 'Fällt nahe Zone ' + MAP.points[m.i][5] + ': holt sechs Plätze für vorne' : 'Fällt nahe Zone ' + MAP.points[m.i][5] + ': bringt sofort eine neue Flak'), 3); Snd.streak(); }
+    else if (m.k === 'boxed') feedSys(TEAMS[m.tm].n + ' sichert die Nachschubkiste');
+    else if (m.k === 'divert') announce('Zu viel Beschuss', 'Neues Ziel: ' + m.n, 2.4);
     else if (m.k === 'craft') { announce('Osprey abgeschossen', a ? 'In 14 Sekunden steht ein neuer auf dem Schiff' : 'Der nächste Anflug kommt später', 2.6); if (nm) feedSys(nm + ' holt den Osprey vom Himmel'); }
     else if (m.k === 'flak') { const f = VH.get(m.i); feedSys((f ? flakName(f) : 'Flak') + ' zerstört' + (nm ? ' von ' + nm : '')); if (a) announce('Flak ausgeschaltet', 'Der Anflug ist sicherer', 2); if (by) by.kills++; }
     else if (m.k === 'res' && a) { announce('Nachschub gelandet', m.n + ' Angreifer können vorne einsteigen', 2.6); Snd.streak(); }
@@ -5484,7 +5513,7 @@ Object.assign(NET, {
     const ca = m.ab ? VH.get(m.ab[0]) : null, v = [...VH.values()].find(q => q.seat.includes(myId));
     if (ca) { me.ab = { v: ca.id, l: m.ab.slice(1), yaw: ca.yaw, vo: 0 }; me.p = S.vehMat(ca, m.ab[1], m.ab[2], m.ab[3]); me.visY = me.p[1]; }
     SHOP.open = false; $('shop').classList.remove('on'); fx.flashIn = t; Snd.init(); lockMouse();
-    if (v) enterSeat(v, v.seat.indexOf(myId), t); else announce('Soldat', ca ? 'Du bist an Bord' : myTeam() ? 'Verteidige ' + LZONE(LF.z) : 'Erobere ' + LZONE(LF.z), 2);
+    if (v) enterSeat(v, v.seat.indexOf(myId), t); else announce('Soldat', ca ? 'Du bist an Bord' : myTeam() ? 'Halte die Zonen ' + lzKeys(lzOf(1)) : 'Nächste rote Zone: ' + LZONE(lzAim()), 2);
     updateScreens();
   }
 });
@@ -6581,7 +6610,7 @@ function frame() {
   }
   vehInterp(t, dt);
   for (const p of players.values()) if (p.id !== myId && p.abv && p.abl) p.pos = S.vehMat(p.abv, p.abl[0], p.abl[1], p.abl[2]);
-  flugTick(t, dt);
+  flugTick(t, dt); luftFog(dt);
   if (joined) {
     if (me.alive && gameState === 'play' && !rdFrozen() && !RDc.bactOn) moveMe(t, dt); else { me.v = [0, 0, 0]; if (rdFrozen() && me.alive) me.sprintT = 0; }
     weaponTick(t, dt);
@@ -6668,7 +6697,7 @@ function frame() {
     for (const p of players.values()) { if ((p.id === myId && !selfVis) || (!p.alive && kcOn)) continue; drawPlayer(p, t); }
     kcRestore();
     for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < 160) drawVehicle(v, t);
-    drawFlug(t);
+    drawFlug(t); drawLuftBox(t);
     if (mode === 'zombies') {
       if (ZM.ok) drawZombiesGL(t, true); else { for (const z of ZB.list.values()) drawZombie(z, t, 0); for (const c of ZB.corpses) drawZombie(c, t, 1); }
       for (const u of ZB.turrets.values()) drawTurret(u, t);
@@ -6720,7 +6749,7 @@ function frame() {
   if (heat) gl.uniform1f(PW.u.uHot, 0);
   kcRestore();
   for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < (fly(v) ? 700 : 260)) drawVehicle(v, t);
-  drawFlug(t); for (const v of crafts()) drawScreens(v, t, vp);
+  drawFlug(t); drawLuftBox(t); for (const v of crafts()) drawScreens(v, t, vp);
   drawGads(t); drawRockets(t); if (mode === 'zombies') drawZWorld(t);
   drawBomb(t); drawSites(t); drawHooks(t);
   drawArrows(); drawApicks(t);
@@ -6953,7 +6982,8 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
   { t: 'Neuer Modus „Luftangriff“', d: '01.01.2027', items: [
-    ['n', 'Im Menü „Luftangriff“ (oder in der Lobby mit Freunden): Blau fliegt mit dem V-22 Osprey vom Schiff aus an, setzt Trupps ab und erobert den Stützpunkt Nordkap in drei Zonen. Jede eroberte Zone wird zum neuen Landeplatz, auf dem der Osprey Nachschub absetzt.'],
+    ['n', 'Im Menü „Luftangriff“ (oder in der Lobby mit Freunden): Blau fliegt mit dem V-22 Osprey vom Schiff aus an, setzt Trupps ab und gewinnt, sobald es alle drei Zonen des Stützpunkts Nordkap gleichzeitig hält. Die Reihenfolge ist frei, und Rot kann Zonen zurückholen. Jede eroberte Zone wird zum Landeplatz für Nachschub.'],
+    ['n', 'Keine Runde läuft wie die andere: Die Flak steht jedes Mal woanders, Bot-Piloten wählen Weg und Landestelle nach der Lage, Trupps kommen über die Flanke, und mal zieht Nebel auf oder eine Nachschubkiste fällt zwischen die Zonen.'],
     ['n', 'Rot verteidigt mit Infanterie und Flak. Die Geschütze lassen sich zu Fuß ausschalten, dann wird der Anflug sicherer.'],
     ['n', 'Platz tauschen: Mit B (Touch: Knopf „⇄“) übernimmst du jederzeit den Platz eines Bots, als Pilot, Bordschütze, Flakschütze oder Soldat, auf beiden Seiten. Der Bot macht auf deinem Platz weiter. Plätze echter Spieler sind tabu.'],
     ['n', 'Bots füllen alle 16 Plätze und können jetzt den Osprey fliegen, die Bord-Miniguns und die Flak bedienen. Der Modus geht also auch ganz allein.']
