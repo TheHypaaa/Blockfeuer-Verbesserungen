@@ -377,6 +377,7 @@ Die Seite merkt selbst, ob sie von diesem Server kommt, und zeigt dann statt „
 | `tools/build_assets.py` | Erzeugt `assets/` aus den Original-Paketen (siehe unten) |
 | `tools/ak47.py`, `tools/m4a1.py` | Bauen AR-47 und M4 aus Code und tauschen sie in `assets/` aus, z. B. `python3 tools/ak47.py assets` |
 | `tools/attachments.py` | Baut alle Visiere und Aufsätze aus Code und tauscht sie in `assets/` aus: `python3 tools/attachments.py assets` |
+| `tools/v22.py` | Baut den V-22 Osprey (Requisite `bf:V22`) aus Code und trägt ihn in `assets/` ein: `python3 tools/v22.py`; mit `--glb datei.glb` als GLB |
 | `tools/gunkit.py` | Baukasten für eigene Waffenmodelle (Grundformen, Picatinny-Schienen, Austausch in `assets/`) |
 | `version.txt` | Aktuelle Spielversion. Muss bei jedem Update zusammen mit `VERSION` in `shared.js` und den `?v=`-Angaben der Skripte in `index.html` erhöht werden (sonst lädt der Browser alte Dateien bzw. der Host lehnt Spieler ab) |
 
