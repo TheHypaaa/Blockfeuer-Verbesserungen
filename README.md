@@ -201,6 +201,10 @@ Auf **Küstenland** stehen Quads: in jedem Lager zwei zivile und ein Militär-Qu
 - **Schaden:** Kugeln treffen zuerst die Karosserie (40 % Schaden), Explosionen voll. Wird ein Quad zerstört, sterben die Insassen; das Wrack brennt kurz und das Quad steht nach 25 s wieder an seinem Platz. Verlassene Quads kehren nach 90 s zurück. Ab etwa 22 km/h überfährt man Gegner.
 - Eigenes Team beschädigt besetzte eigene Fahrzeuge nicht.
 
+### V-22 Osprey
+
+Auf beiden Landeplätzen von Küstenland steht ein Osprey. Er fliegt nicht, ist aber begehbar: hinten über die Rampe oder auf beiden Seiten durch die Öffnung hinter dem Cockpit. Durch den Laderaum kommst du bis zu den Pilotensitzen. An jeder Seitenöffnung ist eine **Bord-Minigun** montiert: **E** übernimmt sie und lässt sie wieder los, die Maus schwenkt (begrenzt auf die jeweilige Seite), Linksklick feuert. Die Läufe brauchen einen Moment zum Anlaufen und überhitzen bei Dauerfeuer. Auf anderen Karten lässt er sich mit `osprey(K, x, y, z)` in `shared.js` aufstellen.
+
 ## Küstenland (große Karte)
 
 Etwa 230 × 190 m mit echtem Gelände (Hügel, Senken, Sandstrand, Meer) und Quads zum Fahren.

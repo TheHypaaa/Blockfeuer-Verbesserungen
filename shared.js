@@ -30,6 +30,7 @@
     // Raketenwerfer (Werkzeug-Slot): Rakete als Geschoss, großer Schaden an Fahrzeugen. Quad-MG: nur für den Schützen auf dem Militär-Quad
     rpg:      { name: 'Raketenwerfer', short: 'RPG',    cls: 'launcher', rk: 'rocket', dmg: 120, head: 1.0, rpm: 40,  auto: false, mag: 1,  reload: 2.4, ads: 0.3,  spread: 0.003, move: 0.05, kick: 0,     bloom: 0,     pellets: 1, fs: 99, fe: 150, fmin: 1,    speed: 0.88, tool: true },
     vmg:      { name: 'Quad-MG',      short: 'Quad-MG',  cls: 'lmg',     rk: 'none',  dmg: 22,  head: 1.5, rpm: 640, auto: true,  mag: 999, reload: 0,  ads: 0.2,  spread: 0.011, move: 0,    kick: 0,     bloom: 0,     pellets: 1, fs: 30, fe: 90,  fmin: 0.6,  speed: 1, mounted: true, pen: 0.35 },
+    mini:     { name: 'Bord-Minigun', short: 'Minigun',  cls: 'lmg',     rk: 'none',  dmg: 13,  head: 1.4, rpm: 1200, auto: true, mag: 999, reload: 0,  ads: 0.2,  spread: 0.014, move: 0,    kick: 0,     bloom: 0,     pellets: 1, fs: 30, fe: 90,  fmin: 0.6,  speed: 1, mounted: true, pen: 0.35 },
     knife:    { name: 'Kampfmesser',  short: 'Messer',   cls: 'knife',   rk: 'none',  dmg: 55,  head: 1.0, rpm: 110, auto: true,  mag: 0,  reload: 0,   ads: 0.2,  spread: 0,      move: 0,     kick: 0,     bloom: 0,     pellets: 1, fs: 9,  fe: 10,  fmin: 1,    speed: 1.14, melee: true, range: 2.3 },
     // Tomahawk: Nahkampf (Linksklick) und Wurf (Rechtsklick); geworfen fliegt er mit Fallkurve, steckt fest und wird aufgehoben (oder kommt nach throwBack s zurück)
     tomahawk: { name: 'Tomahawk',    short: 'Tomahawk', cls: 'axe',     rk: 'none',  dmg: 65,  head: 1.4, rpm: 85,  auto: false, mag: 0,  reload: 0,   ads: 0.2,  spread: 0,      move: 0,     kick: 0,     bloom: 0,     pellets: 1, fs: 9,  fe: 10,  fmin: 1,    speed: 1.1,  melee: true, range: 2.5, throwV: 25, throwG: 12, throwDmg: 150, throwBack: 9 },
@@ -75,7 +76,10 @@
   // Quads: Vorderseite -z, y = 0 am Boden. seats: Sitzart je Platz ('drive' Fahrer, 'ride' Beifahrer, 'gun' MG-Schütze)
   const VEH = {
     quad:  { n: 'Quad', hp: 240, max: 17, acc: 9, rev: 6, turn: 1.9, seats: ['drive', 'ride'], len: [-1.15, 1.15], seat: [[0, 1.02, 0.12], [0, 1.08, 0.68]] },
-    mquad: { n: 'Militär-Quad', hp: 340, max: 15, acc: 8, rev: 5.5, turn: 1.7, seats: ['drive', 'gun'], len: [-1.15, 1.6], seat: [[0, 1.02, -0.08], [0, 0.98, 1.2]], gun: [0, 1.98, 0.9] }
+    mquad: { n: 'Militär-Quad', hp: 340, max: 15, acc: 8, rev: 5.5, turn: 1.7, seats: ['drive', 'gun'], len: [-1.15, 1.6], seat: [[0, 1.02, -0.08], [0, 0.98, 1.2]], gun: [0, 1.98, 0.9], w: 'vmg' },
+    // Bord-Minigun im Seitenfenster (Osprey): fest eingebaut, nur der Schützenplatz (Platz 1), unzerstörbar – der Schütze selbst ist das Ziel.
+    // arc = Schwenkbereich nach links/rechts, pit = [runter, hoch]
+    mini:  { n: 'Bord-Minigun', fixed: true, hp: 1000, seats: [null, 'gun'], len: [-0.5, 0.2], seat: [[0, 0, 0], [0, 0, 0]], gun: [0, 1.36, -0.55], w: 'mini', arc: 1.1, pit: [-0.75, 0.45] }
   };
   const VHALF = 0.68, VTOP = 1.15;
   const ARROW_G = 9; // Fallbeschleunigung der Pfeile (etwas weniger als echte Schwerkraft, fühlt sich besser an)
@@ -381,7 +385,7 @@
     if (mode === 'bogen') return slot === 0 ? 'bow' : slot === 1 ? 'sword' : null; // Bogenschützen: nur Bogen und Schwert
     if (slot === 2) return 'knife';
     if (slot === 6) return mode !== 'gungame' && toolOf(mode, lo) === 'rpg' ? 'rpg' : null; // Werkzeug-Slot (nur der Raketenwerfer ist eine Waffe)
-    if (slot === 9) return 'vmg';
+    if (slot === 9) return 'vmg'; // am Bord-Minigun nimmt der Host 'mini' (VEH.w)
     if (jugg && slot === 0) return 'lmg'; // Juggernaut trägt immer das MG
     if (mode === 'zombies' || mode === 'sd') return slot === 0 ? (lo && lo.zp) || null : slot === 1 ? (lo && lo.zs) || 'pistol' : null;
     if (mode === 'duel') return slot === 0 ? (lo && lo.zp) || 'pistol' : null; // Duell: nur die Rundenwaffe (+ Messer)
@@ -1484,6 +1488,38 @@
       env: { sun: [0.75, 0.22, -0.45], sunCol: [2.3, 1.25, 0.75], ambT: [0.2, 0.2, 0.33], ambB: [0.12, 0.1, 0.12], fog: [0.27, 0.23, 0.3], fogD: 0.02, skyZ: [0.12, 0.13, 0.3], skyH: [0.62, 0.36, 0.3], sunC: [1, 0.55, 0.3], clouds: 0.55 } };
   }
 
+  // ------------------------------------------- V-22 Osprey (Modell bf:V22 aus tools/v22.py)
+  // Begehbares Flugzeug in Originalgröße, Bug nach +z, y = Boden. Laderampe hinten, Seitentüren hinter dem Cockpit, Durchgang ins Cockpit.
+  // Kollision in den Maßen von tools/v22.py: a = nach hinten, b = nach links (gespiegelt), h = Höhe über der Rumpflinie (Boden -1.98).
+  // Liefert die beiden Bord-Miniguns als Einträge für vehicles. Platzbedarf: 24,5 m breit, 19,5 m lang.
+  function osprey(K, x, y, z) {
+    const c = [0.5, 0.53, 0.56], M = MAT.metal, FL = -1.21;
+    const box = (a0, a1, b0, b1, h0, h1) => K.B(x + b0, z + 6.9 - a1, x + b1, z + 6.9 - a0, y + h0 + 1.98, y + h1 + 1.98, c, M);
+    const two = (a0, a1, b0, b1, h0, h1) => { box(a0, a1, b0, b1, h0, h1); box(a0, a1, -b1, -b0, h0, h1); };
+    K.Q('bf:V22', x, z, 0, null, { y, org: true }); K.hide(true);
+    // Boden, Bug, Pult, Cockpitwände (über der Brüstung offen: durch die Scheiben kann man schauen und schießen)
+    box(-0.35, 10.72, -1.6, 1.6, -1.5, FL); box(-1.4, -0.9, -0.6, 0.6, -1.3, -0.6); box(-0.9, -0.35, -1.05, 1.05, -1.4, -0.25);
+    box(-0.35, 0.1, -1.2, 1.2, FL, -0.12); two(-0.35, 0.4, 1.24, 1.44, -1.5, -0.12); two(0.4, 2.3, 1.47, 1.67, -1.5, -0.1);
+    two(0.5, 1.08, 0.33, 0.87, FL, 0.3); box(0.1, 0.95, -0.17, 0.17, FL, -0.7);
+    // Schott mit Durchgang, Wände mit Tür und MG-Fenster
+    two(1.92, 2.0, 0.5, 1.5, FL, 1.05); box(1.92, 2.0, -0.5, 0.5, 0.76, 1.05);
+    two(2.0, 2.3, 1.47, 1.67, -0.1, 1.05); two(2.3, 3.45, 1.47, 1.67, 0.7, 1.05); two(3.45, 3.8, 1.47, 1.67, FL, 1.05);
+    two(3.8, 5.0, 1.47, 1.67, FL, -0.1); two(3.8, 5.0, 1.47, 1.67, 0.72, 1.2); two(5.0, 10.72, 1.47, 1.67, -1.5, 1.4);
+    two(5.5, 10.9, 1.67, 2.45, -1.5, -0.35); two(10.72, 11.8, 1.2, 1.64, -1.1, 1.05); two(11.8, 12.98, 1.2, 1.6, -0.62, 1.05); two(12.98, 14.0, 1.2, 1.55, -0.05, 1.05); two(14.0, 14.9, 1.2, 1.55, 0.3, 1.05);
+    // Dach, Flügel, Leitwerk
+    box(0.3, 1.0, -1.15, 1.15, 0.9, 1.0); box(1.0, 4.4, -1.3, 1.3, 1.05, 1.25); box(4.4, 5.5, -1.5, 1.5, 1.05, 1.9); box(5.5, 9.0, -1.5, 1.5, 1.05, 2.4); box(9.0, 14.9, -1.35, 1.35, 1.05, 1.35);
+    two(5.3, 7.9, 1.5, 6.5, 1.85, 2.5); box(14.9, 17.65, -1.5, 1.5, 0.75, 1.35); two(15.35, 17.65, 1.5, 2.7, 1.02, 1.38); two(15.6, 17.65, 2.64, 2.9, 0.4, 3.9);
+    // Gondeln, Fahrwerk, Trittstufen
+    two(5.5, 7.3, 6.5, 7.85, 0, 4.0); two(6.3, 7.3, 6.6, 7.6, 4.0, 4.9);
+    two(8.46, 9.26, 1.52, 2.24, -1.98, -1.5); box(-0.7, -0.15, -0.28, 0.28, -1.98, -1.4); two(2.35, 3.41, 1.67, 2.13, -1.73, -1.64);
+    // Sitzbänke (Kante niedrig genug zum Draufsteigen), Munitionskisten
+    two(5.32, 9.53, 1.02, 1.47, FL, FL + 0.44); two(5.05, 5.32, 1.0, 1.47, FL, FL + 0.5);
+    // Laderampe als flache Stufen
+    for (let i = 0; i < 8; i++) { const a = 10.72 + i * 0.3, h = FL - 0.03 - (i + 0.5) * 0.09; box(a, a + 0.3, -1.17, 1.17, h - 0.1, h); }
+    K.hide(false);
+    return [1, -1].map(s => ({ k: 'mini', p: [x + s, z + 2.5], y: y + FL + 1.98, yaw: -s * Math.PI / 2, team: -1 }));
+  }
+
   // ------------------------------------------- Karte 5: Küstenland (groß, mit Gelände)
   // Hügeliges Land am Meer: Dorf in der Mitte, zwei Stützpunkte (West/Ost), Bahnhof und Hafen mit Containern im Süden,
   // Waldstück im Norden. Fünf Eroberungspunkte A–E, Teams starten in ihren Lagern (HQ) an den Seiten.
@@ -1769,6 +1805,7 @@
       q('zv:Vehicle_Pickup', 93, -30, Math.PI / 2, [2.0, null, 4.6], { y }); hide(true); b(90.7, -31, 95.3, -29, y, y + 1.8, C.metal, M.paint); hide(false);
     }
     base(-1); base(1);
+    const guns = [...osprey(K, -90, 2.57, -42.7), ...osprey(K, 90, 2.57, -42.7)]; // auf den Landeplätzen beider Stützpunkte
 
     // --------------------------------------------------------- Lager (Teamstart)
     function camp(sx, col) {
@@ -2171,7 +2208,7 @@
       vehicles.push({ k: 'quad', p: [108 * sx, 9.8], yaw, team }, { k: 'quad', p: [108 * sx, 13.4], yaw, team }, { k: 'mquad', p: [108 * sx, 17], yaw, team });
     }
     vehicles.push({ k: 'quad', p: [-24, -40.5], yaw: Math.PI / 2, team: -1 }, { k: 'quad', p: [-70, 37], yaw: -Math.PI / 2, team: -1 }, { k: 'quad', p: [26, 55], yaw: Math.PI / 2, team: -1 },
-      { k: 'mquad', p: [-78, -36], yaw: -Math.PI / 2, team: -1 }, { k: 'mquad', p: [78, -36], yaw: Math.PI / 2, team: -1 });
+      { k: 'mquad', p: [-78, -36], yaw: -Math.PI / 2, team: -1 }, { k: 'mquad', p: [78, -36], yaw: Math.PI / 2, team: -1 }, ...guns);
     return {
       HX, HZ, spawns, items, points, cpRate: 0.4, cpLimit: 300, big: true, vehicles,
       point: [points[2][0], points[2][1], points[2][2], points[2][3]],
@@ -6252,7 +6289,7 @@
     MAP.apick = (res.apick || []).map(s => [s[0], groundAt(s[0], s[1], s[2]), s[2]]); // Spezialpfeile (Bogenmodus)
     // Suchen & Zerstören: Bombenplätze [x, z, Radius, Kürzel] (Höhe vom Boden)
     MAP.sd = res.sd ? { sites: res.sd.sites.map(q => [q[0], q[1], q[2], q[3], groundAt(q[0], 30, q[1])]) } : null;
-    MAP.vehicles = (res.vehicles || []).map((v, i) => ({ id: i + 1, k: v.k, team: v.team, yaw: v.yaw, p: [v.p[0], groundAt(v.p[0], 40, v.p[1]), v.p[1]] }));
+    MAP.vehicles = (res.vehicles || []).map((v, i) => ({ id: i + 1, k: v.k, team: v.team, yaw: v.yaw, p: [v.p[0], v.y !== undefined ? v.y : groundAt(v.p[0], 40, v.p[1]), v.p[1]] })); // y fest angeben, wenn ein Dach darüber liegt
     return MAP;
   }
 
@@ -6367,6 +6404,7 @@
   // Strahl gegen ein Fahrzeug (gedrehter Kasten, nur Gierwinkel). v = { k, p, yaw }. Liefert t oder -1.
   function rayVeh(ox, oy, oz, dx, dy, dz, v) {
     const T = VEH[v.k], c = Math.cos(v.yaw), s = Math.sin(v.yaw), rx = ox - v.p[0], rz = oz - v.p[2];
+    if (T.fixed) return -1;
     const lx = rx * c - rz * s, lz = rx * s + rz * c, ldx = dx * c - dz * s, ldz = dx * s + dz * c;
     return rayAABB(lx, oy - v.p[1], lz, ldx, dy, ldz, -VHALF, 0.05, T.len[0], VHALF, VTOP, T.len[1]);
   }

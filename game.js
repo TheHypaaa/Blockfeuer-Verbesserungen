@@ -307,6 +307,7 @@ vec3 detail(vec3 c, float m, vec3 P, inout vec3 N, float base){
 }
 vec3 aces(vec3 x){ return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main(){
+  if (vMA.x > 9.2 && vMA.x < 9.4 && !gl_FrontFacing) discard; // einseitiges Glas (Cockpit): von innen durchsichtig
   vec3 N = normalize(vN);
   float spec, emis;
   vec3 base = vMA.x > 29.5 ? charSurf(vC, vMA.x, spec, emis) : vMA.x > 16.5 ? skinSurf(vC, vMA.x, spec, emis) : surf(vC, vMA.x, vW, N, spec, emis);
@@ -656,7 +657,7 @@ function writeProp(data, o, p, far) {
   const e = MD.json.city[p.m]; if (!e) return o;
   const dv = MD.dv, vo = p.v && e.vb !== undefined ? MD.json.varOffset[p.v - 1] + (e.vb - e.r[0]) * 4 : 0;
   const cx = p.org ? 0 : (e.min[0] + e.max[0]) / 2, cz = p.org ? 0 : (e.min[2] + e.max[2]) / 2, y0 = e.min[1];
-  let sc = p.s;
+  let sc = p.s || [1, 1, 1];
   if (p.f) { // Zielmaße [Breite, Höhe, Tiefe] im Modellraum; fehlende Achsen = Mittel der angegebenen
     const d = [0, 1, 2].map(k => Math.max(1e-3, e.max[k] - e.min[k])), q = p.f.map((v, k) => v == null ? null : v / d[k]), g = q.filter((v, k) => v != null && d[k] > 2e-3);
     const avg = g.length ? g.reduce((a, b) => a + b, 0) / g.length : 1; // flache Achsen (Teppich, Blut) zählen nicht mit
@@ -675,7 +676,7 @@ function writeProp(data, o, p, far) {
     data[o++] = p.x + X * c + Z * s; data[o++] = p.y + Y; data[o++] = p.z - X * s + Z * c;
     data[o++] = nx * c + nz * s; data[o++] = ny; data[o++] = -nx * s + nz * c;
     data[o++] = r / 255; data[o++] = g / 255; data[o++] = b / 255;
-    data[o++] = glass && b > 150 && b > r + 30 && g > r ? 9 : 0; // Fensterglas (Kenney-Gebäude) spiegelt
+    data[o++] = dv.getUint8(q + 15) === 2 ? 9.3 : glass && b > 150 && b > r + 30 && g > r ? 9 : 0; // Fensterglas (Kenney-Gebäude) spiegelt
     data[o++] = far || ny > 0.7 ? -100 : (ny < -0.7 ? -1 : p.y);
   }
   return o;
@@ -1564,6 +1565,7 @@ function turretM(v) { const g = vT(v).gun; return M.mul(M.mul(M.mul(vehM(v), M.t
 // der Schütze steht auf der Plattform hinter dem MG (dreht mit, bleibt aber auf der Plattform)
 function gunStand(v) {
   const T = vT(v), g = T.gun, a = v.ty - v.yaw;
+  if (T.fixed) return S.vehMat(v, g[0] + Math.sin(a) * 0.7, T.seat[1][1], g[2] + Math.cos(a) * 0.7);
   return S.vehMat(v, clamp(g[0] + Math.sin(a) * 0.55, -0.48, 0.48), T.seat[1][1], clamp(g[2] + Math.cos(a) * 0.55, 0.62, 1.5));
 }
 function seatBase(v, s) {
@@ -1631,17 +1633,18 @@ function vehInterp(t, dt) {
 // ---- Ein- und Aussteigen
 function nearVeh(maxD) {
   let best = null, bd = maxD;
-  for (const v of VH.values()) { if (v.dead) continue; const d = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]); if (d < bd && Math.abs(v.p[1] - me.p[1]) < 2.5) { bd = d; best = v; } }
+  for (const v of VH.values()) { if (v.dead) continue; const d = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]); if (vT(v).fixed && (d > 1.5 || Math.abs(v.p[1] - me.p[1]) > 0.6 || !S.losClear([me.p[0], me.p[1] + 1, me.p[2]], [v.p[0], v.p[1] + 1, v.p[2]]))) continue; if (d < bd && Math.abs(v.p[1] - me.p[1]) < 2.5) { bd = d; best = v; } }
   return best;
 }
 // Platzwahl: wer hinter dem Fahrzeug steht, bekommt zuerst den hinteren Platz (MG bzw. Beifahrer), sonst den Fahrersitz
 function prefSeat(v) {
+  if (vT(v).fixed) return v.seat[1] ? -1 : 1;
   const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), lz = (me.p[0] - v.p[0]) * sn + (me.p[2] - v.p[2]) * c;
   const order = lz > 0.55 ? [1, 0] : [0, 1];
   return order.find(i => !v.seat[i]) ?? -1;
 }
 function switchSeat(t) {
-  const v = myVeh(); if (!v) return;
+  const v = myVeh(); if (!v || vT(v).fixed) return;
   const to = 1 - me.veh.s;
   if (v.seat[to]) { announce('Platz besetzt', '', 1); return; }
   send({ t: 'vswitch' });
@@ -1666,7 +1669,8 @@ function enterSeat(v, s, t) {
   if (kind === 'ride' && me.slot > 2) me.slot = curKey(0) ? 0 : 1;
   me.mgHeat = 0; me.mgOver = false;
   Snd.door();
-  if (TOUCH.on) announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz wechseln' : kind === 'gun' ? 'Wischen zielt · Feuer-Knopf schießt' : 'Du kannst mit deiner Waffe schießen', 2.4);
+  if (vT(v).fixed) announce(vT(v).n, TOUCH.on ? 'Wischen zielt · Feuer-Knopf schießt' : 'Maus zielt · Linksklick feuert · E loslassen', 2.4);
+  else if (TOUCH.on) announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz wechseln' : kind === 'gun' ? 'Wischen zielt · Feuer-Knopf schießt' : 'Du kannst mit deiner Waffe schießen', 2.4);
   else announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'W/S Gas/Bremse · A/D lenken · Leertaste + Lenken = Drift · X Platz wechseln · E aussteigen' : kind === 'gun' ? 'Maus zielt · Linksklick feuert · X Platz wechseln · E aussteigen' : 'Du kannst mit deiner Waffe schießen · X Platz wechseln · E aussteigen', 2.4);
 }
 function exitSeat(t, fromServer) {
@@ -1675,6 +1679,7 @@ function exitSeat(t, fromServer) {
   me.veh = null; me.crouch = false;
   if (!fromServer) send({ t: 'vexit' });
   if (!v) return;
+  if (vT(v).fixed) { const b = S.vehMat(v, 0, 0, 0.1); me.p = [b[0], b[1] + 0.02, b[2]]; me.visY = me.p[1]; me.v = [0, 0, 0]; me.switchT = t; Snd.door(); return; }
   // freien Platz neben dem Fahrzeug suchen (links, rechts, hinten, vorne)
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
   for (const [lx, lz] of [[-1.5, 0], [1.5, 0], [0, 2.3], [0, -2.2], [-1.6, 1.4], [1.6, 1.4]]) {
@@ -1689,7 +1694,7 @@ function exitSeat(t, fromServer) {
 // Fahrzeug blockiert Fußgänger (gedrehter Kasten)
 function vehBlocks(x, y, z, h) {
   for (const v of VH.values()) {
-    if (v.dead || (me.veh && me.veh.id === v.id)) continue;
+    if (v.dead || vT(v).fixed || (me.veh && me.veh.id === v.id)) continue;
     const T = vT(v), c = Math.cos(v.yaw), s = Math.sin(v.yaw), rx = x - v.p[0], rz = z - v.p[2], lx = rx * c - rz * s, lz = rx * s + rz * c;
     if (Math.abs(lx) < S.VHALF + PLAYER.R && lz > T.len[0] - PLAYER.R && lz < T.len[1] + PLAYER.R && y < v.p[1] + 1.0 && y + h > v.p[1]) return true;
   }
@@ -1711,7 +1716,7 @@ function vehBlockedAt(v, x, z) {
     const cx = x + fx * -off, cz = z + fz * -off, c = S.collide(cx, v.p[1] + 0.55, cz, 0.6, 0.62);
     if (c && !(c.terr && c.top - v.p[1] < 1.2) && c.top - v.p[1] > 0.5) return true;
   }
-  for (const o of VH.values()) if (o !== v && !o.dead && Math.hypot(o.p[0] - x, o.p[2] - z) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) return true;
+  for (const o of VH.values()) if (o !== v && !o.dead && !vT(o).fixed && Math.hypot(o.p[0] - x, o.p[2] - z) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) return true;
   return false;
 }
 function vehDrive(v, t, dt) {
@@ -1822,15 +1827,17 @@ function vehDrive(v, t, dt) {
 function mgTick(t, dt, v) {
   me.mgHeat = Math.max(0, (me.mgHeat || 0) - dt * 0.42);
   if (me.mgOver && me.mgHeat < 0.35) me.mgOver = false;
-  v.ty = me.yaw; v.tp = clamp(me.pitch, -0.6, 0.8);
-  if (!mouseDown || me.mgOver || t < me.nextFire || !locked || chatOpen) return;
-  const w = WEAPONS.vmg; me.nextFire = t + 60 / w.rpm; me.fireT = t; me.protUntil = 0;
-  me.mgHeat += 0.034; if (me.mgHeat >= 1) { me.mgOver = true; Snd.dry(); }
+  const T = vT(v), want = mouseDown && !me.mgOver && locked && !chatOpen;
+  v.ty = me.yaw; v.tp = T.fixed ? me.pitch : clamp(me.pitch, -0.6, 0.8);
+  if (T.fixed) { v.spool = clamp((v.spool || 0) + (want ? 4 : -2) * dt, 0, 1); if (v.spool < 1 && want) return; } // Läufe drehen erst hoch
+  if (!want || t < me.nextFire) return;
+  const w = WEAPONS[T.w]; me.nextFire = t + 60 / w.rpm; me.fireT = t; me.protUntil = 0;
+  me.mgHeat += T.fixed ? 0.0155 : 0.034; if (me.mgHeat >= 1) { me.mgOver = true; Snd.dry(); }
   // Ziel: was unter dem Fadenkreuz liegt (Kamerastrahl), Schuss aus der Mündung dorthin
-  const b = basis(me.yaw, me.pitch), e = cam.p;
+  const b = basis(me.yaw, me.pitch), e = T.fixed ? cam.p.map((c, i) => c + b.f[i] * 1.9) : cam.p; // vom Bordfenster aus: Zielstrahl beginnt draußen
   const mh = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 200); let L = mh ? mh.t : 200;
   for (const p of players.values()) { if (p.id === myId || !p.alive) continue; const r = S.rayPlayer(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], p.pos, p.fl & 1); if (r && r.t < L) L = r.t; }
-  const tgt = [e[0] + b.f[0] * L, e[1] + b.f[1] * L, e[2] + b.f[2] * L], o = M.pt(turretM(v), 0, 0.03, -0.62);
+  const tgt = [e[0] + b.f[0] * L, e[1] + b.f[1] * L, e[2] + b.f[2] * L], o = M.pt(turretM(v), 0, 0.03, T.fixed ? -0.98 : -0.62); v.fireT = t;
   let dx = tgt[0] - o[0], dy = tgt[1] - o[1], dz = tgt[2] - o[2]; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
   const sp = w.spread * (1 + me.mgHeat), an = Math.random() * 6.283, rr = sp * Math.random();
   dx += b.r[0] * Math.cos(an) * rr + b.u[0] * Math.sin(an) * rr; dy += b.u[1] * Math.sin(an) * rr; dz += b.r[2] * Math.cos(an) * rr + b.u[2] * Math.sin(an) * rr;
@@ -1865,7 +1872,23 @@ function traceShot(o, d, maxT, skipV) {
 }
 // ---- Modelle
 const VCOL = { quad: [[0.75, 0.16, 0.12], [0.16, 0.36, 0.7], [0.85, 0.62, 0.12], [0.2, 0.5, 0.3]], mquad: [[0.32, 0.36, 0.22]] };
+// Bord-Minigun: Säule am Fenster, Gehäuse, sechs Läufe auf drei Ringen, Munitionskasten, Griffe (Maße wie minigun() in tools/v22.py)
+function drawMini(v, t) {
+  const VM = vehM(v), TM = turretM(v), g = vT(v).gun, dark = [0.2, 0.21, 0.23], met = [0.5, 0.51, 0.53], black = [0.1, 0.1, 0.11];
+  const firing = t - (v.fireT || -9) < 0.12;
+  if (v.seat[1] !== myId) v.spool = clamp((v.spool || 0) + (firing ? 0.12 : -0.02), 0, 1);
+  v.spin = ((v.spin || 0) + (v.spool || 0) * Math.min(0.1, Math.max(0, t - (v.spinT || t))) * 34) % 6.283; v.spinT = t;
+  drawPrim(limbM(M.pt(VM, 0, 0, g[2] + 0.18), M.pt(VM, 0, g[1] - 0.16, g[2] + 0.18), 0.055), PRIM.cyl, dark, 0, 14);
+  drawPrim(M.box(VM, 0, 0.03, g[2] + 0.18, 0.36, 0.06, 0.3, TMP), PRIM.rbox, dark, 0, 14); drawPrim(M.box(VM, 0, g[1] - 0.13, g[2] + 0.1, 0.16, 0.07, 0.3, TMP), PRIM.rbox, met, 0, 14);
+  const R = (x, y, z, sx, sy, sz, c, m) => drawPrim(M.box(TM, x, y, z, sx, sy, sz, TMP), PRIM.rbox, c, 0, m || 14);
+  R(0, 0, 0.02, 0.2, 0.2, 0.46, dark); R(v.yaw > 0 ? 0.2 : -0.2, -0.05, 0.08, 0.18, 0.26, 0.3, [0.33, 0.37, 0.22]);
+  for (const s of [-1, 1]) { R(s * 0.13, 0.02, 0.32, 0.04, 0.04, 0.14, dark); R(s * 0.13, 0.02, 0.4, 0.04, 0.17, 0.04, black, 33); }
+  for (let i = 0; i < 6; i++) { const a = v.spin + i * Math.PI / 3, x = Math.cos(a) * 0.055, y = Math.sin(a) * 0.055; drawPrim(limbM(M.pt(TM, x, y, -0.2), M.pt(TM, x, y, -1.0), 0.018), PRIM.cyl, met, 0, 14); }
+  for (const z of [0.24, 0.62, 0.94]) drawPrim(limbM(M.pt(TM, 0, 0, -z), M.pt(TM, 0, 0, -z - 0.05), 0.085), PRIM.cyl, dark, 0, 14);
+  if (t - (v.fireT || -9) < 0.035) drawPrim(M.box(TM, 0, 0, -1.08, 0.22, 0.22, 0.34, TMP), PRIM.sph, [1, 0.8, 0.4], 1, 0);
+}
 function drawVehicle(v, t) {
+  if (vT(v).fixed) { drawMini(v, t); return; }
   if (v.dead && (!v.deadT || t - v.deadT > 12)) return; // Wrack bleibt ein paar Sekunden liegen
   const T = vT(v), VM = vehM(v), mil = v.k === 'mquad', burnt = v.dead, col = burnt ? [0.07, 0.065, 0.06] : mil ? VCOL.mquad[0] : VCOL.quad[v.id % VCOL.quad.length];
   const dark = burnt ? [0.05, 0.05, 0.05] : [0.12, 0.12, 0.13], gray = burnt ? [0.1, 0.1, 0.1] : [0.35, 0.36, 0.38];
@@ -2008,7 +2031,11 @@ function vehMove(t, dt) {
   const v = VH.get(me.veh.id); if (!v || v.dead) { me.veh = null; return; }
   const kind = seatKind(v, me.veh.s);
   if (kind === 'drive') vehDrive(v, t, dt);
-  if (kind === 'gun') me.pitch = clamp(me.pitch, -0.6, 0.8);
+  const T = vT(v);
+  if (T.fixed) { // Schwenkbereich des Bordfensters
+    let d = (me.yaw - v.yaw) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    me.yaw = v.yaw + clamp(d, -T.arc, T.arc); me.pitch = clamp(me.pitch, T.pit[0], T.pit[1]); v.ty = me.yaw; v.tp = me.pitch;
+  } else if (kind === 'gun') me.pitch = clamp(me.pitch, -0.6, 0.8);
   const b = seatBase(v, me.veh.s);
   me.p = b; me.visY = b[1]; me.v = [0, 0, 0]; me.onGround = true; me.sprint = false; me.sprintT = 0; me.slide = false; me.slideK = 0;
   me.crouch = kind !== 'gun'; me.eyeH = kind === 'gun' ? PLAYER.EYE : PLAYER.EYEC;
@@ -2020,6 +2047,7 @@ function vehCam() {
   const v = myVeh(); if (!v) return null;
   const kind = seatKind(v, me.veh.s);
   if (kind === 'ride') return null;
+  if (vT(v).fixed) return { eye: M.pt(turretM(v), 0, 0.27, 0.72), yaw: me.yaw, pitch: me.pitch }; // Ich-Ansicht über das Minigun
   let yaw, pitch, tg, dist;
   if (kind === 'drive') { yaw = v.yaw + me.vcam; pitch = me.pitch; tg = [v.p[0], v.p[1] + 1.75, v.p[2]]; dist = 5.4; }
   else { yaw = me.yaw; pitch = me.pitch; const g = gunStand(v), r = basis(yaw, 0).r; tg = [g[0] + r[0] * 0.8, g[1] + 2.4, g[2] + r[2] * 0.8]; dist = 2.9; }
@@ -2036,13 +2064,14 @@ function vehHud(t) {
     setDisp('vhheat', kind === 'gun' ? 'block' : 'none');
     if (kind === 'gun') { const h = Math.round(clamp(me.mgHeat || 0, 0, 1) * 100); if (hc.vheat !== h + (me.mgOver ? 'o' : '')) { hc.vheat = h + (me.mgOver ? 'o' : ''); const b = $('vhheatbar'); b.style.width = h + '%'; b.style.background = me.mgOver ? '#e5533d' : '#f0a640'; } }
     if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
-    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
+    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] || vT(v).fixed ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
   }
   // Hinweis zum Einsteigen / Interagieren
   let pr = '';
   if (!v && me.alive && gameState === 'play') {
     const n = nearVeh(3.3);
-    if (n) { const f = prefSeat(n); pr = f < 0 ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n + ' (' + (f === 0 ? 'Fahrer' : seatKind(n, 1) === 'gun' ? 'MG-Schütze' : 'Beifahrer') + ')'; }
+    if (n && vT(n).fixed) pr = n.seat[1] ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n;
+    else if (n) { const f = prefSeat(n); pr = f < 0 ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n + ' (' + (f === 0 ? 'Fahrer' : seatKind(n, 1) === 'gun' ? 'MG-Schütze' : 'Beifahrer') + ')'; }
   }
   if (!pr && !v && me.alive && gameState === 'play' && mode === 'sd') pr = sdPrompt();
   if (!pr && !v && me.alive && gameState === 'play' && mode === 'zombies') { const n = zNear(); if (n) pr = n.k === 'box' ? 'E – Wunderkiste (' + S.ZBOX.cost + ' Coins)' : 'E halten – Barrikade nageln (+10 Coins)'; }
@@ -2181,7 +2210,7 @@ const NET = {
     if (WEAPONS[m.w] && WEAPONS[m.w].melee) { if (m.w === 'sword') { const F = p.lo && p.lo.skin && S.FINISHES[p.lo.skin.sword]; if (F && F.laser) Snd.saber(p.pos); else Snd.sword(p.pos); } else if (m.w === 'tomahawk') Snd.sword(p.pos); else Snd.knife(p.pos); return; }
     if (m.a && m.a.rk && Array.isArray(m.a.o) && Array.isArray(m.a.v)) { rockets.push({ id: 0, p: m.a.o.slice(), v: m.a.v.slice(), mine: false, t0: t, owner: p.id }); Snd.rocket(m.a.o); setFlash(m.a.o, t, 2); return; }
     const rd = RIDE.get(p.id);
-    if (m.w === 'vmg' && rd && rd.v.k === 'mquad') { const o = M.pt(turretM(rd.v), 0, 0.03, -0.95); rd.v.fireT = t; for (const e of m.e) { addTracer(o, e); impactFx(e, surfAt(e, dirTo(o, e))); } Snd.shot('lmg', o, false); setFlash(o, t, 0.7); return; }
+    if (WEAPONS[m.w] && WEAPONS[m.w].mounted && rd && vT(rd.v).w === m.w) { const o = M.pt(turretM(rd.v), 0, 0.03, -0.95); rd.v.fireT = t; for (const e of m.e) { addTracer(o, e); impactFx(e, surfAt(e, dirTo(o, e))); } Snd.shot('lmg', o, false); setFlash(o, t, 0.7); return; }
     if (m.a && Array.isArray(m.a.o) && Array.isArray(m.a.v)) {
       const sk = S.ARROWS[m.a.sk] ? m.a.sk : '';
       addArrow(m.a.o, m.a.v, false, 0, p.id, sk);
@@ -5112,7 +5141,7 @@ function hud(t, dt) {
   setDisp('zinfo', (mode === 'zombies' || mode === 'sd') && gameState !== 'lobby' ? 'block' : 'none');
   if (mode === 'zombies') { setTxt('zcoins', String(ZB.coins)); setTxt('zcur', 'Coins'); setTxt('zarmor', me.armor > 0 ? 'Weste ' + me.armor : ''); }
   if (mode === 'sd') { setTxt('zcoins', '$' + RDc.money); setTxt('zcur', ''); setTxt('zarmor', (me.armor > 0 ? 'Weste ' + me.armor : '') + (RDc.kit ? (me.armor > 0 ? ' · ' : '') + 'Entschärfer-Set' : '') + (RDc.bs === 1 && RDc.carrier === myId ? (me.armor > 0 || RDc.kit ? ' · ' : '') + 'BOMBE' : '')); }
-  setTxt('wname', vk === 'gun' ? WEAPONS.vmg.name : vk === 'drive' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
+  setTxt('wname', vk === 'gun' ? WEAPONS[vT(myVeh()).w].name : vk === 'drive' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
   setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : key === 'tomahawk' ? (me.tomaOut ? 'Geworfen – aufheben oder ' + Math.max(0, Math.ceil(WEAPONS.tomahawk.throwBack - (t - me.tomaOut))) + ' s warten' : 'Linksklick = Hieb · Rechtsklick = Werfen') : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
   const ns = me.slot + ':' + me.nades.he + me.nades.flash + me.nades.smoke;
   if (hc.ns !== ns) { hc.ns = ns; [...$('nades').children].forEach((el, i) => { el.className = (me.slot === i + 3 ? 'sel ' : '') + (me.nades[NADE_KEYS[i]] > 0 ? '' : 'empty'); }); }
@@ -6143,7 +6172,7 @@ function frame() {
   cam.p = eye; cam.r = b.r; cam.yaw = yaw; cam.pitch = pitch;
   const kcOn = !!(KC && t >= KC.t0);
   if (KV) kcShots(t, KV, eye, b);
-  const selfVis = kcOn || (me.alive && (me.emote || me.missile || (me.veh && mySeat() !== 'ride')));
+  const selfVis = kcOn || (me.alive && (me.emote || me.missile || (me.veh && mySeat() !== 'ride' && !vT(myVeh()).fixed)));
   const proj = M.persp(fovR, asp, 0.06, MAP.big ? 900 : 500), view = viewMatrix(eye, b), vp = M.mul(proj, view);
   if (!sdMarks(vp)) cpMarks(vp);
   const env = MAP.env, sun = env.sun;
@@ -6445,6 +6474,10 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'V-22 Osprey auf Küstenland', d: '01.01.2027', items: [
+    ['n', 'In beiden Stützpunkten auf Küstenland steht ein V-22 Osprey mit gekippten Rotoren. Er ist begehbar: hinten über die Rampe oder durch die Öffnungen hinter dem Cockpit, durch den Laderaum bis nach vorne zu den Pilotensitzen.'],
+    ['n', 'Links und rechts ist je eine schwenkbare Minigun montiert. Mit E übernimmst du sie, die Maus schwenkt, Linksklick feuert. Dauerfeuer überhitzt die Läufe.']
+  ] },
   { t: 'Zwei neue Karten: Bergstation & Dschungeltempel', d: '23.12.2026', items: [
     ['n', 'Neue Karte „Bergstation“: verschneites Bergdorf mit Schneefall, Christbaum und Marktständen auf dem Dorfplatz, Talstation mit Gondel (Platz A), Holzhof mit Pistenraupe (Platz B), Skiverleih, Pension, Eisplatz und einem Gasthof mit zwei Etagen und Balkon.'],
     ['n', 'Neue Karte „Dschungeltempel“: überwucherte Ruinenstadt mit Stufenpyramide in der Mitte – unten eine Kammer mit vier Gängen, oben ein Schrein mit Blick über die Karte. Dazu Bäche, Wasserfälle, Säulenhallen und ein steinerner Riesenkopf.'],

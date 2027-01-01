@@ -320,7 +320,7 @@ function voteOpts() {
           if (dist3(np, v.p) < S.VEH[v.k].max * dtm * 2 + 3) { v.p = np.map(r2); v.yaw = m.vh[3]; v.pitch = Math.max(-1, Math.min(1, m.vh[4])); v.roll = Math.max(-1, Math.min(1, m.vh[5])); v.spd = Math.max(-8, Math.min(20, m.vh[6])); v.lastUse = t; }
           v.lastMove = t;
         }
-        if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-0.6, Math.min(0.8, m.ta[1])); }
+        if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-0.8, Math.min(0.8, m.ta[1])); }
         pl.hist.push({ t, x: pl.p[0], y: pl.p[1], z: pl.p[2], fl: pl.fl });
         while (pl.hist.length && t - pl.hist[0].t > 1200) pl.hist.shift();
         break;
@@ -330,7 +330,7 @@ function voteOpts() {
         if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) return;
         const slot = m.w === 1 ? 1 : m.w === 2 ? 2 : m.w === 6 ? 6 : m.w === 9 ? 9 : 0;
         if (slot === 9) { const v = vehOf(pl); if (!v || S.VEH[v.k].seats[pl.veh.s] !== 'gun') return; }
-        const key = weaponOf(pl, slot);
+        const key = slot === 9 ? S.VEH[vehOf(pl).k].w : weaponOf(pl, slot);
         if (!key) return;
         const w = WEAPONS[key], st = S.stats(key, pl.lo.att[key]);
         if (t - (pl.lastShot[key] || 0) < 60000 / w.rpm * 0.7) return;
@@ -510,6 +510,7 @@ function voteOpts() {
         const v = vehs.find(q => q.id === (m.id | 0)); if (!v || v.dead) return;
         if (dist3(pl.p, v.p) > 4) return;
         let s = num(m.s) && !v.seat[m.s | 0] && (m.s | 0) < 2 ? m.s | 0 : v.seat.findIndex(id => !id);
+        if (S.VEH[v.k].fixed) s = v.seat[1] ? -1 : 1;
         if (s < 0) return;
         v.seat[s] = pl.id; pl.veh = { id: v.id, s }; v.lastUse = t; v.lastMove = t;
         vehMsg(v);
@@ -518,7 +519,7 @@ function voteOpts() {
       case 'vexit': { if (pl.veh) leaveVeh(pl); break; }
       case 'vswitch': { // Platz im Fahrzeug wechseln (z. B. vom leeren Fahrersitz ans MG)
         const v = vehOf(pl); if (!v || !pl.alive || v.dead) return;
-        const to = 1 - pl.veh.s; if (v.seat[to]) return;
+        const to = 1 - pl.veh.s; if (v.seat[to] || S.VEH[v.k].fixed) return;
         v.seat[pl.veh.s] = 0; v.seat[to] = pl.id; pl.veh.s = to; v.lastUse = t; v.lastMove = t;
         if (!v.seat[0]) v.spd = 0;
         vehMsg(v);
@@ -867,7 +868,7 @@ function voteOpts() {
     vehMsg(v);
   }
   function vDamage(v, by, dmg) {
-    if (v.dead || dmg <= 0 || state !== 'play') return;
+    if (v.dead || dmg <= 0 || state !== 'play' || S.VEH[v.k].fixed) return;
     // eigenes Team beschädigt eigene Fahrzeuge nicht (wenn jemand drinsitzt)
     if (by && teamMode()) { const occ = v.seat.map(id => players.get(id)).filter(Boolean); if (occ.length && occ.every(o => mate(o, by) || o === by)) return; }
     v.hp -= Math.round(dmg);
