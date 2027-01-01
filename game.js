@@ -2356,6 +2356,7 @@ function vehCam() {
   const kind = seatKind(v, me.veh.s);
   if (kind === 'ride') return null;
   if (fly(v)) return craftCam(v);
+  if (v.par) { const k = clamp((-0.4 - me.pitch + (v.gi ? v.po.roll : -v.po.roll)) / 0.5, 0, 1); return { eye: M.pt(turretM(v), 0, lerp(0.27, 0.34, k), lerp(0.72, 0.34, k)), yaw: me.yaw, pitch: me.pitch }; } // steil nach unten: Kopf durchs Fenster, sonst ist der Rahmen im Bild
   if (vT(v).fixed) return { eye: M.pt(turretM(v), 0, 0.27, 0.72), yaw: me.yaw, pitch: me.pitch }; // Ich-Ansicht über das Minigun
   let yaw, pitch, tg, dist;
   if (kind === 'drive') { yaw = v.yaw + me.vcam; pitch = me.pitch; tg = [v.p[0], v.p[1] + 1.75, v.p[2]]; dist = 5.4; }
@@ -2374,7 +2375,7 @@ function vehHud(t) {
     if (kind === 'gun') { const h = Math.round(clamp(me.mgHeat || 0, 0, 1) * 100); if (hc.vheat !== h + (me.mgOver ? 'o' : '')) { hc.vheat = h + (me.mgOver ? 'o' : ''); const b = $('vhheatbar'); b.style.width = h + '%'; b.style.background = me.mgOver ? '#e5533d' : '#f0a640'; } }
     if (cr && fly(v)) setTxt('vhkeys', TOUCH.on ? (kind === 'drive' ? 'Stick: Tempo und Kurve · Steigen/Sinken halten' : 'Wischen: umschauen') : kind === 'drive' ? 'W/S Tempo · A/D drehen · Leertaste/C steigen/sinken · ←/→ seitwärts · R Rotoren · V Ansicht · X Platz · E aufstehen' : 'V Ansicht · X Platz · E aufstehen');
     else if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
-    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] || vT(v).fixed ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
+    else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] || vT(v).fixed ? (v.par ? ' · X Platz wechseln' : '') : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + (vT(v).fixed ? ' · E loslassen' : ' · E aussteigen'));
   }
   // Hinweis zum Einsteigen / Interagieren
   let pr = '';
@@ -6822,6 +6823,13 @@ loadModels().then(() => { if (MD.ok) { buildWorld(); setupLight(); } });
 // k: n = Neu, v = Verbessert, f = Behoben
 const NEWS_BUNDLE_DAYS = 0, NEWS_SHOW = 2;
 const NEWS = [
+  { t: 'Osprey fliegen: neue Übungskarte „Fliegerhorst“', d: '01.01.2027', items: [
+    ['n', 'Im Menü „Osprey fliegen“ (oder als Modus „Osprey-Übung“ in der Lobby, auch zusammen mit Freunden): Der V-22 Osprey hebt senkrecht ab, kippt im Flug die Rotoren nach vorne und fliegt dann wie ein Flugzeug.'],
+    ['n', 'Trupps am Stützpunkt aufnehmen und in den Landezonen Bergplateau, Dorf, Strand und Frachter absetzen: aufsetzen genügt, die Soldaten laufen selbst über die Rampe.'],
+    ['n', 'Cockpit mit laufenden Anzeigen für Lage, Tempo, Höhe, Rotorstellung, Zustand, Trupp und Karte. Mit X wechselst du zwischen Pilotensitz, beiden Bord-Miniguns und Kopilot. Ohne Pilot schwebt oder kreist der Osprey von selbst weiter.'],
+    ['n', 'Bewegliche und feste Ziele auf dem Schießplatz und in der Bucht für die Bord-Miniguns. Wer im Flug aussteigt, landet am Fallschirm.'],
+    ['v', 'Touch-Steuerung: eigene Knöpfe zum Fliegen und ein engeres Layout für Handys im Querformat.']
+  ] },
   { t: 'V-22 Osprey auf Küstenland', d: '01.01.2027', items: [
     ['n', 'In beiden Stützpunkten auf Küstenland steht ein V-22 Osprey mit gekippten Rotoren. Er ist begehbar: hinten über die Rampe oder durch die Öffnungen hinter dem Cockpit, durch den Laderaum bis nach vorne zu den Pilotensitzen.'],
     ['n', 'Links und rechts ist je eine schwenkbare Minigun montiert. Mit E übernimmst du sie, die Maus schwenkt, Linksklick feuert. Dauerfeuer überhitzt die Läufe.']

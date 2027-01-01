@@ -203,7 +203,25 @@ Auf **Küstenland** stehen Quads: in jedem Lager zwei zivile und ein Militär-Qu
 
 ### V-22 Osprey
 
-Auf beiden Landeplätzen von Küstenland steht ein Osprey. Er fliegt nicht, ist aber begehbar: hinten über die Rampe oder auf beiden Seiten durch die Öffnung hinter dem Cockpit. Durch den Laderaum kommst du bis zu den Pilotensitzen. An jeder Seitenöffnung ist eine **Bord-Minigun** montiert: **E** übernimmt sie und lässt sie wieder los, die Maus schwenkt (begrenzt auf die jeweilige Seite), Linksklick feuert. Die Läufe brauchen einen Moment zum Anlaufen und überhitzen bei Dauerfeuer. Auf anderen Karten lässt er sich mit `osprey(K, x, y, z)` in `shared.js` aufstellen.
+Auf beiden Landeplätzen von Küstenland steht ein Osprey. Dort ist er fest abgestellt, aber begehbar: hinten über die Rampe oder auf beiden Seiten durch die Öffnung hinter dem Cockpit. Durch den Laderaum kommst du bis zu den Pilotensitzen. An jeder Seitenöffnung ist eine **Bord-Minigun** montiert: **E** übernimmt sie und lässt sie wieder los, die Maus schwenkt (begrenzt auf die jeweilige Seite), Linksklick feuert. Die Läufe brauchen einen Moment zum Anlaufen und überhitzen bei Dauerfeuer. Auf anderen Karten lässt er sich mit `osprey(K, x, y, z)` in `shared.js` aufstellen.
+
+#### Osprey fliegen (Karte „Fliegerhorst“)
+
+**Osprey fliegen** im Menü startet die Übungskarte sofort nur für dich; als Modus **Osprey-Übung** in der Lobby geht es auch mit mehreren. Es gibt keine Gegner.
+
+| Taste | Touch | Wirkung |
+|---|---|---|
+| Leertaste / C | Steigen / Sinken | steigen, sinken und landen |
+| W / S, A / D | Stick | Tempo, drehen bzw. Kurve fliegen |
+| ← / → | – | im Schweben seitwärts |
+| R | Rotoren | Rotoren kippen: Schweben oder Flugzeug |
+| V | Ansicht | Cockpit oder Außenansicht |
+| X | Platz | Pilot, Minigun links, Minigun rechts, Kopilot |
+| E | E | hinsetzen, aufstehen; im Flug kann man im Laderaum herumlaufen |
+
+Ein Trupp aus sechs Soldaten wartet am Stützpunkt. Landest du in der markierten Zone, laufen sie über die Rampe hinein und am Ziel wieder hinaus. Landezonen: A Bergplateau, B Dorf, C Strand, D Frachter. Für die Miniguns stehen Ziele auf dem Schießplatz und in der Bucht, einige davon fahren. Ohne Pilot hält der Osprey im Schweben die Position und kreist als Flugzeug. Harte Landungen kosten Zustand, am Stützpunkt wird repariert; nach einem Absturz steht nach 9 Sekunden ein neuer bereit. Wer hinausspringt, landet am Fallschirm.
+
+Technik: `flyStep` in `shared.js` rechnet das Flugmodell (beim Piloten, ohne Pilot beim Host), `setRigs` macht den fliegenden Rumpf begehbar, `buildFlug` baut die Karte.
 
 ## Küstenland (große Karte)
 
