@@ -32,6 +32,8 @@ Verwendet: light_curved, construction_light.
 
 **AK47 (im Spiel: AR-47) und M4** – eigene Modelle, vollständig aus Code gebaut (`tools/ak47.py`, `tools/m4a1.py`).
 
+**V-22 Osprey** (`bf:V22`) – eigenes Modell, vollständig aus Code gebaut (`tools/v22.py`); Maße vom Osprey aus dem Projekt LevelFlight.
+
 Alle Pakete erlauben die Nutzung für private und kommerzielle Zwecke ohne Namensnennung – die Nennung hier ist ein Dankeschön.
 
 ## Bibliotheken

@@ -201,6 +201,28 @@ Auf **Küstenland** stehen Quads: in jedem Lager zwei zivile und ein Militär-Qu
 - **Schaden:** Kugeln treffen zuerst die Karosserie (40 % Schaden), Explosionen voll. Wird ein Quad zerstört, sterben die Insassen; das Wrack brennt kurz und das Quad steht nach 25 s wieder an seinem Platz. Verlassene Quads kehren nach 90 s zurück. Ab etwa 22 km/h überfährt man Gegner.
 - Eigenes Team beschädigt besetzte eigene Fahrzeuge nicht.
 
+### V-22 Osprey
+
+Auf beiden Landeplätzen von Küstenland steht ein Osprey. Dort ist er fest abgestellt, aber begehbar: hinten über die Rampe oder auf beiden Seiten durch die Öffnung hinter dem Cockpit. Durch den Laderaum kommst du bis zu den Pilotensitzen. An jeder Seitenöffnung ist eine **Bord-Minigun** montiert: **E** übernimmt sie und lässt sie wieder los, die Maus schwenkt (begrenzt auf die jeweilige Seite), Linksklick feuert. Die Läufe brauchen einen Moment zum Anlaufen und überhitzen bei Dauerfeuer. Auf anderen Karten lässt er sich mit `osprey(K, x, y, z)` in `shared.js` aufstellen.
+
+#### Osprey fliegen (Karte „Fliegerhorst“)
+
+**Osprey fliegen** im Menü startet die Übungskarte sofort nur für dich; als Modus **Osprey-Übung** in der Lobby geht es auch mit mehreren. Es gibt keine Gegner.
+
+| Taste | Touch | Wirkung |
+|---|---|---|
+| Leertaste / C | Steigen / Sinken | steigen, sinken und landen |
+| W / S, A / D | Stick | Tempo, drehen bzw. Kurve fliegen |
+| ← / → | – | im Schweben seitwärts |
+| R | Rotoren | Rotoren kippen: Schweben oder Flugzeug |
+| V | Ansicht | Cockpit oder Außenansicht |
+| X | Platz | Pilot, Minigun links, Minigun rechts, Kopilot |
+| E | E | hinsetzen, aufstehen; im Flug kann man im Laderaum herumlaufen |
+
+Ein Trupp aus sechs Soldaten wartet am Stützpunkt. Landest du in der markierten Zone, laufen sie über die Rampe hinein und am Ziel wieder hinaus. Landezonen: A Bergplateau, B Dorf, C Strand, D Frachter. Für die Miniguns stehen Ziele auf dem Schießplatz und in der Bucht, einige davon fahren. Ohne Pilot hält der Osprey im Schweben die Position und kreist als Flugzeug. Harte Landungen kosten Zustand, am Stützpunkt wird repariert; nach einem Absturz steht nach 9 Sekunden ein neuer bereit. Wer hinausspringt, landet am Fallschirm.
+
+Technik: `flyStep` in `shared.js` rechnet das Flugmodell (beim Piloten, ohne Pilot beim Host), `setRigs` macht den fliegenden Rumpf begehbar, `buildFlug` baut die Karte.
+
 ## Küstenland (große Karte)
 
 Etwa 230 × 190 m mit echtem Gelände (Hügel, Senken, Sandstrand, Meer) und Quads zum Fahren.
@@ -377,6 +399,7 @@ Die Seite merkt selbst, ob sie von diesem Server kommt, und zeigt dann statt „
 | `tools/build_assets.py` | Erzeugt `assets/` aus den Original-Paketen (siehe unten) |
 | `tools/ak47.py`, `tools/m4a1.py` | Bauen AR-47 und M4 aus Code und tauschen sie in `assets/` aus, z. B. `python3 tools/ak47.py assets` |
 | `tools/attachments.py` | Baut alle Visiere und Aufsätze aus Code und tauscht sie in `assets/` aus: `python3 tools/attachments.py assets` |
+| `tools/v22.py` | Baut den V-22 Osprey (Requisite `bf:V22`) aus Code und trägt ihn in `assets/` ein: `python3 tools/v22.py`; mit `--glb datei.glb` als GLB |
 | `tools/gunkit.py` | Baukasten für eigene Waffenmodelle (Grundformen, Picatinny-Schienen, Austausch in `assets/`) |
 | `version.txt` | Aktuelle Spielversion. Muss bei jedem Update zusammen mit `VERSION` in `shared.js` und den `?v=`-Angaben der Skripte in `index.html` erhöht werden (sonst lädt der Browser alte Dateien bzw. der Host lehnt Spieler ab) |
 
