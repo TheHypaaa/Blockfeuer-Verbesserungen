@@ -139,6 +139,9 @@
   #toolbox.sel { border-color: var(--acc); color: #fff; }
   #toolbox.empty { opacity: .35; }
   #vhud { right: 22px; bottom: 182px; display: none; min-width: 250px; text-align: left; background: rgba(0, 0, 0, .5); border: 1px solid var(--line); padding: 7px 12px; font-size: 13px; }
+  /* im Cockpit: Anzeigen auf dem Pult freihalten */
+  body.osprey #nades, body.osprey #toolbox, body.flieger #ammo, body.cockpit #bl, body.cockpit #chatlog { visibility: hidden; }
+  body.osprey #vhud { bottom: auto; top: 44px; right: 50%; transform: translateX(50%); background: rgba(0, 0, 0, .35); border: 0; padding: 4px 12px; }
   #vhud .row2 { display: flex; justify-content: space-between; gap: 12px; }
   #vhud .bar { height: 6px; background: rgba(255, 255, 255, .12); margin-top: 6px; }
   #vhud .bar i { display: block; height: 100%; width: 100%; background: #7cd67c; }
@@ -253,6 +256,15 @@
   #t_stick.on { opacity: 1; }
   #t_knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 255, 255, .35); border: 2px solid rgba(255, 255, 255, .6); }
   #t_hint { position: absolute; left: 22px; bottom: 18px; font-size: 11px; color: rgba(255, 255, 255, .45); letter-spacing: .06em; pointer-events: none; }
+  /* Osprey: rechter Daumen steigt und sinkt, daneben Rotoren */
+  #touch.pil #t_jump { right: 24px; bottom: 132px; width: 88px !important; height: 88px !important; background: rgba(40, 120, 200, .42); }
+  #touch.pil #t_crouch { right: 24px; bottom: 30px; width: 88px !important; height: 88px !important; background: rgba(40, 120, 200, .42); }
+  #touch.pil #t_reload { right: 130px; bottom: 30px; width: 80px !important; height: 80px !important; background: rgba(240, 150, 30, .42); }
+  #touch.pil .tb.dn { background: rgba(255, 154, 31, .7); }
+  #touch.fly #t_knife { right: 130px; bottom: 124px; }
+  #touch.sit #t_seat { right: 204px; bottom: 124px; }
+  #touch.fly #t_use.inv { right: 130px; bottom: 200px; }
+  body.touch.osprey #vhud { top: 44px; right: 50%; }
   /* HUD im Touch-Modus umsortieren, damit die Knöpfe nichts verdecken */
   body.touch #stats { left: 286px; }
   body.touch #bl { left: 16px; bottom: auto; top: 64px; }
@@ -452,6 +464,24 @@
   .achtoast .toastx { padding: 4px 8px; font-size: 15px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--dim); }
   .achtoast .toastx:hover, .achtoast .toastx:focus-visible { color: #fff; border-color: var(--line); }
   @media (prefers-reduced-motion: reduce) { .achtoast { transition: none; transform: none; } }
+  #touch.sit:not(.pil) #t_stick { display: none; }
+  body.touch #vprompt { display: none !important; }
+  /* Handy quer: wenig Höhe, Knöpfe enger zusammen */
+  @media (max-height: 500px) {
+    #touch .tb { width: 52px; height: 52px; font-size: 10px; } #touch .tb b { font-size: 16px; } #touch .sq { width: 40px; height: 34px; }
+    #t_sb { left: 58px; } #t_chat { left: 104px; } #t_emote { left: 150px; } #t_shop { left: 196px; }
+    #t_fire { right: 90px; bottom: 74px; width: 84px !important; height: 84px !important; } #t_fire2 { display: none !important; }
+    #t_jump { right: 16px; bottom: 16px; width: 62px !important; height: 62px !important; } #t_crouch { right: 18px; bottom: 86px; } #t_swap { right: 92px; bottom: 12px; }
+    #t_ads { right: 184px; bottom: 20px; width: 58px !important; height: 58px !important; } #t_reload { right: 186px; bottom: 88px; } #t_nade { right: 18px; bottom: 146px; } #t_tool { right: 18px; bottom: 206px; }
+    #t_knife { right: 92px; bottom: 168px; } #t_seat { right: 186px; bottom: 150px; } #t_use.inv { right: 16px; bottom: 150px; height: 40px !important; padding: 0 14px; font-size: 12px; }
+    #touch.pil #t_jump { right: 16px; bottom: 106px; width: 82px !important; height: 82px !important; } #touch.pil #t_crouch { right: 16px; bottom: 14px; width: 82px !important; height: 82px !important; }
+    #touch.pil #t_reload { right: 110px; bottom: 14px; width: 74px !important; height: 74px !important; } #touch.fly #t_knife { right: 116px; bottom: 100px; } #touch.sit #t_seat { right: 186px; bottom: 150px; } #touch.fly #t_seat { right: 180px; bottom: 100px; } #touch.fly #t_use.inv { right: 16px; bottom: 200px; }
+    #touch .tb.inv b { display: none; }
+    #touch #t_hint { display: none; } #t_stick { left: 96px; top: calc(100% - 96px); }
+    body.touch canvas#radar { left: 10px; top: 52px; width: 104px; height: 104px; } body.touch #bl { left: 122px; top: 50px; } body.touch #hpnum { font-size: 24px; } body.touch #hpbar { width: 90px; } body.touch #stats { display: none; }
+    body.touch #br { right: 84px; top: 30px; } body.touch #ammo { font-size: 24px; } body.touch #nades, body.touch #toolbox, body.touch #watt { display: none !important; } body.touch #chatlog { top: 160px; left: 10px; width: 220px; font-size: 11px; }
+    body.touch #topbar { font-size: 11px; top: 4px; padding: 4px 30px; } body.touch.osprey #vhud { top: 30px; min-width: 200px; font-size: 11px; padding: 3px 10px; } body.touch #msg { top: 24%; font-size: 20px; } body.touch #msg small { font-size: 11px; } body.touch .cpm { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -517,6 +547,7 @@
       <button class="go" id="play">Spielen</button>
       <button id="cqbbtn2" style="display:none">Häuserkampf</button>
       <button id="rangebtn2" style="display:none">Schießstand</button>
+      <button id="flugbtn2" style="display:none">Osprey fliegen</button>
     </div>
     <div id="p2p" style="display:none">
       <div class="row">
@@ -524,6 +555,7 @@
         <button id="solobtn">Allein gegen Bots</button>
         <button id="cqbbtn">Häuserkampf</button>
         <button id="rangebtn">Schießstand</button>
+        <button id="flugbtn">Osprey fliegen</button>
       </div>
       <div class="row joinrow">
         <span class="dim">oder Code eines Freundes:</span>
@@ -732,7 +764,7 @@
 <div id="achtoasts" role="region" aria-label="Erfolge"></div>
 <div id="achlive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-<div id="rotate">Bitte das iPad quer halten ↻</div>
+<div id="rotate">Bitte das Gerät quer halten ↻</div>
 <div id="touch">
   <div id="t_stick"><div id="t_knob"></div></div>
   <div class="tb" id="t_fire" data-act="fire"><b>●</b>Feuer</div>

@@ -34,7 +34,8 @@ let leaderId = 0; // wer die Lobby steuert: der erste Mensch (beim Browser-Host 
   const DM_LIMIT = S.MODES.dm.limit, CTP_LIMIT = S.MODES.ctp.limit, KPL = S.MODES.gungame.kpl;
   const teamMode = () => !!S.MODES[mode].teams;
   const zMode = () => mode === 'zombies';
-const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) || zMode());
+  const coop = () => !!S.MODES[mode].coop; // gemeinsame Modi: keine Bots, kein Eigenbeschuss
+const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) || coop());
   // Eroberungspunkt: owner/cap = Team (-1 = keins), prog 0..1, Punkte je Team
   // Eroberungspunkte (eine Karte kann mehrere haben): je Punkt Besitzer, erobernes Team, Fortschritt, Spieler im Ring
   let cp = { pts: [], score: [0, 0] };
@@ -54,7 +55,7 @@ const mate = (a, b) => a && b && a !== b && ((teamMode() && a.team === b.team) |
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
   const num = v => typeof v === 'number' && isFinite(v);
   const vec = v => Array.isArray(v) && v.length === 3 && num(v[0]) && num(v[1]) && num(v[2]);
-  const r2 = v => Math.round(v * 100) / 100;
+  const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
   const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const humans = () => { let n = 0; for (const p of players.values()) if (!p.bot) n++; return n; };
   const bots = () => [...players.values()].filter(p => p.bot);
@@ -309,18 +310,25 @@ function voteOpts() {
         // Reihenfolge-Prüfung (wichtig beim unzuverlässigen WebRTC-Schnellkanal: veraltete Pakete ignorieren)
         if (num(m.q)) { if (m.q <= (pl.sSeq || 0)) return; pl.sSeq = m.q; }
         if (roundMode() && (RD.phase === 'buy' || RD.phase === 'prep')) { pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x)); pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); break; }
-        pl.p[0] = Math.max(-MAP.HX, Math.min(MAP.HX, m.p[0]));
-        pl.p[1] = Math.max(-6, Math.min(60, m.p[1]));
-        pl.p[2] = Math.max(-MAP.HZ, Math.min(MAP.HZ, m.p[2]));
+        // an Bord eines Ospreys zählt die Stelle im Fahrzeugraum, der Host setzt den Spieler damit an seine eigene Fahrzeuglage
+        const cr = Array.isArray(m.ab) && m.ab.length === 4 && m.ab.every(num) ? vehs.find(q => q.id === m.ab[0] && q.vel && !q.dead) : null;
+        pl.ab = cr && (pl.ab && pl.ab.v === cr.id || craftOf(pl) === cr || dist3(m.p, cr.p) < 40) && S.rigInside(m.ab.slice(1)) ? { v: cr.id, l: m.ab.slice(1) } : null;
+        if (pl.ab) pl.p = S.vehMat(cr, pl.ab.l[0], pl.ab.l[1], pl.ab.l[2]);
+        else {
+          pl.p[0] = Math.max(-MAP.HX, Math.min(MAP.HX, m.p[0]));
+          pl.p[1] = Math.max(-6, Math.min(MAP.ceil || 60, m.p[1]));
+          pl.p[2] = Math.max(-MAP.HZ, Math.min(MAP.HZ, m.p[2]));
+        }
         pl.yaw = m.y; pl.pitch = Math.max(-1.6, Math.min(1.6, m.x));
         pl.fl = m.f & 191; pl.slot = Math.max(0, Math.min(6, m.w | 0)); // 64 = Juggernaut setzt nur der Host
         const v = vehOf(pl);
         if (v && pl.veh.s === 0 && Array.isArray(m.vh) && m.vh.length >= 7 && m.vh.every(num)) { // Fahrer meldet die Fahrzeuglage
           const np = [m.vh[0], m.vh[1], m.vh[2]], dtm = Math.max(0.03, (t - v.lastMove) / 1000);
+          if (v.vel) { flugState(v, np, m.vh, dtm, t); break; }
           if (dist3(np, v.p) < S.VEH[v.k].max * dtm * 2 + 3) { v.p = np.map(r2); v.yaw = m.vh[3]; v.pitch = Math.max(-1, Math.min(1, m.vh[4])); v.roll = Math.max(-1, Math.min(1, m.vh[5])); v.spd = Math.max(-8, Math.min(20, m.vh[6])); v.lastUse = t; }
           v.lastMove = t;
         }
-        if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-0.8, Math.min(0.8, m.ta[1])); }
+        if (v && S.VEH[v.k].seats[pl.veh.s] === 'gun' && Array.isArray(m.ta) && num(m.ta[0]) && num(m.ta[1])) { v.ty = m.ta[0]; v.tp = Math.max(-1.3, Math.min(0.9, m.ta[1])); }
         pl.hist.push({ t, x: pl.p[0], y: pl.p[1], z: pl.p[2], fl: pl.fl });
         while (pl.hist.length && t - pl.hist[0].t > 1200) pl.hist.shift();
         break;
@@ -336,7 +344,8 @@ function voteOpts() {
         if (t - (pl.lastShot[key] || 0) < 60000 / w.rpm * 0.7) return;
         pl.lastShot[key] = t; pl.protUntil = 0;
         const eye = [pl.p[0], pl.p[1] + ((pl.fl & 1) ? PLAYER.EYEC : PLAYER.EYE), pl.p[2]];
-        const o = vec(m.o) && dist3(m.o, eye) < 3 ? m.o : eye;
+        const fly = pl.ab || craftOf(pl); if (fly) S.setRigs([]); // aus dem Osprey: der eigene Rumpf blockt nicht, und der Schütze ist dem Host um ein paar Meter voraus
+        const o = vec(m.o) && dist3(m.o, eye) < (fly ? 16 : 3) ? m.o : eye;
         const ends = Array.isArray(m.e) ? m.e.filter(vec).slice(0, w.pellets).map(e => e.map(r2)) : [];
         const idly = num(m.idly) ? Math.max(40, Math.min(200, m.idly)) : 90;
         if (key === 'rpg') { // Rakete: Abschuss merken, Einschlag kommt per 'rboom'
@@ -397,6 +406,11 @@ function voteOpts() {
             if (!S.losClear(o, [g.p[0], g.p[1] + 0.2, g.p[2]]) && d > 0.8) continue;
             gadDetonate(g, pl);
             continue;
+          }
+          if (h.tid) { // Treffer auf ein Übungsziel
+            const g = FL && FL.tg[h.tid - 1]; if (!g || g.dead || dist3(h.p, [g.p[0], g.p[1] + 1, g.p[2]]) > 7) continue;
+            const d = dist3(o, h.p); if (w.melee && d > w.range + 1.2) continue;
+            tDamage(g, pl, w.dmg * S.falloff(w, d, st.range)); continue;
           }
           if (h.vid) { // Treffer auf ein Fahrzeug: Kugeln machen dort weniger Schaden
             const v = vehs.find(q => q.id === h.vid); if (!v || v.dead || v === vehOf(pl)) continue;
@@ -508,7 +522,8 @@ function voteOpts() {
       case 'venter': { // einsteigen: freien Platz nehmen (Fahrer zuerst, auf Wunsch ein bestimmter)
         if (!pl.alive || state !== 'play' || pl.veh) return;
         const v = vehs.find(q => q.id === (m.id | 0)); if (!v || v.dead) return;
-        if (dist3(pl.p, v.p) > 4) return;
+        const cr = v.par ? v.po : v.vel ? v : null; // Plätze im Osprey: von innen oder direkt daneben
+        if (cr ? !(pl.ab && pl.ab.v === cr.id) && dist3(pl.p, cr.p) > 12 : dist3(pl.p, v.p) > 4) return;
         let s = num(m.s) && !v.seat[m.s | 0] && (m.s | 0) < 2 ? m.s | 0 : v.seat.findIndex(id => !id);
         if (S.VEH[v.k].fixed) s = v.seat[1] ? -1 : 1;
         if (s < 0) return;
@@ -519,11 +534,20 @@ function voteOpts() {
       case 'vexit': { if (pl.veh) leaveVeh(pl); break; }
       case 'vswitch': { // Platz im Fahrzeug wechseln (z. B. vom leeren Fahrersitz ans MG)
         const v = vehOf(pl); if (!v || !pl.alive || v.dead) return;
+        if (num(m.id)) { // Osprey: zwischen Cockpit und Miniguns wechseln
+          const w = vehs.find(q => q.id === m.id), s = m.s ? 1 : 0, cr = craftOf(pl);
+          if (!w || !cr || (w !== cr && w.po !== cr) || w.seat[s] || !S.VEH[w.k].seats[s]) return;
+          leaveVeh(pl); w.seat[s] = pl.id; pl.veh = { id: w.id, s }; w.lastUse = w.lastMove = t; vehMsg(w); break;
+        }
         const to = 1 - pl.veh.s; if (v.seat[to] || S.VEH[v.k].fixed) return;
         v.seat[pl.veh.s] = 0; v.seat[to] = pl.id; pl.veh.s = to; v.lastUse = t; v.lastMove = t;
         if (!v.seat[0]) v.spd = 0;
         vehMsg(v);
         break;
+      }
+      case 'vhurt': { // Aufprallschaden meldet der Pilot
+        const v = vehOf(pl); if (!v || !v.vel || pl.veh.s !== 0 || !num(m.d)) return;
+        vDamage(v, null, Math.max(0, Math.min(5000, m.d))); break;
       }
       case 'vram': { // überfahren: Fahrer meldet den Treffer, Host prüft Abstand und Tempo
         const v = vehOf(pl); if (!v || pl.veh.s !== 0 || Math.abs(v.spd) < 6) return;
@@ -636,7 +660,7 @@ function voteOpts() {
       case 'start': {
         if (pl.id !== leaderId || state !== 'lobby') return;
         setTeams();
-        if (zMode()) while (bots().length) removeBot();   // Zombies: nur Menschen, gemeinsam
+        if (coop()) while (bots().length) removeBot();   // Zombies: nur Menschen, gemeinsam
         state = 'play';
         broadcast({ t: 'start' });
         broadcast({ t: 'chat', id: 0, m: S.MODES[mode].n + ' auf ' + S.MAPS[mapId].n + ' – los geht\'s!' });
@@ -653,6 +677,7 @@ function voteOpts() {
         mapId = nm; mode = nmo;
         if (S.MODES[mode].map) mapId = S.MODES[mode].map; // Modus mit fester Karte bzw. nur auf bestimmten Karten
         else { const MM = S.MODES[mode].maps; if (MM && !MM.includes(mapId)) mapId = MM[0]; if (S.MAPS[mapId].hidden && !S.MODES[mode].practice) mapId = 'stadt'; }
+        if (coop()) while (bots().length) removeBot();
         S.setMap(mapId); buildGrid(); setTeams();
         for (const p of players.values()) if (p.alive) p.ready = true;
         broadcast(cfgMsg());
@@ -853,18 +878,19 @@ function voteOpts() {
   // ------------------------------------------------------------ Fahrzeuge
   // Der Fahrer rechnet die Fahrphysik selbst und schickt den Zustand mit 's' (vh); der Host prüft grob, verwaltet Sitze,
   // Schaden, Zerstörung und Respawn. Verlassene Fahrzeuge kehren nach einer Weile zu ihrem Platz zurück.
-  let vehs = [];
+  let vehs = [], FL = null;
   function resetVehicles() {
-    vehs = (MAP.vehicles || []).map(v => ({ id: v.id, k: v.k, home: v, p: v.p.slice(), yaw: v.yaw, pitch: 0, roll: 0, spd: 0, seat: [0, 0], hp: S.VEH[v.k].hp, dead: false, respawnAt: 0, lastUse: now(), lastMove: now(), ty: v.yaw, tp: 0 }));
-    for (const p of players.values()) p.veh = null;
+    vehs = (MAP.vehicles || []).map(v => ({ id: v.id, k: v.k, home: v, p: v.p.slice(), yaw: v.yaw, pitch: 0, roll: 0, spd: 0, seat: [0, 0], hp: S.VEH[v.k].hp, dead: false, respawnAt: 0, lastUse: now(), lastMove: now(), ty: v.yaw, tp: 0, par: v.par, gi: v.gi }));
+    for (const v of vehs) { if (S.VEH[v.k].fly) flugHome(v, v.home); if (v.par) { v.po = vehs.find(q => q.id === v.par); gunAt(v); } }
+    flugReset();
+    for (const p of players.values()) { p.veh = null; p.ab = null; }
   }
-  resetVehicles();
   const vehOf = p => p && p.veh ? vehs.find(v => v.id === p.veh.id) : null;
   function vehMsg(v) { broadcast({ t: 'veh', id: v.id, seat: v.seat }); }
   function leaveVeh(p) {
     const v = vehOf(p); if (!v) { p.veh = null; return; }
     v.seat[p.veh.s] = 0; p.veh = null; v.lastUse = now();
-    if (!v.seat[0]) v.spd = 0;
+    if (!v.seat[0] && !v.vel) v.spd = 0;
     vehMsg(v);
   }
   function vDamage(v, by, dmg) {
@@ -874,9 +900,14 @@ function voteOpts() {
     v.hp -= Math.round(dmg);
     if (by && by.conn) by.conn.send({ t: 'hitc', id: 0, vid: v.id, dmg: Math.round(dmg), z: 1, kill: v.hp <= 0 });
     if (v.hp > 0) return;
-    v.dead = true; v.respawnAt = now() + 25000;
+    v.dead = true; v.respawnAt = now() + (v.vel ? 9000 : 25000);
     const occ = v.seat.map(id => players.get(id)).filter(Boolean);
     v.seat = [0, 0];
+    if (v.vel) { // Osprey: alle an Bord, auch an den Miniguns und im Laderaum
+      for (const g of vehs) if (g.po === v) { const q = players.get(g.seat[1]); if (q) { occ.push(q); g.seat = [0, 0]; } }
+      for (const q of players.values()) if (q.alive && q.ab && q.ab.v === v.id && !occ.includes(q)) occ.push(q);
+      for (const q of occ) { q.ab = null; q.protUntil = 0; }
+    }
     for (const o of occ) o.veh = null;
     broadcast({ t: 'vboom', id: v.id, p: v.p.map(r2), by: by ? by.id : 0 });
     for (const o of occ) applyDamage(o, by, 200, 'veh', 1, v.p);
@@ -885,18 +916,152 @@ function voteOpts() {
   }
   // Explosion trifft Fahrzeuge im Umkreis (Abstand zur Fahrzeugmitte minus Karosserie)
   function vExplode(src, R, dmg, by) {
-    for (const v of vehs) { if (v.dead) continue; const d = Math.max(0, dist3(src, [v.p[0], v.p[1] + 0.6, v.p[2]]) - 1.1); if (d < R) vDamage(v, by, dmg * (1 - d / R)); }
+    tExplode(src, R, dmg, by);
+    for (const v of vehs) { if (v.dead || v.par) continue; const d = Math.max(0, dist3(src, [v.p[0], v.p[1] + 0.6, v.p[2]]) - 1.1); if (d < R) vDamage(v, by, dmg * (1 - d / R)); }
   }
   function vehTick(t, dt) {
     for (const v of vehs) {
-      if (v.dead) { if (t >= v.respawnAt) { const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
+      if (v.vel) { flugVeh(v, t, dt); continue; }
+      if (v.par) { v.dead = v.po.dead; gunAt(v); }
+      if (v.dead && !v.par) { if (t >= v.respawnAt) { const h = v.home; Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: t }); } continue; }
       // Sitzplätze aufräumen (tot, weg, gewechselt)
       v.seat.forEach((id, i) => { const p = players.get(id); if (id && (!p || !p.alive || !p.veh || p.veh.id !== v.id || p.veh.s !== i)) { v.seat[i] = 0; vehMsg(v); } });
       if (!v.seat[0]) v.spd = 0;
       if (!v.seat[1]) { v.ty = v.yaw; v.tp = 0; } // leeres MG zeigt starr nach vorne
-      if (!v.seat[0] && !v.seat[1] && t - v.lastUse > 90000 && Math.hypot(v.p[0] - v.home.p[0], v.p[2] - v.home.p[2]) > 8) { const h = v.home; Object.assign(v, { p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, hp: S.VEH[v.k].hp, lastUse: t }); }
+      if (!v.par && !v.seat[0] && !v.seat[1] && t - v.lastUse > 90000 && Math.hypot(v.p[0] - v.home.p[0], v.p[2] - v.home.p[2]) > 8) { const h = v.home; Object.assign(v, { p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, hp: S.VEH[v.k].hp, lastUse: t }); }
     }
   }
+  // --------------------------------------------- Osprey: Flug ohne Piloten, Trupps und Übungsziele
+  const craftOf = p => { const v = vehOf(p); return !v ? null : v.vel ? v : v.po || null; };
+  function gunAt(g) { const q = S.OSPREY.gun[g.gi]; g.p = S.vehMat(g.po, q[0], q[1], q[2]); g.yaw = g.po.yaw + q[3]; }
+  function flugHome(v, h) { Object.assign(v, { dead: false, p: h.p.slice(), yaw: h.yaw, pitch: 0, roll: 0, spd: 0, hp: S.VEH[v.k].hp, seat: [0, 0], lastUse: now(), vel: [0, 0, 0], tilt: 0, plane: 0, rpm: 0, gnd: 1, thr: 34, bk: 0, yr: 0 }); }
+  // Fluglage vom Piloten: [x, y, z, yaw, pitch, roll, spd, tilt, Flags, rpm, vx, vy, vz, thr]
+  function flugState(v, np, a, dtm, t) {
+    if (v.dead || a.length < 14 || dist3(np, v.p) > 75 * dtm * 2 + 6) return;
+    const cl = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    v.p = [cl(np[0], -MAP.HX - 75, MAP.HX + 75), cl(np[1], -10, S.FLY.CEIL + 10), cl(np[2], -MAP.HZ - 75, MAP.HZ + 75)];
+    v.yaw = a[3]; v.pitch = cl(a[4], -1.2, 1.2); v.roll = cl(a[5], -1.2, 1.2); v.spd = cl(a[6], -30, 70); v.tilt = cl(a[7], 0, 1); v.plane = a[8] & 1; v.gnd = a[8] & 2 ? 1 : 0; v.rpm = cl(a[9], 0, 1);
+    v.vel = [cl(a[10], -70, 70), cl(a[11], -40, 40), cl(a[12], -70, 70)]; v.thr = cl(a[13], S.FLY.MIN, S.FLY.MAX); v.lastUse = v.lastMove = t; // abgelehnte Lagen zählen nicht: der erlaubte Weg wächst, bis beide wieder zusammenpassen
+  }
+  function flugVeh(v, t, dt) {
+    if (v.dead) { if (t >= v.respawnAt) { flugHome(v, v.home); vehMsg(v); } return; }
+    v.seat.forEach((id, i) => { const p = players.get(id); if (id && (!p || !p.alive || !p.veh || p.veh.id !== v.id || p.veh.s !== i)) { v.seat[i] = 0; vehMsg(v); } });
+    const guns = vehs.filter(g => g.po === v), crew = [...players.values()].filter(p => p.alive && (craftOf(p) === v || (p.ab && p.ab.v === v.id)));
+    if (!v.seat[0]) { // niemand am Steuer: am Boden auslaufen, tief landen, hoch schweben, als Flugzeug kreisen (zur Seite des besetzten Miniguns)
+      const I = { on: v.gnd ? 0 : 1, fwd: 0, turn: 0, side: 0, up: 0 };
+      if (!v.gnd && !v.plane) I.up = (v.agl === undefined ? 9 : v.agl) < 4 ? -0.6 : 0;
+      if (v.plane) {
+        I.turn = guns[1] && guns[1].seat[1] && !guns[0].seat[1] ? -0.8 : 0.8;
+        let need = 0; const o = S.setRigs([]); for (const d of [0, 45, 90]) { const g = S.flyGround(v.p[0] - Math.sin(v.yaw) * d, S.FLY.CEIL + 5, v.p[2] - Math.cos(v.yaw) * d); need = Math.max(need, g.y + 30); } S.setRigs(o);
+        I.up = Math.max(-0.4, Math.min(1, (need - v.p[1]) * 0.15)); if (v.p[1] > need && v.p[1] < need + 30) I.up = 0;
+      }
+      let h = 0; for (let i = 0; i < 2; i++) h += S.flyStep(v, I, dt / 2);
+      if (h > 0) vDamage(v, null, h);
+      if (v.dead) return;
+    }
+    // Spieler an Bord fahren mit
+    for (const p of crew) { if (p.ab) p.p = S.vehMat(v, p.ab.l[0], p.ab.l[1], p.ab.l[2]); else if (vehOf(p) === v) { const q = S.VEH.v22.seat[p.veh.s]; p.p = S.vehMat(v, q[0], q[1] - 0.5, q[2]); } }
+    const home = Math.hypot(v.p[0] - v.home.p[0], v.p[2] - v.home.p[2]);
+    if (v.gnd && Math.hypot(v.p[0] + 118, v.p[2] - 52) < 75) v.hp = Math.min(S.VEH[v.k].hp, v.hp + 60 * dt); // am Stützpunkt wird repariert
+    if (crew.length || [...players.values()].some(p => p.alive && dist3(p.p, v.p) < 60)) v.lastUse = Math.max(v.lastUse, t - (v.gnd || crew.length ? 0 : 8000));
+    if (!crew.length && (home > 5 || !v.gnd) && t - v.lastUse > (v.gnd ? 90000 : 20000)) { flugHome(v, v.home); vehMsg(v); }
+  }
+  // ---- Trupps (sechs Soldaten je Auftrag) und Ziele
+  const SQ = 6, rampY = z => z < 3.8 ? S.OSPREY.floor : Math.max(0.06, S.OSPREY.floor - (z - 3.8) * 0.3), SEATK = i => S.OSPREY.bench[i];
+  function flugReset() {
+    FL = null; if (!MAP.flug) return;
+    FL = { i: 0, phase: 0, next: 0, tr: [], v: 0, score: 0, kills: 0, tg: MAP.flug.targets.map((d, i) => ({ i, d, k: d.k, p: [d.x || 0, 0, d.z || 0], yaw: d.yaw || 0, a: d.a || 0, hp: S.TARGETS[d.k].hp, dead: false, at: 0 })) };
+    for (const g of FL.tg) tPlace(g);
+    squad(0);
+  }
+  const mis = () => MAP.flug.missions[FL.i % MAP.flug.missions.length], zone = i => MAP.flug.lz[i];
+  const gy = (x, z, y0) => { const o = S.setRigs([]), q = S.rayBoxes(x, y0 + 4, z, 0, -1, 0, 40); S.setRigs(o); return q ? y0 + 4 - q.t : y0; };
+  function spot(Z, i) { const a = ((i % 3) - 1) * 1.5, b = (i / 3 | 0) * 1.5, alongZ = Math.abs(Z.p[0] - Z.wait[0]) > Math.abs(Z.p[2] - Z.wait[1]); const x = Z.wait[0] + (alongZ ? -b * Math.sign(Z.p[0] - Z.wait[0]) : a), z = Z.wait[1] + (alongZ ? a : -b * Math.sign(Z.p[2] - Z.wait[1])); return [x, Math.max(Z.p[1] - 0.6, gy(x, z, Z.p[1] + 1)), z]; }
+  function squad(i) { const Z = zone(mis()[0]); FL.tr = []; for (let k = 0; k < SQ; k++) { const p = spot(Z, k); FL.tr.push({ id: k, st: 'wait', p, yaw: Math.atan2(-(Z.p[0] - p[0]), -(Z.p[2] - p[2])), v: 0, l: null, path: null, at: 0 }); } FL.v = 0; }
+  // Weg um den Osprey herum: hinter der Rampe, dann seitlich außerhalb der Gondeln nach vorne
+  function around(v, w) { const l = S.rigLocal(v, w), s = l[0] < 0 ? -1 : 1, W = (x, z) => { const q = S.vehMat(v, x, 0, z); return [q[0], q[2]]; }, P = [W(0, 8.6)]; if (l[2] < 8.5) { P.push(W(s * 10.5, 9.6)); P.push(W(s * 10.5, Math.max(-11, l[2]))); } return P; }
+  function walk(s, tx, tz, sp, dt, y0) { const dx = tx - s.p[0], dz = tz - s.p[2], d = Math.hypot(dx, dz), m = sp * dt; if (d <= m) { s.p = [tx, gy(tx, tz, y0), tz]; return true; } s.p = [s.p[0] + dx / d * m, 0, s.p[2] + dz / d * m]; s.p[1] = Math.max(y0 - 1.5, gy(s.p[0], s.p[2], y0 - 1)); s.yaw = Math.atan2(-dx, -dz); return false; }
+  function inner(s, tx, tz, sp, dt) { const dx = tx - s.l[0], dz = tz - s.l[2], d = Math.hypot(dx, dz), m = sp * dt; if (d <= m) s.l = [tx, 0, tz]; else { s.l = [s.l[0] + dx / d * m, 0, s.l[2] + dz / d * m]; s.ly = Math.atan2(-dx, -dz); } s.l[1] = rampY(s.l[2]); return d <= m; }
+  function flugTick(t, dt) {
+    for (const g of FL.tg) { // Ziele bewegen und neu aufstellen
+      if (g.dead) { if (t >= g.at) { g.dead = false; g.hp = S.TARGETS[g.k].hp; } continue; }
+      if (g.d.c) { const c = Math.cos(g.a), s = Math.sin(g.a); g.a += g.d.v * dt / Math.hypot(g.d.r[0] * s, g.d.r[1] * c); tPlace(g); }
+    }
+    const [a, b] = mis(), A = zone(a), B = zone(b), y0 = FL.phase === 0 ? A.p[1] : B.p[1];
+    const manned = v => [...players.values()].some(p => p.alive && (craftOf(p) === v || (p.ab && p.ab.v === v.id)));
+    const landed = Z => vehs.find(v => v.vel && !v.dead && v.gnd && dist3(v.p, Z.p) < Z.r && manned(v)); // nur in einen besetzten Osprey steigt der Trupp ein
+    if (FL.v) { const v = vehs.find(q => q.id === FL.v); if (!v || v.dead) { FL.v = 0; if (FL.tr.some(s => s.l)) { FL.phase = 0; squad(); broadcast({ t: 'fmsg', k: 'lost' }); return; } } }
+    if (FL.phase === 0) {
+      let v = FL.v ? vehs.find(q => q.id === FL.v) : landed(A);
+      if (v && !FL.v && t >= FL.next) { FL.v = v.id; FL.tr.forEach((s, i) => { if (s.st === 'wait') { s.st = 'go'; s.at = t + 500 + i * 450; s.path = null; } }); broadcast({ t: 'fmsg', k: 'go' }); }
+      if (!FL.v) v = null;
+      for (const s of FL.tr) {
+        if (s.st === 'go') {
+          if (!v || !v.gnd || dist3(v.p, A.p) > A.r) { s.st = 'back'; continue; }
+          if (t < s.at) continue;
+          if (!s.path) s.path = around(v, s.p).reverse();
+          const w = s.path[0];
+          if (walk(s, w[0], w[1], 4.6, dt, y0)) { s.path.shift(); if (!s.path.length) { s.st = 'in'; s.v = v.id; s.l = [0, 0.06, 8.2]; s.l = S.rigLocal(v, s.p); s.q = 0; } }
+        } else if (s.st === 'in') {
+          const q = SEATK(s.id);
+          if (s.q === 0) { if (inner(s, 0, q[2], s.l[2] > 6.5 && !v.gnd ? 20 : 3, dt)) s.q = 1; }
+          else if (inner(s, q[0], q[2], 1.8, dt)) { s.st = 'sit'; s.l = q.slice(0, 3); s.ly = q[3]; broadcast({ t: 'fmsg', k: 'in', n: FL.tr.filter(x => x.st === 'sit').length }); }
+        } else if (s.st === 'back') { const q = spot(A, s.id); if (walk(s, q[0], q[2], 3.5, dt, y0)) { s.st = 'wait'; s.yaw = Math.atan2(-(A.p[0] - q[0]), -(A.p[2] - q[2])); } }
+      }
+      if (v && !FL.tr.some(s => s.st === 'go' || s.st === 'in') && FL.tr.some(s => s.st !== 'sit')) { // abgehoben, bevor alle drin waren: beim nächsten Aufsetzen geht es weiter
+        if (v.gnd && dist3(v.p, A.p) < A.r) FL.tr.forEach((s, i) => { if (s.st === 'wait') { s.st = 'go'; s.at = t + 400 + i * 300; s.path = null; } });
+      }
+      if (FL.tr.every(s => s.st === 'sit')) { FL.phase = 1; broadcast({ t: 'fmsg', k: 'board' }); }
+      else if (v && !FL.tr.some(s => s.l) && !v.gnd && !FL.tr.some(s => s.st === 'go')) FL.v = 0;
+      return;
+    }
+    const v = vehs.find(q => q.id === FL.v);
+    if (FL.phase === 1) {
+      if (v && v.gnd && dist3(v.p, B.p) < B.r) { FL.phase = 2; FL.tr.forEach((s, i) => { s.at = t + 500 + (SQ - 1 - i) * 550; s.q = 0; }); broadcast({ t: 'fmsg', k: 'out' }); }
+      return;
+    }
+    if (FL.phase === 2) {
+      const ok = v && v.gnd && dist3(v.p, B.p) < B.r;
+      for (const s of FL.tr) {
+        if (s.l) {
+          if (!ok && s.l[2] < 6.2) { if (s.st === 'out') { s.st = 'sit'; s.q = 0; const q = SEATK(s.id); s.l = q.slice(0, 3); s.ly = q[3]; s.at = t + 1200; } continue; }
+          if (ok && t < s.at) continue;
+          s.st = 'out';
+          if (!s.q) { if (inner(s, 0, s.l[2], 1.8, dt)) s.q = 1; }
+          else if (inner(s, 0, 8.2, 3.4, dt) || !ok) { s.p = S.vehMat(v, s.l[0], 0.1, s.l[2]); s.p[1] = gy(s.p[0], s.p[2], y0); s.path = around(v, [spot(B, s.id)[0], 0, spot(B, s.id)[2]]); s.path.shift(); s.l = null; s.v = 0; s.st = 'run'; }
+        } else if (s.st === 'run') {
+          const q = spot(B, s.id), w = s.path[0] || [q[0], q[2]];
+          if (walk(s, w[0], w[1], 4.8, dt, y0)) { if (s.path.length) s.path.shift(); else { s.st = 'wait'; s.yaw = Math.atan2(-(B.p[0] - q[0]), -(B.p[2] - q[2])); } }
+        }
+      }
+      if (!FL.tr.some(s => s.l) && !FL.done) { FL.done = 1; FL.score++; broadcast({ t: 'fmsg', k: 'done', n: FL.score }); }
+      if (FL.done && FL.tr.every(s => s.st === 'wait')) { // nächster Auftrag: dieselben Soldaten warten hier schon
+        FL.done = 0; FL.i++; FL.phase = 0; FL.v = 0; FL.next = t + 5000; if (mis()[0] !== b) squad(); broadcast({ t: 'fmsg', k: 'next' });
+      }
+    }
+  }
+  function tPlace(g) {
+    if (g.d.c) { const c = Math.cos(g.a), s = Math.sin(g.a); g.p[0] = g.d.c[0] + g.d.r[0] * c; g.p[2] = g.d.c[1] + g.d.r[1] * s; g.yaw = Math.atan2(g.d.r[0] * s, -g.d.r[1] * c); }
+    g.p[1] = g.d.sea ? MAP.flug.sea - 0.35 : S.MAP.terrain.h ? gy(g.p[0], g.p[2], 8) : 0;
+  }
+  function tDamage(g, by, dmg) {
+    if (g.dead || dmg <= 0) return;
+    g.hp -= Math.round(dmg); const kill = g.hp <= 0;
+    if (by && by.conn) by.conn.send({ t: 'hitc', id: 0, tid: g.i + 1, dmg: Math.round(dmg), z: 1, kill });
+    if (!kill) return;
+    g.dead = true; g.at = now() + 14000; FL.kills++; if (by) by.kills++;
+    broadcast({ t: 'tboom', i: g.i, p: g.p.map(r2), by: by ? by.id : 0, k: g.k });
+    if (g.k === 'tank') tExplode([g.p[0], g.p[1] + 1, g.p[2]], 9, 260, by);
+  }
+  function tExplode(src, R, dmg, by) { if (FL) for (const g of FL.tg) { if (g.dead) continue; const d = Math.max(0, dist3(src, [g.p[0], g.p[1] + 1, g.p[2]]) - 1.5); if (d < R) tDamage(g, by, dmg * (1 - d / R)); } }
+  // Schnappschuss: Auftrag [Nummer, Phase, an Bord, von, nach, abgesetzt, Treffer, Osprey], Soldaten, Ziele
+  const TST = { wait: 0, go: 1, back: 1, run: 1, in: 1, out: 1, sit: 2 };
+  function flugRow() {
+    const m = mis();
+    return { m: [FL.i, FL.phase, FL.tr.filter(s => s.l).length, m[0], m[1], FL.score, FL.kills, FL.v], tr: FL.tr.map(s => s.l ? [s.id, TST[s.st], r2(s.l[0]), r2(s.l[1]), r2(s.l[2]), r2(s.ly || 0), s.v] : [s.id, TST[s.st], r2(s.p[0]), r2(s.p[1]), r2(s.p[2]), r2(s.yaw), 0]),
+      tg: FL.tg.map(g => { const h = g.dead ? 0 : Math.max(1, Math.round(g.hp / S.TARGETS[g.k].hp * 100)); return g.d.c ? [h, r2(g.p[0]), r2(g.p[1]), r2(g.p[2]), r2(g.yaw)] : [h, g.p[0], r2(g.p[1]), g.p[2], g.yaw]; }) };
+  }
+  resetVehicles();
   // ------------------------------------------------------------- Werkzeuge
   let gads = [], gadId = 1;
   const GAD = S.GAD;
@@ -1012,6 +1177,7 @@ function voteOpts() {
   const CELL = 0.5;
   let GW = 0, GH = 0, blocked = new Uint8Array(0), bfsPrev = new Int32Array(0), bfsQ = new Int32Array(0);
   function buildGrid() {
+    if (MAP.flug) return; // Übungsgelände: keine Bots, das Wegenetz wäre hier nur teuer
     GW = Math.round(2 * MAP.HX / CELL); GH = Math.round(2 * MAP.HZ / CELL);
     blocked = new Uint8Array(GW * GH); bfsPrev = new Int32Array(GW * GH); bfsQ = new Int32Array(GW * GH);
     const r = 0.38, T = MAP.terrain, gy = new Float32Array(GW * GH);
@@ -1776,8 +1942,11 @@ function voteOpts() {
       zDamage(best, owner, T.dmg * (hs ? 1.8 : 1), hs ? 0 : 1);
     }
   }
+  // Im Browser teilen sich Host und Client das Modul shared.js: während der Host rechnet, gelten seine Osprey-Lagen
+  function withRigs(fn) { const o = S.setRigs(vehs.filter(v => v.vel)); try { return fn(); } finally { S.setRigs(o); } }
   let lastPing = 0;
-  function tick() {
+  function tick() { withRigs(tick0); }
+  function tick0() {
     if (humans() === 0 || state === 'lobby') return;
     const t = now(), dt = 1 / TICK;
     if (state === 'end') { if (t >= roundEndsAt) goLobby(); }
@@ -1799,7 +1968,7 @@ function voteOpts() {
       if (teamMode() && !roundMode() && MAP.points.length && state === 'play') cpTick(dt);
       if (zMode() && state === 'play') zTick(t, dt);
       if (roundMode() && state === 'play') rdTick(t);
-      if (state === 'play') { ksTick(t, dt); vehTick(t, dt); gadTick(t, dt); if (barrows.length) barrowTick(t, dt); }
+      if (state === 'play') { ksTick(t, dt); vehTick(t, dt); if (FL) flugTick(t, dt); gadTick(t, dt); if (barrows.length) barrowTick(t, dt); }
       if (fires.length && state === 'play') fireTick(t);
       for (const a of apicks) { // Spezialpfeile aufheben (Bots auch)
         if (!a.on) { if (t >= a.backAt) { a.on = true; a.k = S.ARROW_KEYS[Math.floor(Math.random() * S.ARROW_KEYS.length)]; broadcast({ t: 'apk', id: a.id, k: a.k }); } continue; }
@@ -1825,9 +1994,10 @@ function voteOpts() {
       }
     }
     const l = [];
-    for (const p of players.values()) if (p.alive) l.push([p.id, r2(p.p[0]), r2(p.p[1]), r2(p.p[2]), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.fl | (p.jugg ? 64 : 0), p.slot]);
+    for (const p of players.values()) if (p.alive) { const q = [p.id, r2(p.p[0]), r2(p.p[1]), r2(p.p[2]), Math.round(p.yaw * 1000) / 1000, Math.round(p.pitch * 1000) / 1000, p.fl | (p.jugg ? 64 : 0), p.slot]; if (p.ab) q.push(p.ab.v, r2(p.ab.l[0]), r2(p.ab.l[1]), r2(p.ab.l[2])); l.push(q); }
     const snap = { t: 'snap', seq: ++snapSeq, st: t, l };
-    if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 1000) / 1000, Math.round(v.roll * 1000) / 1000, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10]);
+    if (vehs.length) snap.v = vehs.map(v => [v.id, v.dead ? 1 : 0, r2(v.p[0]), r2(v.p[1]), r2(v.p[2]), Math.round(v.yaw * 1000) / 1000, Math.round(v.pitch * 1000) / 1000, Math.round(v.roll * 1000) / 1000, v.seat[0], v.seat[1], Math.max(0, Math.round(v.hp / S.VEH[v.k].hp * 100)), Math.round(v.ty * 100) / 100, Math.round(v.tp * 100) / 100, Math.round(v.spd * 10) / 10].concat(v.vel ? [r3(v.tilt), (v.plane ? 1 : 0) | (v.gnd ? 2 : 0), r3(v.rpm), r2(v.vel[0]), r2(v.vel[1]), r2(v.vel[2]), r2(v.thr)] : []));
+    if (FL) snap.fl = flugRow();
     if (zMode()) {
       snap.zs = [Z.wave, Z.phase === 'wave' ? 1 : Z.phase === 'break' ? 2 : 0, Z.toSpawn + Z.list.length, Math.max(0, Math.ceil((Z.next - t) / 1000)), Math.max(0, Math.ceil((Z.insta - t) / 1000)), Math.max(0, Math.ceil((Z.dbl - t) / 1000))];
       snap.zd = Z.drops.map(d => [d.id, ['max', 'insta', 'double', 'nuke'].indexOf(d.k), r2(d.p[0]), r2(d.p[1]), r2(d.p[2])]);
@@ -1868,12 +2038,12 @@ function voteOpts() {
   const nb = Math.max(0, Math.min(MAX_BOTS, opts.bots === undefined ? 2 : +opts.bots | 0));
   for (let i = 0; i < nb; i++) addBot();
   return {
-    message(conn, m) { if (m && typeof m === 'object') { try { onMessage(conn, m); } catch (e) { log('Fehler in Nachricht: ' + (e && e.stack || e)); } } },
+    message(conn, m) { if (m && typeof m === 'object') { try { withRigs(() => onMessage(conn, m)); } catch (e) { log('Fehler in Nachricht: ' + (e && e.stack || e)); } } },
     close(conn) { onClose(conn); },
     start, stop, tick, addBot, removeBot,
     // Test-Hilfe: Serie setzen (z. B. Kills simulieren) – nur im eigenen Browser bzw. Server-Konsole erreichbar
     debugStreak(id, n) { const p = players.get(id); if (!p) return; for (let i = 0; i < n; i++) addStreak(p); },
-    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, debugRD() { return RD; }, debugVote() { return vote; }, get vehs() { return vehs; }, get gads() { return gads; },
+    debugPl(id) { return players.get(id); }, debugZ() { return Z; }, debugRD() { return RD; }, debugVote() { return vote; }, get vehs() { return vehs; }, get flug() { return FL; }, get gads() { return gads; },
     get mapId() { return mapId; }, get mode() { return mode; },
     humans, bots: () => bots().length
   };

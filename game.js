@@ -1153,7 +1153,7 @@ const NADE_COL = { he: K.green, flash: K.gray, smoke: K.olive, molo: [0.35, 0.55
 // ================================================================ Sound
 const Snd = (() => {
   let ac = null, master = null, nb = null;
-  const engines = new Map(), skids = new Map();
+  const engines = new Map(), rotors = new Map(), skids = new Map();
   const GUNS = { pistol: [0.16, 2600, 0.6, 150], revolver: [0.3, 1800, 0.95, 90], smg: [0.11, 3200, 0.5, 170], shotgun: [0.42, 1300, 1.1, 70], m4: [0.17, 2800, 0.68, 125], ak: [0.22, 2000, 0.82, 95], lmg: [0.2, 1700, 0.78, 85], scout: [0.45, 2300, 0.95, 100], longbow: [0.85, 1200, 1.3, 55] };
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -1302,6 +1302,18 @@ const Snd = (() => {
       e.g.gain.setTargetAtTime(k * k * (0.05 + Math.min(1, Math.abs(spd) / 15) * 0.06), tt, 0.1);
       if (e.pn && d > 0.5) e.pn.pan.setTargetAtTime(clamp((dx * cam.r[0] + dz * cam.r[2]) / d, -1, 1) * 0.7, tt, 0.1);
     },
+    // Rotoren des Ospreys: tiefes Schlagen (Lautstärke schwankt im Takt der Blätter) und Turbinenrauschen
+    rotor: (id, pos, rpm, tilt) => {
+      if (!ac || ac.state !== 'running') return;
+      let e = rotors.get(id); const dx = pos[0] - cam.p[0], dz = pos[2] - cam.p[2], d = Math.hypot(dx, pos[1] - cam.p[1], dz), k = Math.max(0, 1 - d / 260) ** 2 * rpm, tt = ac.currentTime;
+      if (k < 0.002) { if (e) { e.g.gain.setTargetAtTime(0, tt, 0.15); for (const o of e.s) o.stop(tt + 0.8); rotors.delete(id); } return; }
+      if (!e) {
+        const n = ac.createBufferSource(), f = ac.createBiquadFilter(), ch = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(), o = ac.createOscillator(), og = ac.createGain(), h = ac.createBiquadFilter(), hg = ac.createGain(), g = ac.createGain();
+        n.buffer = nb; n.loop = true; f.type = 'lowpass'; f.frequency.value = 320; h.type = 'bandpass'; h.frequency.value = 2400; h.Q.value = 3; hg.gain.value = 0.1; ch.gain.value = 0.6; l.type = 'sawtooth'; lg.gain.value = 0.55; o.type = 'triangle'; og.gain.value = 0.3; g.gain.value = 0;
+        l.connect(lg); lg.connect(ch.gain); n.connect(f); f.connect(ch); o.connect(og); og.connect(ch); ch.connect(g); n.connect(h); h.connect(hg); hg.connect(g); g.connect(master); n.start(); l.start(); o.start(); e = { g, l, o, f, s: [n, l, o] }; rotors.set(id, e);
+      }
+      e.l.frequency.setTargetAtTime(4 + rpm * 13, tt, 0.2); e.o.frequency.setTargetAtTime(28 + rpm * 24, tt, 0.2); e.f.frequency.setTargetAtTime(320 - 110 * tilt, tt, 0.3); e.g.gain.setTargetAtTime(k * (0.34 - 0.1 * tilt), tt, 0.1);
+    },
     // Reifenquietschen: Rauschen, Lautstärke = Rutschen (0 … 1)
     skid: (id, pos, k) => {
       if (!ac || ac.state !== 'running') return;
@@ -1386,7 +1398,7 @@ function stOf(key, lo) {
   let s = stCache.get(id); if (!s) { s = S.stats(key, a); stCache.set(id, s); }
   return s;
 }
-function eyePos() { return [me.p[0], me.visY + me.eyeH, me.p[2]]; }
+function eyePos() { const v = me.ab && !me.veh ? VH.get(me.ab.v) : null; if (v) { const l = me.ab.l; return S.vehMat(v, l[0], l[1] + (me.ab.vo || 0) + me.eyeH, l[2]); } return [me.p[0], me.visY + me.eyeH, me.p[2]]; }
 function overlayNow() { const k = curKey(); return !!(k && me.alive && me.ads > 0.9 && stOf(k).overlay); }
 
 function setHue(p, hue) { const c = hsl(hue, 0.62, 0.46); p.hue = hue; p.col = c; p.colD = [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55]; p.css = 'hsl(' + hue + ',70%,55%)'; }
@@ -1419,7 +1431,7 @@ function setLevel(lvl, t) {
 function resetMe(p, yaw, lvl, lo, t) {
   me.lo = S.sanitizeLoadout(lo || savedLo);
   me.p = [p[0], p[1], p[2]]; me.v = [0, 0, 0]; me.yaw = yaw; me.pitch = 0; me.onGround = true; me.crouch = false; me.slide = false; me.slideK = 0; me.slideCd = 0; me.emote = null; me.jugg = false; me.missile = null; me.draw = 0; me.drawing = false;
-  me.alive = true; me.everSpawned = true; me.hp = 100; me.climb = null; me.hook = null; me.wjN = 0; me.visY = p[1]; me.eyeH = PLAYER.EYE; me.nades = { he: 1, flash: 1, smoke: 1 };
+  me.alive = true; me.everSpawned = true; me.hp = 100; me.ab = null; me.chute = false; me.climb = null; me.hook = null; me.wjN = 0; me.visY = p[1]; me.eyeH = PLAYER.EYE; me.nades = { he: 1, flash: 1, smoke: 1 };
   me.recoilAcc = 0; me.flashUntil = 0; me.shake = 0; me.protUntil = t + 1.8; me.loAt = 0; me.adsWant = false; me.ads = 0; me.sa = null; me.cyc = null; me.tomaOut = 0;
   me.lastSlot = mode !== 'gungame' ? 1 : 2;
   const k1 = curKey(1);
@@ -1463,7 +1475,8 @@ function joinTry(code) { return Net.join(code, (n, max) => { if (n > 1 && !RC.ac
 function connect(name, how, code) {
   connecting = true; menuBusy(how); RC.noRetry = false; netReset();
   const cqbMap = MAPS[code] && MAPS[code].cqb ? code : 'cqb1';
-  const opts = how === 'range' ? { map: 'range', mode: 'range', bots: 0, log: s => console.log('[Host] ' + s) }
+  const opts = how === 'flug' ? { map: 'flug', mode: 'flug', bots: 0, lobby: false, log: s => console.log('[Host] ' + s) }
+    : how === 'range' ? { map: 'range', mode: 'range', bots: 0, log: s => console.log('[Host] ' + s) }
     : how === 'cqb' ? { map: cqbMap, mode: 'cqb', bots: 0, log: s => console.log('[Host] ' + s) }
     : { map: 'stadt', mode: 'gungame', bots: how === 'local' ? 4 : 2, log: s => console.log('[Host] ' + s) };
   const p = how === 'server' ? Net.server() : how === 'join' ? joinTry(code) : how === 'host' ? Net.host(opts) : Net.local(opts);
@@ -1509,7 +1522,7 @@ function reconnect(name, how, code, who) {
 function menuBusy(how) {
   const txt = { host: 'Erstelle Spiel und verbinde mit dem Online-Dienst …', join: 'Verbinde mit dem Spiel deines Freundes …', local: 'Starte Spiel …', server: 'Verbinde …', cqb: 'Starte Häuserkampf …' };
   $('netinfo').textContent = how ? txt[how] || '' : '';
-  for (const id of ['play', 'hostbtn', 'solobtn', 'joinbtn', 'rangebtn', 'rangebtn2', 'cqbbtn', 'cqbbtn2']) { const el = $(id); if (el) el.disabled = !!how; }
+  for (const id of ['play', 'hostbtn', 'solobtn', 'joinbtn', 'rangebtn', 'rangebtn2', 'flugbtn', 'flugbtn2', 'cqbbtn', 'cqbbtn2']) { const el = $(id); if (el) el.disabled = !!how; }
 }
 function setupMenu(kind) {
   NETKIND = kind;
@@ -1517,7 +1530,7 @@ function setupMenu(kind) {
   $('play').style.display = srv ? '' : 'none';
   $('p2p').style.display = srv ? 'none' : '';
   $('linkbox').style.display = srv ? '' : 'none';
-  $('rangebtn2').style.display = srv ? '' : 'none';
+  $('rangebtn2').style.display = srv ? '' : 'none'; $('flugbtn2').style.display = srv ? '' : 'none';
   if ($('cqbbtn2')) $('cqbbtn2').style.display = srv ? '' : 'none';
   if (off) { $('hostbtn').style.display = 'none'; document.querySelector('.joinrow').style.display = 'none'; $('solobtn').className = 'go'; $('solobtn').textContent = 'Spielen'; }
   if (joinParam && !srv && !off) {
@@ -1556,11 +1569,16 @@ const VH = new Map(), RIDE = new Map(); // RIDE: Spieler-ID -> { v, s } (wer sit
 const vT = v => S.VEH[v.k];
 function vehInit() {
   VH.clear(); RIDE.clear(); if (me.veh) me.veh = null;
-  for (const d of MAP.vehicles || []) VH.set(d.id, { id: d.id, k: d.k, p: d.p.slice(), yaw: d.yaw, pitch: 0, roll: 0, spd: 0, seat: [0, 0], hp: 100, dead: false, ty: d.yaw, tp: 0, snaps: [], wph: 0, steer: 0, vy: 0, air: false, local: false, lastHit: {} });
+  for (const d of MAP.vehicles || []) VH.set(d.id, { id: d.id, k: d.k, p: d.p.slice(), yaw: d.yaw, pitch: 0, roll: 0, spd: 0, seat: [0, 0], hp: 100, dead: false, ty: d.yaw, tp: 0, snaps: [], wph: 0, steer: 0, vy: 0, air: false, local: false, lastHit: {}, par: d.par, gi: d.gi });
+  for (const v of VH.values()) { if (fly(v)) Object.assign(v, { vel: [0, 0, 0], tilt: 0, plane: 0, rpm: 0, gnd: 1, thr: 34, bk: 0, yr: 0 }); if (v.par) v.po = VH.get(v.par); }
+  FLG.m = null; FLG.tr.clear(); FLG.tg = []; me.ab = null; me.chute = false;
 }
 function seatKind(v, s) { return vT(v).seats[s]; }
-function vehM(v) { return M.mul(M.mul(M.mul(M.trans(v.p[0], v.p[1], v.p[2]), M.rotY(v.yaw)), M.rotX(v.pitch)), M.rotZ(v.roll)); }
-function turretM(v) { const g = vT(v).gun; return M.mul(M.mul(M.mul(vehM(v), M.trans(g[0], g[1], g[2])), M.rotY(v.ty - v.yaw)), M.rotX(v.tp)); }
+function vehM(v) { if (v.par) { const q = S.OSPREY.gun[v.gi]; return M.mul(M.mul(vehM(v.po), M.trans(q[0], q[1], q[2])), M.rotY(q[3])); } return M.mul(M.mul(M.mul(M.trans(v.p[0], v.p[1], v.p[2]), M.rotY(v.yaw)), M.rotX(v.pitch)), M.rotZ(v.roll)); }
+function turretM(v) {
+  const g = vT(v).gun;
+  if (v.par) { const q = S.vehMat(v, g[0], g[1], g[2]); return M.mul(M.mul(M.trans(q[0], q[1], q[2]), M.rotY(v.ty)), M.rotX(v.tp)); } // am Osprey: zielt in Weltrichtung, auch wenn er kippt
+  return M.mul(M.mul(M.mul(vehM(v), M.trans(g[0], g[1], g[2])), M.rotY(v.ty - v.yaw)), M.rotX(v.tp)); }
 // Fußpunkt eines Sitzes (für Kollision/Treffer): Sitzende 0,5 m unter der Sitzfläche,
 // der Schütze steht auf der Plattform hinter dem MG (dreht mit, bleibt aber auf der Plattform)
 function gunStand(v) {
@@ -1581,6 +1599,7 @@ function seatInfo(p) {
     return { kind, yaw: v.ty, m: M.mul(M.trans(b[0], b[1], b[2]), M.rotY(v.ty)), grips: [M.pt(TM, -0.13, -0.06, 0.36), M.pt(TM, 0.13, -0.06, 0.36)] };
   }
   const m = M.mul(VM, M.trans(sp[0], sp[1], sp[2]));
+  if (fly(v)) return { kind: 'drive', yaw: v.yaw, m, grips: [M.pt(VM, sp[0] - 0.12, 1.5, -6.58), M.pt(VM, sp[0] + 0.12, 1.5, -6.58)] };
   if (kind === 'drive') return { kind, yaw: v.yaw, m, grips: [M.pt(VM, -0.36, 1.25, -0.44), M.pt(VM, 0.36, 1.25, -0.44)] };
   return { kind, yaw: p.yaw, m: M.mul(m, M.rotY(p.yaw - v.yaw)) };
 }
@@ -1589,12 +1608,13 @@ function vehSnap(r, t) {
   const was = v.dead; v.dead = !!r[1]; v.seat = [r[8], r[9]]; v.hp = r[10];
   if (v.local && !v.dead) return;
   if (was && !v.dead) v.snaps = [];
-  v.snaps.push({ t, p: [r[2], r[3], r[4]], yaw: r[5], pitch: r[6], roll: r[7], ty: r[11], tp: r[12], spd: r[13] });
+  v.snaps.push({ t, p: [r[2], r[3], r[4]], yaw: r[5], pitch: r[6], roll: r[7], ty: r[11], tp: r[12], spd: r[13], x: r.length > 20 ? r.slice(14, 21) : null });
   if (v.snaps.length > 30) v.snaps.shift();
 }
 function vehInterp(t, dt) {
-  RIDE.clear();
+  RIDE.clear(); S.setRigs(crafts());
   for (const v of VH.values()) {
+    if (fly(v)) { craftInterp(v, t, dt); continue; }
     if (!v.local) {
       const s = v.snaps, rt = t - NETSTAT.interp;
       while (s.length > 2 && s[1].t <= rt) s.shift();
@@ -1604,8 +1624,8 @@ function vehInterp(t, dt) {
         const ang = (x, y) => { let d = y - x; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return x + d * k; };
         const ex = rt > b.t && span > 1e-4 ? Math.min(0.075, rt - b.t) : 0;
         const vx = span > 1e-4 ? (b.p[0] - a.p[0]) / span : 0, vy = span > 1e-4 ? (b.p[1] - a.p[1]) / span : 0, vz = span > 1e-4 ? (b.p[2] - a.p[2]) / span : 0;
-        v.p = [lerp(a.p[0], b.p[0], k) + vx * ex, lerp(a.p[1], b.p[1], k) + vy * ex, lerp(a.p[2], b.p[2], k) + vz * ex];
-        v.yaw = ang(a.yaw, b.yaw); v.pitch = lerp(a.pitch, b.pitch, k); v.roll = lerp(a.roll, b.roll, k); v.spd = b.spd;
+        if (!v.par) v.p = [lerp(a.p[0], b.p[0], k) + vx * ex, lerp(a.p[1], b.p[1], k) + vy * ex, lerp(a.p[2], b.p[2], k) + vz * ex];
+        if (!v.par) v.yaw = ang(a.yaw, b.yaw); v.pitch = lerp(a.pitch, b.pitch, k); v.roll = lerp(a.roll, b.roll, k); v.spd = b.spd;
         const mine = me.veh && me.veh.id === v.id && seatKind(v, me.veh.s) === 'gun';
         if (!mine) { v.ty = ang(a.ty, b.ty); v.tp = lerp(a.tp, b.tp, k); }
         const steer = clamp((ang(a.yaw, b.yaw) - a.yaw) * 4, -0.5, 0.5); v.steer = lerp(v.steer, steer, 0.2);
@@ -1614,6 +1634,7 @@ function vehInterp(t, dt) {
       }
     }
     if (!v.seat[1] || v.dead) { v.ty = v.yaw; v.tp = 0; } // leeres MG ist starr und dreht mit dem Quad
+    if (v.par) { v.spd = 0; if (!v.dead && v.seat[1]) RIDE.set(v.seat[1], { v, s: 1 }); continue; }
     v.wph += v.spd * dt / 0.34;
     if (v.dead && v.deadT && t - v.deadT < 12 && Math.random() < dt * 14) parts.push({ p: [v.p[0] + rnd(-0.5, 0.5), v.p[1] + 0.8, v.p[2] + rnd(-0.6, 0.6)], v: [rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3)], life: rnd(1.5, 3), max: 3, s0: 0.4, s1: 1.8, c: [0.12, 0.11, 0.1], a: 0.55, soft: 0.3, g: -0.3 });
     if (v.dead && v.deadT && t - v.deadT < 5 && Math.random() < dt * 10) parts.push({ p: [v.p[0] + rnd(-0.4, 0.4), v.p[1] + 0.7, v.p[2] + rnd(-0.5, 0.5)], v: [0, rnd(0.8, 1.6), 0], life: 0.5, max: 0.5, s0: 0.35, s1: 0.1, c: [1, 0.55, 0.15], a: 0.9, add: true, soft: 0.3, g: 0 });
@@ -1633,18 +1654,31 @@ function vehInterp(t, dt) {
 // ---- Ein- und Aussteigen
 function nearVeh(maxD) {
   let best = null, bd = maxD;
-  for (const v of VH.values()) { if (v.dead) continue; const d = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]); if (vT(v).fixed && (d > 1.5 || Math.abs(v.p[1] - me.p[1]) > 0.6 || !S.losClear([me.p[0], me.p[1] + 1, me.p[2]], [v.p[0], v.p[1] + 1, v.p[2]]))) continue; if (d < bd && Math.abs(v.p[1] - me.p[1]) < 2.5) { bd = d; best = v; } }
+  const own = me.ab ? me.ab.v : 0;
+  for (const v of VH.values()) {
+    if (v.dead) continue;
+    if (fly(v)) { // Cockpit: von innen am Sitz, von außen direkt neben dem gelandeten Osprey
+      const l = S.rigLocal(v, me.p); let d = 99;
+      if (own === v.id) { if (l[2] < -4.1) d = Math.max(0, l[2] + 5.2); } else if (!own && v.gnd && Math.abs(l[1]) < 2.5 && Math.abs(l[0]) < 5 && l[2] > -11 && l[2] < 2) d = 2.5;
+      if (d < bd) { bd = d; best = v; } continue;
+    }
+    if (v.par && own !== v.par) continue;
+    const d = Math.hypot(v.p[0] - me.p[0], v.p[2] - me.p[2]); if (vT(v).fixed && (d > 1.5 || Math.abs(v.p[1] - me.p[1]) > 0.6 || !S.losClear([me.p[0], me.p[1] + 1, me.p[2]], [v.p[0], v.p[1] + 1, v.p[2]]))) continue; if (d < bd && Math.abs(v.p[1] - me.p[1]) < 2.5) { bd = d; best = v; }
+  }
   return best;
 }
 // Platzwahl: wer hinter dem Fahrzeug steht, bekommt zuerst den hinteren Platz (MG bzw. Beifahrer), sonst den Fahrersitz
 function prefSeat(v) {
   if (vT(v).fixed) return v.seat[1] ? -1 : 1;
+  if (fly(v)) return !v.seat[0] ? 0 : !v.seat[1] ? 1 : -1;
   const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), lz = (me.p[0] - v.p[0]) * sn + (me.p[2] - v.p[2]) * c;
   const order = lz > 0.55 ? [1, 0] : [0, 1];
   return order.find(i => !v.seat[i]) ?? -1;
 }
 function switchSeat(t) {
-  const v = myVeh(); if (!v || vT(v).fixed) return;
+  const v = myVeh(); if (!v) return;
+  if (craftOf(v)) { craftSwitch(); return; }
+  if (vT(v).fixed) return;
   const to = 1 - me.veh.s;
   if (v.seat[to]) { announce('Platz besetzt', '', 1); return; }
   send({ t: 'vswitch' });
@@ -1667,18 +1701,31 @@ function enterSeat(v, s, t) {
   if (kind === 'drive') { v.local = true; v.vy = 0; v.air = false; v.spd = 0; v.vx = 0; v.vz = 0; v.yr = 0; v.str = 0; v.drift = 0; v.slipV = 0; me.vcam = 0; me.vcamT = t; me.pitch = -0.2; me.ramT = {}; }
   else { me.yaw = wasDrive ? wasYaw : v.yaw; if (kind === 'gun') { v.ty = me.yaw; me.pitch = 0; } }
   if (kind === 'ride' && me.slot > 2) me.slot = curKey(0) ? 0 : 1;
-  me.mgHeat = 0; me.mgOver = false;
+  me.mgHeat = 0; me.mgOver = false; me.ab = null; me.chute = false; me.seatT = t;
   Snd.door();
+  if (fly(v)) {
+    v.ry = v.yaw; me.pitch = -0.26; me.yaw = v.yaw; keys.delete('KeyC'); keys.delete('Space');
+    if (!v.seat[0] || v.seat[0] === myId) { v.yr = v.yr || 0; v.bk = v.roll; }
+    if (s === 0) announce('Pilot', TOUCH.on ? '„Steigen“ halten zum Abheben' : 'Leertaste halten zum Abheben', 3.5);
+    else announce('Kopilot', TOUCH.on ? 'Umschauen durch Wischen' : 'V Ansicht · X Platz wechseln · E aufstehen', 2.4);
+    return;
+  }
+  if (v.par) { v.po.ry = v.po.yaw; announce(SEATN(v, 1), TOUCH.on ? 'Wischen zielt · Feuer-Knopf schießt · Platz wechselt ins Cockpit' : 'Maus zielt · Linksklick feuert · X Platz wechseln · E loslassen', 2.6); return; }
   if (vT(v).fixed) announce(vT(v).n, TOUCH.on ? 'Wischen zielt · Feuer-Knopf schießt' : 'Maus zielt · Linksklick feuert · E loslassen', 2.4);
   else if (TOUCH.on) announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz wechseln' : kind === 'gun' ? 'Wischen zielt · Feuer-Knopf schießt' : 'Du kannst mit deiner Waffe schießen', 2.4);
   else announce(kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer', kind === 'drive' ? 'W/S Gas/Bremse · A/D lenken · Leertaste + Lenken = Drift · X Platz wechseln · E aussteigen' : kind === 'gun' ? 'Maus zielt · Linksklick feuert · X Platz wechseln · E aussteigen' : 'Du kannst mit deiner Waffe schießen · X Platz wechseln · E aussteigen', 2.4);
 }
 function exitSeat(t, fromServer) {
   const v = me.veh && VH.get(me.veh.id); const kind = v ? seatKind(v, me.veh.s) : '';
-  if (v && v.local) { v.local = false; v.snaps = [{ t, p: v.p.slice(), yaw: v.yaw, pitch: v.pitch, roll: v.roll, ty: v.ty, tp: v.tp, spd: 0 }]; v.spd = 0; }
+  if (v && v.local && fly(v)) { v.local = false; v.snaps = [craftState(v, t - NETSTAT.interp)]; }
+  else if (v && v.local) { v.local = false; v.snaps = [{ t, p: v.p.slice(), yaw: v.yaw, pitch: v.pitch, roll: v.roll, ty: v.ty, tp: v.tp, spd: 0 }]; v.spd = 0; }
   me.veh = null; me.crouch = false;
   if (!fromServer) send({ t: 'vexit' });
   if (!v) return;
+  if (craftOf(v)) { // im Osprey aufstehen: man steht im Laderaum und fliegt mit
+    const c = craftOf(v), l = fly(v) ? [0, S.OSPREY.floor + 0.02, -4.6] : S.rigLocal(c, S.vehMat(v, 0, 0.02, 0.1));
+    me.ab = { v: c.id, l, yaw: c.yaw, vo: 0 }; me.p = S.vehMat(c, l[0], l[1], l[2]); me.visY = me.p[1]; me.v = [0, 0, 0]; me.onGround = true; me.switchT = t; if (fly(v)) { me.yaw = c.yaw + Math.PI; me.pitch = 0; } Snd.door(); return;
+  }
   if (vT(v).fixed) { const b = S.vehMat(v, 0, 0, 0.1); me.p = [b[0], b[1] + 0.02, b[2]]; me.visY = me.p[1]; me.v = [0, 0, 0]; me.switchT = t; Snd.door(); return; }
   // freien Platz neben dem Fahrzeug suchen (links, rechts, hinten, vorne)
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
@@ -1694,7 +1741,7 @@ function exitSeat(t, fromServer) {
 // Fahrzeug blockiert Fußgänger (gedrehter Kasten)
 function vehBlocks(x, y, z, h) {
   for (const v of VH.values()) {
-    if (v.dead || vT(v).fixed || (me.veh && me.veh.id === v.id)) continue;
+    if (v.dead || vT(v).fixed || fly(v) || (me.veh && me.veh.id === v.id)) continue;
     const T = vT(v), c = Math.cos(v.yaw), s = Math.sin(v.yaw), rx = x - v.p[0], rz = z - v.p[2], lx = rx * c - rz * s, lz = rx * s + rz * c;
     if (Math.abs(lx) < S.VHALF + PLAYER.R && lz > T.len[0] - PLAYER.R && lz < T.len[1] + PLAYER.R && y < v.p[1] + 1.0 && y + h > v.p[1]) return true;
   }
@@ -1716,7 +1763,7 @@ function vehBlockedAt(v, x, z) {
     const cx = x + fx * -off, cz = z + fz * -off, c = S.collide(cx, v.p[1] + 0.55, cz, 0.6, 0.62);
     if (c && !(c.terr && c.top - v.p[1] < 1.2) && c.top - v.p[1] > 0.5) return true;
   }
-  for (const o of VH.values()) if (o !== v && !o.dead && !vT(o).fixed && Math.hypot(o.p[0] - x, o.p[2] - z) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) return true;
+  for (const o of VH.values()) if (o !== v && !o.dead && !vT(o).fixed && !fly(o) && Math.hypot(o.p[0] - x, o.p[2] - z) < 2.0 && Math.abs(o.p[1] - v.p[1]) < 1.5) return true;
   return false;
 }
 function vehDrive(v, t, dt) {
@@ -1824,7 +1871,8 @@ function vehDrive(v, t, dt) {
   if (t - me.vcamT > 1.2 && Math.abs(v.spd) > 3) me.vcam *= 1 - Math.min(1, dt * 2.5);
 }
 // ---- Bord-MG (Schütze auf dem Militär-Quad)
-function mgTick(t, dt, v) {
+function mgTick(t, dt, v) { if (!v.po) return mgTick0(t, dt, v); const o = S.setRigs(crafts().filter(c => c !== v.po)); try { mgTick0(t, dt, v); } finally { S.setRigs(o); } } // der eigene Rumpf fängt keine Kugeln ab
+function mgTick0(t, dt, v) {
   me.mgHeat = Math.max(0, (me.mgHeat || 0) - dt * 0.42);
   if (me.mgOver && me.mgHeat < 0.35) me.mgOver = false;
   const T = vT(v), want = mouseDown && !me.mgOver && locked && !chatOpen;
@@ -1835,14 +1883,15 @@ function mgTick(t, dt, v) {
   me.mgHeat += T.fixed ? 0.0155 : 0.034; if (me.mgHeat >= 1) { me.mgOver = true; Snd.dry(); }
   // Ziel: was unter dem Fadenkreuz liegt (Kamerastrahl), Schuss aus der Mündung dorthin
   const b = basis(me.yaw, me.pitch), e = T.fixed ? cam.p.map((c, i) => c + b.f[i] * 1.9) : cam.p; // vom Bordfenster aus: Zielstrahl beginnt draußen
-  const mh = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 200); let L = mh ? mh.t : 200;
+  const R0 = MAP.flug ? 420 : 200, mh = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], R0); let L = mh ? mh.t : R0;
+  { const g = tgHit(e, b.f, L); if (g) L = g.t; }
   for (const p of players.values()) { if (p.id === myId || !p.alive) continue; const r = S.rayPlayer(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], p.pos, p.fl & 1); if (r && r.t < L) L = r.t; }
   const tgt = [e[0] + b.f[0] * L, e[1] + b.f[1] * L, e[2] + b.f[2] * L], o = M.pt(turretM(v), 0, 0.03, T.fixed ? -0.98 : -0.62); v.fireT = t;
   let dx = tgt[0] - o[0], dy = tgt[1] - o[1], dz = tgt[2] - o[2]; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
   const sp = w.spread * (1 + me.mgHeat), an = Math.random() * 6.283, rr = sp * Math.random();
   dx += b.r[0] * Math.cos(an) * rr + b.u[0] * Math.sin(an) * rr; dy += b.u[1] * Math.sin(an) * rr; dz += b.r[2] * Math.cos(an) * rr + b.u[2] * Math.sin(an) * rr;
-  const res = traceShot(o, [dx, dy, dz], 200, v.id);
-  addTracer(o, res.end); if (res.hit && !res.hit.vid) bloodFx(res.end); else impactFx(res.end, res.mh);
+  const res = traceShot(o, [dx, dy, dz], R0, v.id);
+  addTracer(o, res.end); if (res.hit && !res.hit.vid && !res.hit.tid) bloodFx(res.end); else impactFx(res.end, res.mh);
   Snd.shot('lmg', null, false); setFlash(o, t, 0.8);
   me.shake = Math.max(me.shake, 0.06);
   send({ t: 'shot', w: 9, o: o.map(x => Math.round(x * 100) / 100), e: [res.end.map(x => Math.round(x * 100) / 100)], hits: res.hit ? [res.hit] : [] });
@@ -1866,6 +1915,7 @@ function traceShot(o, d, maxT, skipV) {
     const tt = S.rayVeh(o[0], o[1], o[2], d[0], d[1], d[2], v);
     if (tt >= 0 && tt < best) { best = tt; hit = { vid: v.id, z: 1 }; }
   }
+  { const g = tgHit(o, d, best); if (g) { best = g.t; hit = { tid: g.i + 1, z: 1 }; } }
   const end = [o[0] + d[0] * best, o[1] + d[1] * best, o[2] + d[2] * best];
   if (hit) hit.p = end.map(x => Math.round(x * 100) / 100);
   return { end, hit, mh: hit ? null : mh, t: best };
@@ -1888,6 +1938,8 @@ function drawMini(v, t) {
   if (t - (v.fireT || -9) < 0.035) drawPrim(M.box(TM, 0, 0, -1.08, 0.22, 0.22, 0.34, TMP), PRIM.sph, [1, 0.8, 0.4], 1, 0);
 }
 function drawVehicle(v, t) {
+  if (fly(v)) { drawCraft(v, t); return; }
+  if (v.par && v.dead) return;
   if (vT(v).fixed) { drawMini(v, t); return; }
   if (v.dead && (!v.deadT || t - v.deadT > 12)) return; // Wrack bleibt ein paar Sekunden liegen
   const T = vT(v), VM = vehM(v), mil = v.k === 'mquad', burnt = v.dead, col = burnt ? [0.07, 0.065, 0.06] : mil ? VCOL.mquad[0] : VCOL.quad[v.id % VCOL.quad.length];
@@ -1951,7 +2003,7 @@ function placeGadget(t, k) {
 function fireRocket(t, w) {
   me.ammo[6] = 0; me.toolN = Math.max(0, me.toolN - 1);
   me.nextFire = t + 60 / w.rpm; me.fireT = t; fx.vmFlash = t; me.protUntil = 0;
-  const eye = eyePos(), b = basis(me.yaw, me.pitch), sp = me.spreadNow;
+  const eye = eyePos(), b = lookBasis(), sp = me.spreadNow;
   let d = [b.f[0] + rnd(-sp, sp), b.f[1] + rnd(-sp, sp), b.f[2] + rnd(-sp, sp)]; const l = Math.hypot(d[0], d[1], d[2]); d = d.map(c => c / l);
   let o = [eye[0] + b.f[0] * 0.5 + b.r[0] * 0.12, eye[1] + b.f[1] * 0.5 - 0.06, eye[2] + b.f[2] * 0.5 + b.r[2] * 0.12];
   if (S.pointSolid(o[0], o[1], o[2], 0.1)) o = eye.slice();
@@ -1978,6 +2030,7 @@ function stepRockets(t, dt) {
         const r = S.rayPlayer(R.p[0], R.p[1], R.p[2], d[0], d[1], d[2], p.pos, p.fl & 1); if (r && r.t < best) { best = r.t; hit = true; }
       }
       if (R.owner !== myId && me.alive) { const r = S.rayPlayer(R.p[0], R.p[1], R.p[2], d[0], d[1], d[2], me.p, me.crouch ? 1 : 0); if (r && r.t < best) { best = r.t; hit = true; } }
+      { const g = tgHit(R.p, d, best); if (g) { best = g.t; hit = true; } }
       for (const v of VH.values()) { if (v.dead) continue; const tt = S.rayVeh(R.p[0], R.p[1], R.p[2], d[0], d[1], d[2], v); if (tt >= 0 && tt < best) { best = tt; hit = true; } }
       for (const z of ZB.list.values()) if (Math.hypot(z.pos[0] - R.p[0], z.pos[2] - R.p[2]) < 1 + L && R.p[1] > z.pos[1] - 0.3 && R.p[1] < z.pos[1] + 2) { best = 0; hit = true; }
     }
@@ -2026,15 +2079,270 @@ function drawGads(t) {
     }
   }
 }
+// ================================================================ V-22 Osprey: fliegen, mitfliegen, Cockpit
+// Flugphysik steht in shared.js (flyStep). Der Pilot rechnet sie hier und schickt die Lage mit 's' (vh); ohne Piloten fliegt der Host weiter.
+// Wer im Laderaum steht, wird in einem waagerechten Abbild des Ospreys bewegt (me.ab = { v, l }) und danach mit dessen Lage in die Welt gesetzt.
+const FLG = { m: null, tr: new Map(), tg: [], chase: false, hintT: 0 };
+const fly = v => !!vT(v).fly;
+const crafts = () => { const l = []; for (const v of VH.values()) if (fly(v)) l.push(v); return l; };
+const craftOf = v => !v ? null : fly(v) ? v : v.par ? v.po : null;
+const myCraft = () => me.alive ? craftOf(myVeh()) || (me.ab && VH.get(me.ab.v)) || null : null;
+const flying = () => { const v = myVeh(); return !!v && fly(v) && me.veh.s === 0; };
+function wrapA(d) { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+// Richtung w aus dem aufrechten Blickraum in den geneigten Osprey drehen (nur Nicken und Rollen, Drehung bleibt)
+function tiltDir(v, w) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw), x = c * w[0] - s * w[2], y = w[1], z = s * w[0] + c * w[2], R = S.rigRot(v); return [R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z, R[6] * x + R[7] * y + R[8] * z]; }
+function tiltBasis(v, b) { return { f: tiltDir(v, b.f), r: tiltDir(v, b.r), u: tiltDir(v, b.u) }; }
+function lookBasis() { const b = basis(me.yaw, me.pitch), v = me.ab && !me.veh ? VH.get(me.ab.v) : null; return v ? tiltBasis(v, b) : b; }
+function gunFollow(g) { const q = S.OSPREY.gun[g.gi], o = g.po; g.p = S.vehMat(o, q[0], q[1], q[2]); g.yaw = o.yaw + q[3]; g.dead = o.dead; }
+function craftState(v, t) { return { t, p: v.p.slice(), yaw: v.yaw, pitch: v.pitch, roll: v.roll, ty: v.ty, tp: v.tp, spd: v.spd, x: [v.tilt, (v.plane ? 1 : 0) | (v.gnd ? 2 : 0), v.rpm, v.vel[0], v.vel[1], v.vel[2], v.thr] }; }
+function craftInterp(v, t, dt) {
+  const s = v.snaps, rt = t - NETSTAT.interp;
+  if (!v.local && s.length) {
+    while (s.length > 2 && s[1].t <= rt) s.shift();
+    const a = s[0], b = s[1] || s[0], span = b.t - a.t, k = span > 1e-4 ? clamp((rt - a.t) / span, 0, 1.6) : 1, L = (x, y) => x + (y - x) * k;
+    v.p = [L(a.p[0], b.p[0]), L(a.p[1], b.p[1]), L(a.p[2], b.p[2])]; v.yaw = a.yaw + wrapA(b.yaw - a.yaw) * k; v.pitch = L(a.pitch, b.pitch); v.roll = L(a.roll, b.roll); v.spd = b.spd;
+    if (a.x && b.x) { v.tilt = clamp(L(a.x[0], b.x[0]), 0, 1); v.plane = b.x[1] & 1; v.gnd = b.x[1] & 2 ? 1 : 0; v.rpm = b.x[2]; v.vel = [b.x[3], b.x[4], b.x[5]]; v.thr = b.x[6]; }
+  }
+  for (const g of VH.values()) if (g.po === v) gunFollow(g);
+  if (v.dead) { Snd.rotor(v.id, v.p, 0, 0); if (v.deadT && t - v.deadT < 14 && Math.random() < dt * 30) parts.push({ p: [v.p[0] + rnd(-2, 2), v.p[1] + rnd(0, 1.5), v.p[2] + rnd(-4, 4)], v: [rnd(-0.4, 0.4), rnd(1.5, 3.5), rnd(-0.4, 0.4)], life: rnd(2, 4), max: 4, s0: 1, s1: 4, c: [0.12, 0.11, 0.1], a: 0.6, soft: 0.3, g: -0.3 }); return; }
+  v.seat.forEach((id, i) => { if (id) RIDE.set(id, { v, s: i }); });
+  v.rot = ((v.rot || 0) + v.rpm * 23 * dt) % 6.2832;
+  Snd.rotor(v.id, v.p, v.rpm, v.tilt || 0);
+  // Abwind: Staub (über Wasser Gischt) unter den Rotoren, solange sie senkrecht stehen
+  if (v.rpm > 0.5 && v.tilt < 0.5 && Math.hypot(v.p[0] - cam.p[0], v.p[2] - cam.p[2]) < 130) {
+    if (t > (v.agT || 0)) { v.agT = t + 0.15; v.gr = S.flyGround(v.p[0], v.p[1] + 0.4, v.p[2]); }
+    const h = v.gr ? v.p[1] - v.gr.y : 99, k = clamp(1 - h / 14, 0, 1) * (v.gnd ? 0.55 : 1);
+    if (Math.random() < dt * 45 * k) { const a = Math.random() * 6.283, sd = Math.random() < 0.5 ? 7.1 : -7.1, q = S.vehMat(v, sd, 0, 0), r = rnd(2, 5); parts.push({ p: [q[0] + Math.cos(a) * r, v.gr.y + 0.25, q[2] + Math.sin(a) * r], v: [Math.cos(a) * rnd(5, 10), rnd(0.2, 1.4), Math.sin(a) * rnd(5, 10)], life: rnd(0.7, 1.4), max: 1.4, s0: 0.5, s1: rnd(1.8, 3), c: v.gr.sea ? [0.85, 0.92, 0.95] : [0.66, 0.6, 0.48], a: 0.28, soft: 0.5, g: -0.3 }); }
+  }
+}
+// ---- Pilot
+function flyInput() {
+  const down = c => !chatOpen && locked && keys.has(c), dz = x => Math.abs(x) < 0.14 ? 0 : (x - Math.sign(x) * 0.14) / 0.86, ax = (a, b) => (down(a) ? 1 : 0) - (down(b) ? 1 : 0), on = TOUCH.on && !chatOpen && locked;
+  return { on: 1, fwd: clamp(ax('KeyW', 'KeyS') + ax('ArrowUp', 'ArrowDown') + (on ? dz(-TOUCH.my) : 0), -1, 1), turn: clamp(ax('KeyA', 'KeyD') - (on ? dz(TOUCH.mx) : 0), -1, 1), side: ax('ArrowRight', 'ArrowLeft'), up: clamp(ax('Space', 'KeyC') - (down('ControlLeft') ? 1 : 0), -1, 1) };
+}
+function flyDrive(v, t, dt) {
+  const wasG = v.gnd, wasV = v.vel ? v.vel[1] : 0, hurt = S.flyStep(v, flyInput(), dt);
+  for (const g of VH.values()) if (g.po === v) gunFollow(g);
+  if (hurt > 0) { send({ t: 'vhurt', d: Math.round(hurt) }); Snd.crash(v.p); me.shake = Math.max(me.shake, clamp(hurt / 400, 0.3, 1.1)); announce(hurt > 400 ? 'Schwerer Aufprall!' : 'Berührung!', 'Schaden am Osprey', 1.4); }
+  if (!wasG && v.gnd) { me.shake = Math.max(me.shake, clamp(-wasV / 9, 0.05, 0.3)); Snd.place(null); }
+  if (v.edge && !v.edgeW) announce('Rand des Übungsgebiets', v.tilt > 0.4 ? 'Der Osprey dreht von selbst um' : '', 1.8);
+  v.edgeW = v.edge;
+}
+function flyTilt() {
+  const v = myVeh(); if (!flying()) return;
+  if (v.gnd) { announce('Erst abheben', TOUCH.on ? '„Steigen“ gedrückt halten' : 'Leertaste halten', 1.5); return; }
+  if (!v.plane && v.agl < 5) { announce('Zu niedrig', 'Rotoren erst ab 5 m Höhe kippen', 1.5); return; }
+  v.plane = v.plane ? 0 : 1; Snd.door(); announce(v.plane ? 'Flugzeugmodus' : 'Schwebemodus', v.plane ? 'Rotoren kippen nach vorne' : 'Rotoren richten sich auf – der Osprey bremst ab', 1.6);
+}
+const craftSeats = v => { const g = [...VH.values()].filter(q => q.po === v); return [[v, 0], [g[0], 1], [g[1], 1], [v, 1]]; }; // Reihenfolge der Platz-Taste: Pilot, Minigun links, rechts, Kopilot
+function craftSwitch() {
+  const c = craftOf(myVeh()), L = craftSeats(c), i = L.findIndex(([v, s]) => me.veh.id === v.id && me.veh.s === s);
+  for (let k = 1; k < 4; k++) { const [v, s] = L[(i + k) % 4]; if (!v.seat[s]) { send({ t: 'vswitch', id: v.id, s }); return; } }
+  announce('Alle Plätze besetzt', '', 1);
+}
+const SEATN = (v, s) => fly(v) ? (s ? 'Kopilot' : 'Pilot') : v.par ? 'Minigun ' + (v.gi ? 'rechts' : 'links') : vT(v).n;
+// ---- im Laderaum stehen und gehen
+function moveMe(t, dt) {
+  if (me.veh) { const c0 = craftOf(myVeh()), y0 = c0 && c0.ry !== undefined ? c0.ry : null; if (c0 && y0 !== null && !flying()) me.yaw += wrapA(c0.yaw - y0); vehMove(t, dt); if (c0) c0.ry = c0.yaw; if (me.veh) return; }
+  let v = me.ab ? VH.get(me.ab.v) : null; if (v && v.dead) v = null; if (!v) me.ab = null;
+  if (!v) for (const c of crafts()) {
+    if (c.dead || Math.abs(c.p[0] - me.p[0]) > 14 || Math.abs(c.p[2] - me.p[2]) > 14) continue;
+    const l = S.rigLocal(c, me.p); if (!S.rigInside(l)) continue;
+    me.ab = { v: c.id, l, yaw: c.yaw }; me.v[0] -= c.vel[0]; me.v[1] = Math.max(-4, me.v[1] - c.vel[1]); me.v[2] -= c.vel[2]; v = c; break;
+  }
+  if (!v) { walkMe(t, dt); airMe(t, dt); return; }
+  const dy = wrapA(v.yaw - me.ab.yaw), c = Math.cos(dy), s = Math.sin(dy), vx = me.v[0], pi = v.pitch, ro = v.roll, vo = clamp(me.visY - me.p[1], -1, 1);
+  me.yaw += dy; me.v[0] = vx * c + me.v[2] * s; me.v[2] = -vx * s + me.v[2] * c; me.ab.yaw = v.yaw; me.chute = false;
+  v.pitch = v.roll = 0; me.p = S.vehMat(v, me.ab.l[0], me.ab.l[1], me.ab.l[2]); me.visY = me.p[1] + vo;
+  walkMe(t, dt);
+  const l = S.rigLocal(v, me.p), v2 = me.visY - me.p[1]; v.pitch = pi; v.roll = ro;
+  me.p = S.vehMat(v, l[0], l[1], l[2]); me.visY = me.p[1] + v2; me.ab.vo = v2;
+  if (S.rigInside(l)) me.ab.l = l; else { me.ab = null; for (let i = 0; i < 3; i++) me.v[i] += v.vel[i]; }
+}
+// Fallschirm nach dem Absprung, Schwimmen in der Bucht, Kartenrand
+function airMe(t, dt) {
+  if (!MAP.flug) return;
+  if (me.onGround) me.chute = false;
+  else if (me.v[1] < -12 && !me.chute) { me.chute = true; Snd.slide(null, 0.6); announce('Fallschirm', 'Laufrichtung steuert', 1.6); }
+  if (me.chute) { me.v[1] = Math.max(me.v[1], me.v[1] < -7 ? me.v[1] + 40 * dt : -6); const w = lookBasis(), f = flyInput(), d = Math.exp(-dt * 0.9); me.v[0] = me.v[0] * d + (w.f[0] * f.fwd - w.r[0] * f.turn) * 7 * dt; me.v[2] = me.v[2] * d + (w.f[2] * f.fwd - w.r[2] * f.turn) * 7 * dt; }
+  const sea = MAP.flug.sea - 1.05; if (me.p[1] < sea) { me.p[1] = sea; me.v[1] = Math.max(0, me.v[1]); me.onGround = true; me.chute = false; me.visY = lerp(me.visY, sea, 0.2); const k = Math.exp(-dt * 4); me.v[0] *= k; me.v[2] *= k; }
+  for (const [i, h] of [[0, MAP.HX], [2, MAP.HZ]]) if (Math.abs(me.p[i]) > h - 0.6) { me.p[i] -= Math.sign(me.p[i]) * Math.min(Math.abs(me.p[i]) - h + 0.6, 12 * dt); if (me.v[i] * me.p[i] > 0) me.v[i] = 0; }
+}
+// ---- Kamera: aus dem Cockpit (kippt mit dem Osprey) oder Außenansicht (Taste V)
+function craftCam(v) {
+  const pilot = me.veh.s === 0, ly = pilot ? me.vcam : wrapA(me.yaw - v.yaw), sp = vT(v).seat[me.veh.s];
+  if (FLG.chase) {
+    const yaw = v.yaw + ly, pitch = clamp(me.pitch - 0.12, -1.2, 0.5), b = basis(yaw, pitch), tg = [v.p[0], v.p[1] + 4.2, v.p[2]], o = S.setRigs([]), h = S.rayBoxes(tg[0], tg[1], tg[2], -b.f[0], -b.f[1], -b.f[2], 24); S.setRigs(o);
+    const d = h ? Math.max(3, h.t - 0.4) : 24; return { eye: [tg[0] - b.f[0] * d, tg[1] - b.f[1] * d, tg[2] - b.f[2] * d], yaw, pitch };
+  }
+  return { eye: S.vehMat(v, sp[0], 2.17, sp[2] - 0.12), yaw: v.yaw + ly, pitch: me.pitch, b: tiltBasis(v, basis(v.yaw + ly, me.pitch)) };
+}
+// ---- Modelle: Teile aus models.json als eigene Netze, damit sie sich frei bewegen lassen
+const MESH = new Map();
+function meshOf(key) {
+  if (MESH.has(key)) return MESH.get(key);
+  const e = MD.ok && MD.json.city[key]; if (!e) return null;
+  const d = new Float32Array(e.r[1] * 11); writeProp(d, 0, { m: key, x: 0, y: 0, z: 0, ry: 0, org: true }, true);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
+  const q = { buf, e }; MESH.set(key, q); return q;
+}
+function drawModel(q, list, shade) { // list: [[Matrix, erster Vertex, Anzahl], …]
+  gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+  const W = curProg === PW;
+  if (W) {
+    if (curEmis !== 0) { gl.uniform1f(PW.u.uEmis, 0); curEmis = 0; } if (curAlpha !== 1) { gl.uniform1f(PW.u.uAlpha, 1); curAlpha = 1; }
+    if (shade) gl.uniform1f(PW.u.uShade, shade);
+    gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 44, 24); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 44, 36);
+  }
+  for (const [m, a, n] of list) { gl.uniformMatrix4fv(curProg.u.uM, false, m); gl.drawArrays(gl.TRIANGLES, a, n); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  if (W) { if (shade) gl.uniform1f(PW.u.uShade, 1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3); }
+}
+const around = (m, p, r) => M.mul(M.mul(m, M.trans(p[0], p[1], p[2])), M.mul(r, M.trans(-p[0], -p[1], -p[2])));
+function drawCraft(v, t) {
+  const q = meshOf('bf:V22'); if (!q || (v.dead && (!v.deadT || t - v.deadT > 9))) return;
+  const T = q.e.teile, D = q.e.dreh, r0 = q.e.r[0], m = M.mul(vehM(v), M.rotY(Math.PI)), L = [], add = (k, mm) => L.push([mm || m, T[k][0] - r0, T[k][1]]), tl = smooth(v.tilt || 0);
+  add('rumpf'); add('rampe'); if (v.gnd || (v.agl !== undefined && v.local ? v.agl : 9) < 9 || (v.gr && v.p[1] - v.gr.y < 9) || v.tilt < 0.5) add('fahrwerk');
+  for (const s of ['l', 'r']) {
+    for (const k of ['klappe_innen_', 'klappe_aussen_']) add(k + s, tl > 0.01 ? around(m, D[k + s].p, M.rotX(-0.55 * tl)) : m); // Landeklappen fahren im Flugzeugmodus ein
+    const g = around(m, D['gondel_' + s].p, M.rotX(tl * Math.PI / 2)); add('gondel_' + s, g); add('rotor_' + s, around(g, D['rotor_' + s].p, M.rotY((s === 'l' ? 1 : -1) * (v.rot || 0))));
+  }
+  drawModel(q, L, v.dead ? 0.22 : 0);
+}
+// ---- Anzeigen im Cockpit: drei Bildschirme je Sitz (Horizont, Rotoren, Karte) als eine Textur, rund 15-mal pro Sekunde neu gezeichnet
+const PSC = program('attribute vec3 aPos; attribute vec2 aUV; uniform mat4 uVP, uM; varying vec2 v; void main(){ v = aUV; gl_Position = uVP * uM * vec4(aPos, 1.0); }', PREC + 'varying vec2 v; uniform sampler2D uT; void main(){ gl_FragColor = vec4(texture2D(uT, v).rgb * 1.15, 1.0); }', ['aPos', 'aUV']);
+const SCR = { cv: null, tex: null, buf: null, n: 0, at: 0, map: '' };
+function scrInit() {
+  SCR.cv = document.createElement('canvas'); SCR.cv.width = 768; SCR.cv.height = 288; SCR.tex = gl.createTexture(); SCR.buf = gl.createBuffer();
+  const d = [], fx = z => (z + 0.66) * 0.12 / 0.51 + 0.026; // Pultfläche wie cockpit() in tools/v22.py
+  const quad = (x0, x1, k) => { const P = (x, z, u, w) => d.push(x, z + 1.98, fx(z) - 6.9, (k + u) / 3, w), a = [x0, -0.51], b = [x1, -0.22]; P(a[0], a[1], 0, 1); P(b[0], a[1], 1, 1); P(b[0], b[1], 1, 0); P(a[0], a[1], 0, 1); P(b[0], b[1], 1, 0); P(a[0], b[1], 0, 0); };
+  for (const s of [1, -1]) { const R = (a, b, k) => quad(Math.min(s * a, s * b), Math.max(s * a, s * b), k); R(0.42, 0.68, 0); R(0.74, 1.0, 1); R(0.10, 0.36, 2); }
+  SCR.n = d.length / 5; gl.bindBuffer(gl.ARRAY_BUFFER, SCR.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
+}
+function scrPaint(v, t) {
+  const g = SCR.cv.getContext('2d'), G = '#7dff9a', DIM = '#2f6b46', AMB = '#ffb52e', TX = (s, x, y, f, c, al) => { g.font = 'bold ' + f + 'px system-ui, sans-serif'; g.fillStyle = c || G; g.textAlign = al || 'center'; g.fillText(s, x, y); };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.textBaseline = 'middle'; g.fillStyle = '#04100a'; g.fillRect(0, 0, 768, 288);
+  const spd = Math.round(Math.hypot(v.vel[0], v.vel[2]) * 3.6), alt = Math.round(v.agl !== undefined && v.local ? v.agl : v.gr ? Math.max(0, v.p[1] - v.gr.y) : v.p[1]), vs = v.vel[1];
+  // 1: Horizont, links Tempo, rechts Höhe über Grund, unten Steigrate
+  g.save(); g.beginPath(); g.rect(0, 0, 256, 288); g.clip(); g.translate(128, 132); g.rotate(v.roll); g.translate(0, v.pitch * 260);
+  g.fillStyle = '#2a78c8'; g.fillRect(-300, -500, 600, 500); g.fillStyle = '#8a5a2c'; g.fillRect(-300, 0, 600, 500); g.fillStyle = '#fff'; g.fillRect(-300, -2, 600, 4);
+  for (const a of [-2, -1, 1, 2]) { g.fillRect(-26, -a * 45 - 1, 52, 3); } g.restore();
+  g.strokeStyle = '#ffe14a'; g.lineWidth = 6; g.beginPath(); g.moveTo(70, 132); g.lineTo(106, 132); g.lineTo(114, 144); g.moveTo(186, 132); g.lineTo(150, 132); g.lineTo(142, 144); g.stroke(); g.fillStyle = '#ffe14a'; g.fillRect(125, 129, 6, 6);
+  g.fillStyle = 'rgba(0,0,0,0.72)'; g.fillRect(0, 104, 66, 56); g.fillRect(190, 104, 66, 56); g.fillRect(0, 236, 256, 52); g.fillRect(0, 0, 256, 34);
+  TX(spd, 33, 126, 32, '#fff'); TX('km/h', 33, 150, 13, '#bbb'); TX(alt, 223, 126, 32, alt < 8 && !v.gnd ? AMB : '#fff'); TX('m', 223, 150, 13, '#bbb');
+  TX((vs >= 0 ? '▲ ' : '▼ ') + Math.abs(vs).toFixed(1) + ' m/s', 128, 262, 26, vs < -6 ? '#ff5a4a' : '#fff'); const hd = Math.round(((-v.yaw * 180 / Math.PI) % 360 + 360) % 360); TX(String(hd).padStart(3, '0') + '°', 128, 18, 24, '#fff');
+  // 2: Gondeln von der Seite, Drehzahl, Zustand
+  g.save(); g.translate(256, 0); g.beginPath(); g.rect(0, 0, 256, 288); g.clip();
+  TX(v.gnd ? 'AM BODEN' : v.tilt > 0.97 ? 'FLUGZEUG' : v.tilt < 0.03 ? 'SCHWEBEN' : 'ÜBERGANG', 128, 24, 28, v.tilt > 0.03 && v.tilt < 0.97 ? AMB : G);
+  g.strokeStyle = DIM; g.lineWidth = 4; g.beginPath(); g.arc(70, 160, 84, -Math.PI / 2, 0); g.stroke(); for (let i = 0; i <= 6; i++) { const a = -i * Math.PI / 12; g.beginPath(); g.moveTo(70 + Math.cos(a) * 76, 160 + Math.sin(a) * 76); g.lineTo(70 + Math.cos(a) * 92, 160 + Math.sin(a) * 92); g.stroke(); }
+  const ta = -(1 - smooth(v.tilt || 0)) * Math.PI / 2; g.save(); g.translate(70, 160); g.rotate(ta); g.fillStyle = G; g.fillRect(-16, -9, 78, 18); g.fillRect(64, -40, 6, 80); g.restore(); g.fillStyle = DIM; g.fillRect(20, 168, 100, 8); TX(Math.round(90 - smooth(v.tilt || 0) * 90) + '°', 70, 200, 26);
+  const bar = (x, k, n, c) => { g.strokeStyle = DIM; g.lineWidth = 3; g.strokeRect(x, 56, 30, 130); g.fillStyle = c; g.fillRect(x + 3, 183 - 124 * k, 24, 124 * k); TX(n, x + 15, 202, 16); };
+  bar(180, v.rpm, 'RPM', v.rpm > 0.95 ? G : AMB); const hp = clamp(v.hp / 100, 0, 1); bar(220, hp, 'HP', hp > 0.5 ? G : hp > 0.25 ? AMB : '#ff5a4a');
+  const fm = FLG.m, on = fm && fm[7] === v.id ? fm[2] : 0; TX('TRUPP', 20, 240, 18, DIM, 'left'); for (let i = 0; i < 6; i++) { g.fillStyle = i < on ? G : '#173323'; g.fillRect(100 + i * 24, 230, 18, 20); }
+  TX(v.gnd || v.tilt < 0.5 ? 'FAHRWERK UNTEN' : 'FAHRWERK OBEN', 128, 270, 18, v.gnd || v.tilt < 0.5 ? G : DIM); g.restore();
+  // 3: Karte, Flugrichtung oben
+  if (!RAD.img || RAD.map !== mapId) radarBuild();
+  const sc = 0.85; g.save(); g.beginPath(); g.rect(512, 0, 256, 288); g.clip(); g.fillStyle = '#16324a'; g.fillRect(512, 0, 256, 288); g.translate(640, 170); g.rotate(v.yaw); g.scale(sc / RAD.ppm, sc / RAD.ppm); g.drawImage(RAD.img, -(v.p[0] + MAP.HX) * RAD.ppm, -(v.p[2] + MAP.HZ) * RAD.ppm); g.restore();
+  g.save(); g.beginPath(); g.rect(512, 0, 256, 288); g.clip(); const cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), to = (x, z) => { const a = (x - v.p[0]) * sc, b = (z - v.p[2]) * sc; return [640 + a * cs - b * sn, 170 + a * sn + b * cs]; };
+  for (const T of FLG.tg) if (T.hp > 0) { const q = to(T.p[0], T.p[2]); g.fillStyle = '#ff5a4a'; g.fillRect(q[0] - 3, q[1] - 3, 6, 6); }
+  const go = flugGoal(); if (MAP.flug) MAP.flug.lz.forEach((Z, i) => { const q = to(Z.p[0], Z.p[2]), A = go && go.i === i, x = clamp(q[0], 528, 752), y = clamp(q[1], 18, 270); if (!A && (x !== q[0] || y !== q[1])) return; if (A) { g.strokeStyle = AMB; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(640, 170); g.lineTo(x, y); g.stroke(); g.setLineDash([]); } g.fillStyle = A ? AMB : '#dfe'; g.beginPath(); g.arc(x, y, 13, 0, 6.3); g.fill(); TX(Z.k, x, y + 1, 18, '#000'); });
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(640, 156); g.lineTo(650, 182); g.lineTo(640, 176); g.lineTo(630, 182); g.closePath(); g.fill();
+  if (go) { g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(512, 0, 256, 30); TX(go.Z.n + '  ' + Math.round(Math.hypot(go.Z.p[0] - v.p[0], go.Z.p[2] - v.p[2])) + ' m', 640, 16, 20, AMB); } g.restore();
+  g.fillStyle = '#04100a'; g.fillRect(254, 0, 4, 288); g.fillRect(510, 0, 4, 288);
+}
+function drawScreens(v, t, vp) {
+  if (v.dead) return; const e = S.vehMat(v, 0, 1.6, -6.8); if (Math.hypot(e[0] - cam.p[0], e[1] - cam.p[1], e[2] - cam.p[2]) > 7) return;
+  if (!SCR.cv) scrInit();
+  gl.activeTexture(gl.TEXTURE0); const old = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, SCR.tex);
+  if (t >= SCR.at || SCR.v !== v.id) { SCR.at = t + 1 / 15; SCR.v = v.id; scrPaint(v, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, SCR.cv); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); }
+  gl.useProgram(PSC.p); gl.uniformMatrix4fv(PSC.u.uVP, false, vp); gl.uniformMatrix4fv(PSC.u.uM, false, vehM(v)); gl.uniform1i(PSC.u.uT, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, SCR.buf); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3);
+  gl.drawArrays(gl.TRIANGLES, 0, SCR.n);
+  gl.bindTexture(gl.TEXTURE_2D, old); gl.useProgram(PW.p); curProg = PW; curEmis = curAlpha = -1;
+  gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+}
+// ---- Auftrag, Trupp und Ziele
+function flugGoal() { const m = FLG.m; if (!m || !MAP.flug) return null; const i = m[1] === 0 ? m[3] : m[4]; return { i, Z: MAP.flug.lz[i], load: m[1] === 0 }; }
+function flugSnap(f, t) {
+  FLG.m = f.m;
+  for (const r of f.tr) {
+    let s = FLG.tr.get(r[0]); if (!s) { s = { id: -1 - r[0], hue: 95, name: '', alive: true, pitch: 0, fl: 0, slot: 0, phase: r[0], speed: 0, fireT: -9, protUntil: 0, rl: 0, lvl: 0, lo: S.sanitizeLoadout(null), col: [0.3, 0.36, 0.22], colD: [0.2, 0.24, 0.15], pos: [0, -50, 0], yaw: 0 }; s.lo.zp = null; FLG.tr.set(r[0], s); }
+    const jump = s.v !== r[6] || !s.q || Math.hypot(s.q[0] - r[2], s.q[2] - r[4]) > 4; s.st = r[1]; s.v = r[6]; s.tq = [r[2], r[3], r[4]]; s.ty = r[5]; if (jump) { s.q = s.tq.slice(); s.qy = r[5]; }
+  }
+  f.tg.forEach((r, i) => { const d = MAP.flug && MAP.flug.targets[i]; if (!d) return; let g = FLG.tg[i]; if (!g) g = FLG.tg[i] = { k: d.k, hp: 0, p: [r[1], r[2], r[3]], yaw: r[4], deadT: -99 }; if (r[0] < g.hp) g.flash = t; if (g.hp <= 0 && r[0] > 0) { g.p = [r[1], r[2], r[3]]; g.yaw = r[4]; } g.hp = r[0]; g.tp = [r[1], r[2], r[3]]; g.tyaw = r[4]; });
+}
+function flugTick(t, dt) {
+  if (!MAP.flug) return; const k = Math.min(1, dt * 12);
+  for (const s of FLG.tr.values()) {
+    if (!s.tq) continue; const o = s.q; s.q = lerp3(s.q, s.tq, k); s.qy += wrapA(s.ty - s.qy) * k; const sp = Math.hypot(s.q[0] - o[0], s.q[2] - o[2]) / dt; s.speed = lerp(s.speed, sp, 0.2); s.phase += s.speed * dt * 2.1;
+    const v = s.v ? VH.get(s.v) : null; if (v) { s.pos = S.vehMat(v, s.q[0], s.q[1], s.q[2]); s.yaw = v.yaw + s.qy; } else { s.pos = s.q; s.yaw = s.qy; }
+  }
+  for (const g of FLG.tg) if (g && g.hp > 0) { g.p = lerp3(g.p, g.tp, k); g.yaw += wrapA(g.tyaw - g.yaw) * k; } else if (g && t - g.deadT < 9 && Math.random() < dt * 14) parts.push({ p: [g.p[0] + rnd(-0.8, 0.8), g.p[1] + 0.8, g.p[2] + rnd(-0.8, 0.8)], v: [rnd(-0.3, 0.3), rnd(1.5, 3), rnd(-0.3, 0.3)], life: rnd(1.5, 3), max: 3, s0: 0.6, s1: 2.6, c: [0.12, 0.11, 0.1], a: 0.5, soft: 0.3, g: -0.3 });
+}
+function tgHit(o, d, best) { let r = null; for (let i = 0; i < FLG.tg.length; i++) { const g = FLG.tg[i]; if (!g || g.hp <= 0) continue; const tt = S.rayTarget(o[0], o[1], o[2], d[0], d[1], d[2], g); if (tt >= 0 && tt < best) { best = tt; r = { i, t: tt }; } } return r; }
+function drawFlug(t) {
+  if (!MAP.flug || !FLG.m) return;
+  const far = (p, d) => Math.hypot(p[0] - cam.p[0], p[1] - cam.p[1], p[2] - cam.p[2]) > d;
+  for (const s of FLG.tr.values()) {
+    if (!s.tq || far(s.pos, 170)) continue; const v = s.v ? VH.get(s.v) : null; if (v && (v.dead || (curProg === PSH && v.p[1] > 30))) continue;
+    if (v) { const m = M.mul(M.mul(vehM(v), M.trans(s.q[0], s.q[1], s.q[2])), M.rotY(s.qy)); if (s.st === 2) drawPlayer(s, t, { kind: 'ride', yaw: s.yaw, m: M.mul(m, M.trans(0, 0.02, 0)) }); else { s.bm = m; drawPlayer(s, t, null); s.bm = null; } }
+    else drawPlayer(s, t, null);
+  }
+  for (const g of FLG.tg) {
+    if (!g || far(g.p, 420)) continue; const dead = g.hp <= 0, age = t - g.deadT; if (dead && (age > 9 || g.k === 'puppe' || g.k === 'tank')) continue;
+    const m = M.mul(M.trans(g.p[0], g.p[1], g.p[2]), M.rotY(g.yaw)), c = (r, q, b) => dead ? [0.07, 0.065, 0.06] : [r, q, b], R = (x, y, z, sx, sy, sz, col, mt) => drawPrim(M.box(m, x, y, z, sx, sy, sz, TMP), PRIM.rbox, col, t - (g.flash || -9) < 0.08 ? 0.5 : 0, mt || 14);
+    if (g.k === 'truck' || g.k === 'pickup') { const q = meshOf(g.k === 'truck' ? 'zv:Vehicle_Truck' : 'zv:Vehicle_Pickup'); if (q) drawModel(q, [[M.mul(m, M.rotY(Math.PI)), 0, q.e.r[1]]], dead ? 0.15 : 0); R(0, g.k === 'truck' ? 2.95 : 1.9, 0, 0.9, 0.06, 0.9, c(1, 0.35, 0.08)); }
+    else if (g.k === 'boot') {
+      const bob = dead ? -Math.min(1.6, age * 0.35) : Math.sin(t * 2 + g.p[0]) * 0.07, h = (x, y, z, a, b, d, col) => R(x, y + bob, z, a, b, d, col);
+      h(0, 0.55, 0.5, 2.3, 0.8, 5.6, c(0.28, 0.32, 0.36)); h(0, 0.6, -2.8, 1.5, 0.7, 1.5, c(0.28, 0.32, 0.36)); h(0, 1.0, 0.5, 2.0, 0.1, 5.2, c(0.6, 0.6, 0.56)); h(0, 1.45, -0.2, 1.5, 0.9, 1.3, c(0.8, 0.8, 0.78)); h(0, 1.6, -0.88, 1.3, 0.4, 0.06, c(0.15, 0.25, 0.32)); h(0, 1.25, 2.9, 1.3, 0.7, 0.6, c(0.12, 0.12, 0.13)); h(0, 0.72, 0.5, 2.34, 0.18, 5.64, c(1, 0.35, 0.08));
+      if (!dead && !far(g.p, 200) && curProg === PW && Math.random() < 0.3) parts.push({ p: [g.p[0] + Math.sin(g.yaw) * 3.4, MAP.flug.sea + 0.1, g.p[2] + Math.cos(g.yaw) * 3.4], v: [rnd(-0.6, 0.6), rnd(0.2, 0.9), rnd(-0.6, 0.6)], life: 1.2, max: 1.2, s0: 0.5, s1: 1.8, c: [0.9, 0.95, 0.98], a: 0.4, soft: 0.5, g: 0.2 });
+    } else if (g.k === 'tank') { for (const [x, z] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) { drawPrim(M.box(m, x, 0.95, z, 1.35, 1.9, 1.35, TMP), PRIM.cyl, [0.75, 0.16, 0.1], t - (g.flash || -9) < 0.08 ? 0.5 : 0, 14); drawPrim(M.box(m, x, 1.25, z, 1.38, 0.2, 1.38, TMP), PRIM.cyl, [0.92, 0.9, 0.84], 0, 14); } R(0, 2.1, 0, 0.5, 0.4, 0.5, [1, 0.75, 0.1]); }
+    else { R(0, 0.5, 0, 0.08, 1, 0.08, [0.4, 0.3, 0.2]); R(0, 1.3, 0, 0.9, 1.2, 0.08, [0.92, 0.9, 0.84]); R(0, 1.3, 0, 0.55, 0.75, 0.1, [0.85, 0.12, 0.1]); R(0, 1.3, 0, 0.2, 0.28, 0.12, [0.95, 0.93, 0.9]); }
+  }
+  // Ring um die Landezone des Auftrags und Fallschirme
+  if (curProg === PW) { const go = flugGoal(); if (go) { const Z = go.Z, c = go.load ? [0.3, 1, 0.5] : [1, 0.7, 0.2], r = go.i ? 15 : 0; if (r) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283 + t * 0.15; drawBox(M.box(M.mul(M.trans(Z.p[0] + Math.cos(a) * r, Z.p[1] + 0.35, Z.p[2] + Math.sin(a) * r), M.rotY(-a)), 0, 0, 0, 0.18, 0.18, 1.6, TMP), c, 0.9); } else for (const q of MAP.vehicles) if (q.k === 'v22') for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; drawBox(M.box(M.trans(q.p[0] + Math.cos(a) * 18, q.p[1] + 0.4, q.p[2] + Math.sin(a) * 18), 0, 0, 0, 0.5, 0.5, 0.5, TMP), c, 0.9); } } }
+  const chute = (p, yaw) => { const m = M.mul(M.trans(p[0], p[1], p[2]), M.rotY(yaw)); for (let i = -3; i <= 3; i++) { const a = i * 0.32; drawPrim(M.box(M.mul(M.mul(m, M.trans(Math.sin(a) * 3.1, 2.6 + Math.cos(a) * 3.1, 0)), M.rotZ(-a)), 0, 0, 0, 1.05, 0.14, 1.9, TMP), PRIM.rbox, i & 1 ? [0.85, 0.42, 0.1] : [0.33, 0.38, 0.24], 0, 30); if (Math.abs(i) !== 2) drawPrim(limbM(M.pt(m, 0, 1.5, 0), M.pt(m, Math.sin(a) * 3.1, 2.55 + Math.cos(a) * 3.1, 0), 0.012), PRIM.cyl, [0.1, 0.1, 0.1], 0, 30); } };
+  if (me.alive && me.chute) chute(me.p, me.yaw);
+  for (const p of players.values()) if (p.id !== myId && p.alive && p.vel && !p.abv && !RIDE.has(p.id) && p.vel[1] < -3.5 && p.pos[1] - S.terrainH(p.pos[0], p.pos[2]) > 2.5) chute(p.pos, p.yaw);
+}
+// Markierungen auf dem Bildschirm: Auftrag immer (am Rand festgehalten), Ziele nur an der Minigun, Osprey wenn man zu Fuß ist
+function flugMarks(vp, el) {
+  const L = [], go = flugGoal(), v = myVeh(), c = myCraft();
+  if (go) L.push([go.Z.p[0], go.Z.p[1] + 9, go.Z.p[2], go.Z.k + ' ' + go.Z.n, go.load ? '#7dff9a' : '#ffb52e', 1]);
+  if (!c) for (const q of crafts()) if (!q.dead && Math.hypot(q.p[0] - me.p[0], q.p[2] - me.p[2]) > 12) L.push([q.p[0], q.p[1] + 8.5, q.p[2], 'Osprey', '#cfe3ff', 0]);
+  if (v && v.par) for (const g of FLG.tg) if (g && g.hp > 0 && g.k !== 'puppe' && Math.hypot(g.p[0] - cam.p[0], g.p[2] - cam.p[2]) < 330) L.push([g.p[0], g.p[1] + 4, g.p[2], S.TARGETS[g.k].n, '#ff8a7a', 0, Math.hypot(g.p[0] - cam.p[0], g.p[2] - cam.p[2])]);
+  { const T = L.filter(q => q[6]).sort((a, b) => a[6] - b[6]); T.slice(1).forEach(q => { q[3] = '◆'; }); } // nur das nächste Ziel bekommt einen Namen
+  while (el.children.length < L.length) mk('div', 'cpm', '', el);
+  for (let i = 0; i < el.children.length; i++) {
+    const d = el.children[i], q = L[i]; if (!q) { d.style.display = 'none'; continue; }
+    const [x, y, z, n, col, keep] = q; let cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12], cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]; const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    let sx = (cx / Math.abs(cw) * 0.5 + 0.5) * innerWidth, sy = (1 - (cy / Math.abs(cw) * 0.5 + 0.5)) * innerHeight; const out = cw < 0.1 || sx < 70 || sx > innerWidth - 70 || sy < 60 || sy > innerHeight - 40;
+    if (out && !keep) { d.style.display = 'none'; continue; }
+    const MR = TOUCH.on ? 300 : 105;
+    if (out) { if (cw < 0.1) { sx = cx > 0 ? innerWidth - MR : 105; sy = clamp(sy, innerHeight * 0.3, innerHeight * 0.6); } sx = clamp(sx, 105, innerWidth - MR); sy = clamp(sy, sx < 320 ? Math.min(250, innerHeight * 0.5) : 64, innerHeight - 120); }
+    d.style.display = 'block'; d.style.left = sx + 'px'; d.style.top = sy + 'px'; const txt = (out ? (sx > innerWidth / 2 ? '▶ ' : '◀ ') : '') + n + (n === '◆' ? '' : '  ' + Math.round(Math.hypot(x - cam.p[0], z - cam.p[2])) + ' m'); if (d.textContent !== txt) d.textContent = txt; if (d.dataset.c !== col) { d.dataset.c = col; d.style.borderColor = d.style.color = col; }
+  }
+}
+function flugTop() {
+  const c = !!(me.alive && craftOf(myVeh())), cp = c && fly(myVeh()), k = (c ? 1 : 0) + (cp ? 2 : 0) + (cp && !FLG.chase ? 4 : 0); if (hc.cockpit !== k) { hc.cockpit = k; for (const [n, b] of [['osprey', 1], ['flieger', 2], ['cockpit', 4]]) document.body.classList.toggle(n, !!(k & b)); }
+  const m = FLG.m; if (!m) { setTxt('topbar', 'Osprey-Übung'); return; }
+  const go = flugGoal(), on = m[2], st = m[1] === 0 ? (on ? 'Trupp steigt ein ' + on + '/6' : 'Trupp aufnehmen: ' + go.Z.n) : m[1] === 1 ? 'Trupp absetzen: ' + go.Z.n : 'Trupp steigt aus';
+  setTxt('topbar', st + '   ·   Abgesetzt ' + m[5] + '   ·   Ziele ' + m[6]);
+}
+function flyHud(v) { // Zeile für Piloten und Kopiloten
+  const a = v.local && v.agl !== undefined ? v.agl : v.gr ? v.p[1] - v.gr.y : v.p[1];
+  return Math.round(Math.hypot(v.vel[0], v.vel[2]) * 3.6) + ' km/h · ' + Math.max(0, Math.round(a)) + ' m · ' + (v.gnd ? (v.rpm < 0.95 ? 'Rotoren laufen an ' + Math.round(v.rpm * 100) + ' %' : 'bereit zum Abheben') : v.tilt > 0.97 ? 'Flugzeug' : v.tilt < 0.03 ? 'Schweben' : 'Rotoren ' + Math.round(90 - v.tilt * 90) + '°');
+}
 // ---- pro Frame: eigene Position folgt dem Sitz, Fahrer fährt
 function vehMove(t, dt) {
   const v = VH.get(me.veh.id); if (!v || v.dead) { me.veh = null; return; }
   const kind = seatKind(v, me.veh.s);
-  if (kind === 'drive') vehDrive(v, t, dt);
+  if (kind === 'drive') { if (fly(v)) flyDrive(v, t, dt); else vehDrive(v, t, dt); }
   const T = vT(v);
   if (T.fixed) { // Schwenkbereich des Bordfensters
     let d = (me.yaw - v.yaw) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
-    me.yaw = v.yaw + clamp(d, -T.arc, T.arc); me.pitch = clamp(me.pitch, T.pit[0], T.pit[1]); v.ty = me.yaw; v.tp = me.pitch;
+    me.yaw = v.yaw + clamp(d, -T.arc, T.arc); const sh = v.par ? (v.gi ? v.po.roll : -v.po.roll) : 0; me.pitch = clamp(me.pitch, T.pit[0] + sh - (v.par ? 0.3 : 0), T.pit[1] + sh); v.ty = me.yaw; v.tp = me.pitch;
   } else if (kind === 'gun') me.pitch = clamp(me.pitch, -0.6, 0.8);
   const b = seatBase(v, me.veh.s);
   me.p = b; me.visY = b[1]; me.v = [0, 0, 0]; me.onGround = true; me.sprint = false; me.sprintT = 0; me.slide = false; me.slideK = 0;
@@ -2047,6 +2355,7 @@ function vehCam() {
   const v = myVeh(); if (!v) return null;
   const kind = seatKind(v, me.veh.s);
   if (kind === 'ride') return null;
+  if (fly(v)) return craftCam(v);
   if (vT(v).fixed) return { eye: M.pt(turretM(v), 0, 0.27, 0.72), yaw: me.yaw, pitch: me.pitch }; // Ich-Ansicht über das Minigun
   let yaw, pitch, tg, dist;
   if (kind === 'drive') { yaw = v.yaw + me.vcam; pitch = me.pitch; tg = [v.p[0], v.p[1] + 1.75, v.p[2]]; dist = 5.4; }
@@ -2058,19 +2367,22 @@ function vehHud(t) {
   const v = myVeh(), kind = v ? seatKind(v, me.veh.s) : '';
   setDisp('vhud', v ? 'block' : 'none');
   if (v) {
-    setTxt('vhname', vT(v).n + ' · ' + (kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer'));
-    setTxt('vhspd', kind === 'drive' ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h' + (v.drift ? '   ·   DRIFT ' + (v.driftT || 0).toFixed(1) + ' s' + ((v.driftT || 0) > DRIFT.BOOST_T ? ' ✦' : '') : (v.boostUntil || 0) > t ? '   ·   BOOST' : '') : '');
-    const hp = clamp(v.hp, 0, 100); if (hc.vhp !== hp) { hc.vhp = hp; const b = $('vhhp'); b.style.width = hp + '%'; b.style.background = hp > 50 ? '#7cd67c' : hp > 25 ? '#e6b84a' : '#e5533d'; }
+    setTxt('vhname', craftOf(v) ? 'V-22 Osprey · ' + SEATN(v, me.veh.s) : vT(v).n + ' · ' + (kind === 'drive' ? 'Fahrer' : kind === 'gun' ? 'MG-Schütze' : 'Beifahrer'));
+    const cr = craftOf(v); setDisp('vhkeys', cr && t - (me.seatT || 0) > 25 ? 'none' : 'block'); if (cr) setTxt('vhspd', flyHud(cr)); else setTxt('vhspd', kind === 'drive' ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h' + (v.drift ? '   ·   DRIFT ' + (v.driftT || 0).toFixed(1) + ' s' + ((v.driftT || 0) > DRIFT.BOOST_T ? ' ✦' : '') : (v.boostUntil || 0) > t ? '   ·   BOOST' : '') : '');
+    const hp = clamp((cr || v).hp, 0, 100); if (hc.vhp !== hp) { hc.vhp = hp; const b = $('vhhp'); b.style.width = hp + '%'; b.style.background = hp > 50 ? '#7cd67c' : hp > 25 ? '#e6b84a' : '#e5533d'; }
     setDisp('vhheat', kind === 'gun' ? 'block' : 'none');
     if (kind === 'gun') { const h = Math.round(clamp(me.mgHeat || 0, 0, 1) * 100); if (hc.vheat !== h + (me.mgOver ? 'o' : '')) { hc.vheat = h + (me.mgOver ? 'o' : ''); const b = $('vhheatbar'); b.style.width = h + '%'; b.style.background = me.mgOver ? '#e5533d' : '#f0a640'; } }
-    if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
+    if (cr && fly(v)) setTxt('vhkeys', TOUCH.on ? (kind === 'drive' ? 'Stick: Tempo und Kurve · Steigen/Sinken halten' : 'Wischen: umschauen') : kind === 'drive' ? 'W/S Tempo · A/D drehen · Leertaste/C steigen/sinken · ←/→ seitwärts · R Rotoren · V Ansicht · X Platz · E aufstehen' : 'V Ansicht · X Platz · E aufstehen');
+    else if (TOUCH.on) setTxt('vhkeys', kind === 'drive' ? 'Stick: Gas und Lenken · Bremse + Lenken = Drift · Platz · Aussteigen' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Wischen zielt · Feuer · Platz · Aussteigen' : 'Eigene Waffe · Platz · Aussteigen');
     else setTxt('vhkeys', (kind === 'drive' ? 'W/S Gas · A/D lenken · Leertaste + Lenken = Drift' : kind === 'gun' ? (me.mgOver ? 'ÜBERHITZT – kurz warten · ' : '') + 'Linksklick feuern' : 'Eigene Waffe') + (v.seat[1 - me.veh.s] || vT(v).fixed ? '' : ' · X ' + (seatKind(v, 1 - me.veh.s) === 'gun' ? 'ans MG' : seatKind(v, 1 - me.veh.s) === 'drive' ? 'ans Steuer' : 'nach hinten')) + ' · E aussteigen');
   }
   // Hinweis zum Einsteigen / Interagieren
   let pr = '';
   if (!v && me.alive && gameState === 'play') {
     const n = nearVeh(3.3);
-    if (n && vT(n).fixed) pr = n.seat[1] ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n;
+    if (n && fly(n)) { const f = prefSeat(n); pr = f < 0 ? 'Cockpit – besetzt' : 'E – Osprey fliegen' + (f ? ' (Kopilot)' : ''); }
+    else if (n && n.par) pr = n.seat[1] ? 'Minigun – besetzt' : 'E – ' + SEATN(n, 1);
+    else if (n && vT(n).fixed) pr = n.seat[1] ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n;
     else if (n) { const f = prefSeat(n); pr = f < 0 ? vT(n).n + ' – besetzt' : 'E – ' + vT(n).n + ' (' + (f === 0 ? 'Fahrer' : seatKind(n, 1) === 'gun' ? 'MG-Schütze' : 'Beifahrer') + ')'; }
   }
   if (!pr && !v && me.alive && gameState === 'play' && mode === 'sd') pr = sdPrompt();
@@ -2182,12 +2494,13 @@ const NET = {
     if (m.rd) rdSnap(m.rd, t);
     if (m.cp && m.cp.s) { CP.score = m.cp.s; CP.pts = m.cp.p.map(q => ({ owner: q[0], cap: q[1], prog: q[2] / 100, n: [q[3], q[4]] })); }
     if (m.v) for (const r of m.v) vehSnap(r, ts);
+    if (m.fl) flugSnap(m.fl, t);
     for (const e of m.l) {
       if (e[0] === myId) continue;
       const p = players.get(e[0]); if (!p) continue;
       const last = p.snaps[p.snaps.length - 1];
       const stT = last && ts <= last.t ? last.t + 0.005 : ts;
-      p.snaps.push({ t: stT, p: [e[1], e[2], e[3]], yaw: e[4], pitch: e[5], fl: e[6], slot: e[7] });
+      p.snaps.push({ t: stT, p: [e[1], e[2], e[3]], yaw: e[4], pitch: e[5], fl: e[6], slot: e[7], ab: e.length > 11 ? [e[8], e[9], e[10], e[11]] : null });
       if (p.snaps.length > 30) p.snaps.shift();
     }
   },
@@ -2300,7 +2613,24 @@ const NET = {
     if (Array.isArray(m.p)) v.p = m.p.slice();
     if (me.veh && me.veh.id === v.id) me.veh = null;
     Snd.engine(v.id, v.p, 0, false);
-    NET.boom({ id: -1, k: 'big', p: v.p, r: 3.2 }, t);
+    NET.boom({ id: -1, k: 'big', p: v.p, r: fly(v) ? 9 : 3.2 }, t);
+    if (fly(v)) { v.gnd = 1; v.tilt = 0; v.rpm = 0; v.vel = [0, 0, 0]; const g = S.flyGround(v.p[0], v.p[1] + 2, v.p[2]); v.p[1] = Math.max(g.y - 0.3, MAP.flug ? MAP.flug.sea - 1.5 : -9); for (let i = 1; i < 4; i++) NET.boom({ id: -1, k: 'big', p: [v.p[0] + rnd(-5, 5), v.p[1] + 1, v.p[2] + rnd(-6, 6)], r: 5 }, t); feedSys('Ein Osprey ist abgestürzt'); if (me.ab && me.ab.v === v.id) me.ab = null; }
+  },
+  tboom(m, t) {
+    const g = FLG.tg[m.i]; if (g) { g.hp = 0; g.deadT = t; g.p = m.p.slice(); }
+    NET.boom({ id: -1, k: m.k === 'puppe' ? 'none' : 'big', p: m.p, r: m.k === 'tank' ? 7 : 4 }, t);
+    const p = players.get(m.by); if (p) p.kills++;
+    if (m.by === myId) { Snd.kill(); achAdd('kills', 1); }
+  },
+  fmsg(m) {
+    const go = flugGoal(), nx = FLG.m && MAP.flug ? MAP.flug.lz[FLG.m[4]] : null, c = myCraft(), mine = c && FLG.m && FLG.m[7] === c.id;
+    if (m.k === 'go' && mine) announce('Trupp kommt an Bord', 'Am Boden bleiben, bis alle sitzen', 2.2);
+    else if (m.k === 'in' && mine) Snd.step(null, 0.3);
+    else if (m.k === 'board') { announce('Trupp an Bord', nx ? 'Ziel: ' + nx.n : '', 3); Snd.level(); }
+    else if (m.k === 'out') announce('Trupp steigt aus', 'Kurz am Boden bleiben', 2);
+    else if (m.k === 'done') { announce('Trupp abgesetzt!', m.n + '. Auftrag geschafft', 3); Snd.streak(); }
+    else if (m.k === 'next') setTimeout(() => { const g = flugGoal(); if (g && g.load) announce('Nächster Auftrag', 'Trupp aufnehmen: ' + g.Z.n, 2.6); }, 120);
+    else if (m.k === 'lost') announce('Trupp verloren', 'Ein neuer Trupp wartet: ' + (go ? go.Z.n : ''), 3.5);
   },
   gad(m, t) { const g = { id: m.id, k: m.k, p: m.p, yaw: m.yaw, owner: m.owner, team: m.team, t0: t }; GADS.set(m.id, g); if (m.k === 'shield') { S.dynSet(m.id, S.shieldBox(g)); Snd.shield(m.p); } else if (m.owner !== myId) Snd.place(m.p); },
   gadx(m) {
@@ -2378,7 +2708,7 @@ const NET = {
       if (me.alive && joined) {
         const e = eyePos(), fp = [p[0], p[1] + 0.2, p[2]];
         if (S.losClear(e, fp) && !inSmoke(e, fp, t)) {
-          const b = basis(me.yaw, me.pitch), dd = Math.max(d, 0.1);
+          const b = lookBasis(), dd = Math.max(d, 0.1);
           const dot = ((fp[0] - e[0]) * b.f[0] + (fp[1] - e[1]) * b.f[1] + (fp[2] - e[2]) * b.f[2]) / dd;
           blind = clamp(1.25 - d / 26, 0, 1) * (dot > 0.25 ? 1 : dot > -0.3 ? 0.55 : 0.25);
           if (blind > 0.05) { me.flashDur = 0.6 + blind * 3.2; me.flashUntil = Math.max(me.flashUntil, t + me.flashDur); }
@@ -2499,7 +2829,7 @@ function surfAt(p, d) {
 function dirTo(a, b) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; }
 function addDecal(p, hit, kind) {
   const b = hit.b;
-  if (kind === 4 || (b && (b.gid || b.inv || b.nd || (MD.ok && b.h)))) return; // Erde, Schutzschild oder 3D-Modell: dort säße das Loch in der Luft
+  if (kind === 4 || (b && (b.gid || b.rig || b.inv || b.nd || (MD.ok && b.h)))) return; // Erde, Schutzschild oder 3D-Modell: dort säße das Loch in der Luft
   if (decals.length > 120) decals.shift();
   const ax = hit.ax, q = p.slice(), R = ax === 0 ? [0, 0, 1] : [1, 0, 0], U = ax === 1 ? [0, 0, 1] : [0, 1, 0], ri = ax === 0 ? 2 : 0, ui = ax === 1 ? 2 : 1;
   const lo = b ? [b.x0, b.y0, b.z0] : null, hi = b ? [b.x1, b.y1, b.z1] : null;
@@ -2559,14 +2889,14 @@ function stepObjs(dt) {
 
 // ================================================================ Waffen
 function vmWorldPos(fwd, right, down) {
-  const e = eyePos(), b = basis(me.yaw, me.pitch);
+  const e = eyePos(), b = lookBasis();
   return [e[0] + b.f[0] * fwd + b.r[0] * right - b.u[0] * down, e[1] + b.f[1] * fwd + b.r[1] * right - b.u[1] * down, e[2] + b.f[2] * fwd + b.r[2] * right - b.u[2] * down];
 }
 function fireGun(t, key, w, st) {
   if (!me.jugg) me.ammo[me.slot]--;
   me.nextFire = t + 60 / w.rpm; me.fireT = t; fx.vmFlash = t; me.protUntil = 0;
   me.cyc = w.bolt || key === 'shotgun' ? { key, t0: t, iv: 60 / w.rpm, ev: {} } : null;
-  const eye = eyePos(), b = basis(me.yaw, me.pitch), a = me.ads;
+  const eye = eyePos(), b = lookBasis(), a = me.ads;
   const ends = [], hits = [], gadHit = new Set();
   const mz = vmWorldPos(0.75, 0.16 * (1 - a), 0.12 * (1 - a) + 0.05 * a);
   const spread = me.spreadNow;
@@ -2600,9 +2930,11 @@ function fireGun(t, key, w, st) {
     for (const v of VH.values()) { if (v.dead || (me.veh && me.veh.id === v.id)) continue; const tt = S.rayVeh(eye[0], eye[1], eye[2], dx, dy, dz, v); if (tt >= 0 && tt < best) { best = tt; vh = v; hit = null; zh = null; } }
     let gh = null; // Claymores und Minen lassen sich anschießen und explodieren dabei
     for (const g of GADS.values()) { const tt = S.rayGad(eye[0], eye[1], eye[2], dx, dy, dz, g); if (tt >= 0 && tt < best) { best = tt; gh = g; vh = null; hit = null; zh = null; } }
+    const tgx = tgHit(eye, [dx, dy, dz], best); if (tgx) { best = tgx.t; hit = null; zh = null; vh = null; gh = null; }
     const end = [eye[0] + dx * best, eye[1] + dy * best, eye[2] + dz * best];
     ends.push(end.map(v => Math.round(v * 100) / 100));
-    if (gh) {
+    if (tgx) { hits.push({ tid: tgx.i + 1, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); impactFx(end, null, 1); }
+    else if (gh) {
       if (!gadHit.has(gh.id)) { gadHit.add(gh.id); hits.push({ gid: gh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); fx.hit = 1; $('hit').className = 'hud'; Snd.hit(false); }
       impactFx(end, null); Snd.tink(end);
     } else if (vh) { hits.push({ vid: vh.id, z: 1, p: end.map(v => Math.round(v * 100) / 100) }); impactFx(end, null, 1); Snd.tink(end); }
@@ -2680,7 +3012,7 @@ function addArrow(o, v, mine, id, owner, sk, kind) {
 // Rechtsklick wirft (Flugbahn wie ein Pfeil, eigene Schwerkraft); der Tomahawk steckt dann in Wand/Boden bzw. fällt beim Opfer herunter.
 // Drüberlaufen hebt ihn auf, nach throwBack Sekunden ist er ohnehin wieder da. Solange er fehlt, gibt es mit ihm keinen Hieb.
 function throwToma(t, w) {
-  const eye = eyePos(), b = basis(me.yaw, me.pitch), sp = w.throwV;
+  const eye = eyePos(), b = lookBasis(), sp = w.throwV;
   let dx = b.f[0], dy = b.f[1] + 0.05, dz = b.f[2]; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
   const v = [dx * sp, dy * sp, dz * sp].map(x => Math.round(x * 100) / 100), id = ++arrowSeq;
   me.tomaOut = t; me.tomaThrowT = t; me.nextFire = t + 0.5; me.protUntil = 0;
@@ -2724,7 +3056,7 @@ function bowTick(t, dt, key, w, st, edge) {
 function shootArrow(t, key, w, st) {
   const k = clamp(me.draw, 0.15, 1);
   me.ammo[me.slot]--; me.nextFire = t + 60 / w.rpm; me.fireT = t; me.protUntil = 0; me.draw = 0; me.drawing = false;
-  const eye = eyePos(), b = basis(me.yaw, me.pitch), an = Math.random() * 6.283, r = me.spreadNow * (Math.random() + Math.random()) * 0.7;
+  const eye = eyePos(), b = lookBasis(), an = Math.random() * 6.283, r = me.spreadNow * (Math.random() + Math.random()) * 0.7;
   let dx = b.f[0] + (b.r[0] * Math.cos(an) + b.u[0] * Math.sin(an)) * r, dy = b.f[1] + (b.u[1] * Math.sin(an)) * r, dz = b.f[2] + (b.r[2] * Math.cos(an) + b.u[2] * Math.sin(an)) * r;
   const l = Math.hypot(dx, dy, dz), sp = w.arrow * (0.4 + 0.6 * k);
   const v = [dx / l * sp, dy / l * sp, dz / l * sp].map(x => Math.round(x * 100) / 100), id = ++arrowSeq;
@@ -3013,7 +3345,7 @@ function useReward(t) {
   if (k === 'jugg' && me.jugg) { announce('Du bist schon Juggernaut', '', 1.2); return; }
   if (me.emote) endEmote();
   if (k === 'air') {
-    const e = eyePos(), b = basis(me.yaw, me.pitch), h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 220);
+    const e = eyePos(), b = lookBasis(), h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 220);
     const d = h ? h.t : b.f[1] < -0.02 ? -e[1] / b.f[1] : -1;
     if (d < 0 || d > 220) { announce('Kein Ziel', 'Fadenkreuz auf den Boden oder ein Haus richten', 1.6); return; }
     send({ t: 'kuse', k, p: [e[0] + b.f[0] * d, e[1] + b.f[1] * d, e[2] + b.f[2] * d].map(v => Math.round(v * 100) / 100), d: [b.f[0], b.f[2]] });
@@ -3022,7 +3354,7 @@ function useReward(t) {
   send({ t: 'kuse', k });
 }
 function startMissile(t) {
-  const e = eyePos(), b = basis(me.yaw, me.pitch), h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 70);
+  const e = eyePos(), b = lookBasis(), h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], 70);
   const dd = h ? h.t : 50, tg = [e[0] + b.f[0] * dd, e[1] + b.f[1] * dd, e[2] + b.f[2] * dd];
   const fl = Math.hypot(b.f[0], b.f[2]) || 1, p = [tg[0] - b.f[0] / fl * 28, 92, tg[2] - b.f[2] / fl * 28];
   const dx = tg[0] - p[0], dy = tg[1] - p[1], dz = tg[2] - p[2], l = Math.hypot(dx, dy, dz);
@@ -3173,7 +3505,7 @@ function emoteTick(t) {
 function throwNade(t, k) {
   if (me.nades[k] <= 0) return;
   me.nades[k]--; me.nextFire = t + 0.5; me.throwT = t; me.autoBack = t + 0.35; me.protUntil = 0;
-  const eye = eyePos(), b = basis(me.yaw, me.pitch);
+  const eye = eyePos(), b = lookBasis();
   let o = [eye[0] + b.f[0] * 0.45 + b.r[0] * 0.15, eye[1] + b.f[1] * 0.45 - 0.08, eye[2] + b.f[2] * 0.45 + b.r[2] * 0.15];
   if (S.pointSolid(o[0], o[1], o[2], 0.12)) o = eye;
   const v = [b.f[0] * 19 + me.v[0] * 0.6, b.f[1] * 19 + 3.6 + Math.max(0, me.v[1]) * 0.4, b.f[2] * 19 + me.v[2] * 0.6];
@@ -3195,7 +3527,7 @@ function startReload(t) {
 }
 function dropMag(key) {
   const G = GUN[key], sz = G.magSize || [0.024, 0.075, 0.06];
-  const b = basis(me.yaw, me.pitch), p = vmWorldPos(0.35, 0.1, 0.3);
+  const b = lookBasis(), p = vmWorldPos(0.35, 0.1, 0.3);
   addObj(p, [me.v[0] * 0.5 + b.r[0] * 0.3, -1.2, me.v[2] * 0.5 + b.r[2] * 0.3], sz.map(v => v * 1.1), K.dark, 10);
   if (MD.guns[key] && MD.guns[key].mag && G.magC) { const o = objs[objs.length - 1], a = stOf(key).att; o.mesh = key; o.mk = a && a.mag === 'fast' ? 'std' : a && a.mag; }
 }
@@ -3223,7 +3555,7 @@ function reloadTick(t) {
     else if (r.empty) ev('ch', 0.77, () => Snd.charge());
   } else if (r.kind === 'cyl') {
     ev('open', 0.08, () => Snd.cylOpen());
-    ev('ej', 0.26, () => { const b = basis(me.yaw, me.pitch), p = vmWorldPos(0.3, 0.06, 0.12); for (let i = 0; i < 6; i++) addObj(p, [rnd(-0.5, 0.5), rnd(-1.5, 0), rnd(-0.5, 0.5)], [0.012, 0.012, 0.03], K.brass, 6); void b; });
+    ev('ej', 0.26, () => { const b = lookBasis(), p = vmWorldPos(0.3, 0.06, 0.12); for (let i = 0; i < 6; i++) addObj(p, [rnd(-0.5, 0.5), rnd(-1.5, 0), rnd(-0.5, 0.5)], [0.012, 0.012, 0.03], K.brass, 6); void b; });
     ev('in', 0.64, () => Snd.magin());
     ev('close', 0.82, () => Snd.cylClose());
   }
@@ -3286,11 +3618,11 @@ function weaponTick(t, dt) {
     const ph = (t - cy.t0) / cy.iv, ev = (n, at, fn) => { if (ph >= at && !cy.ev[n]) { cy.ev[n] = 1; fn(); } };
     if (key === 'shotgun') {
       ev('p', CYC.PUMP[0], () => Snd.pump());
-      ev('e', lerp(CYC.PUMP[0], CYC.PUMP[1], 0.45), () => ejectCasing(vmWorldPos(0.3, 0.1, 0.06), basis(me.yaw, me.pitch), me.v, true));
+      ev('e', lerp(CYC.PUMP[0], CYC.PUMP[1], 0.45), () => ejectCasing(vmWorldPos(0.3, 0.1, 0.06), lookBasis(), me.v, true));
     } else {
       const at = x => lerp(CYC.BOLT[0], CYC.BOLT[1], x);
       ev('o', at(0.15), () => Snd.boltOpen());
-      ev('e', at(0.45), () => ejectCasing(vmWorldPos(0.25, 0.1, 0.02), basis(me.yaw, me.pitch), me.v, false));
+      ev('e', at(0.45), () => ejectCasing(vmWorldPos(0.25, 0.1, 0.02), lookBasis(), me.v, false));
       ev('c', at(0.55), () => Snd.boltClose());
     }
     if (ph >= 1) { me.cyc = null; if (w.bolt && me.ammo[me.slot] > 0) { fx.ready = t; Snd.ready(); } }
@@ -3302,7 +3634,7 @@ function weaponTick(t, dt) {
   const edge = mouseEdge; mouseEdge = false;
   if (me.missile) return;
   if (me.emote) { if (edge || me.adsWant) endEmote(); return; }
-  { const vk = mySeat(); if (vk === 'gun') { mgTick(t, dt, myVeh()); return; } if (vk === 'drive') return; }
+  { const vk = mySeat(); if (vk === 'gun') { mgTick(t, dt, myVeh()); return; } if (vk === 'drive' || vk === 'co') return; }
   if (!locked || chatOpen) return;
   if (me.sprintT > 0.3) return; // aus dem Sprint heraus kurz nicht feuern
   if (!w) { if (me.slot === 6) { if (edge && !me.autoBack) placeGadget(t, toolKey()); return; } if (edge && t >= me.nextFire && !me.autoBack) throwNade(t, NADE_KEYS[me.slot - 3]); return; }
@@ -3358,8 +3690,7 @@ function slideDust(p, v, n) {
   for (let i = 0; i < n; i++) parts.push({ p: [p[0] + rnd(-0.2, 0.2), p[1] + 0.06, p[2] + rnd(-0.2, 0.2)], v: [-v[0] * 0.08 + rnd(-0.4, 0.4), rnd(0.3, 1.1), -v[2] * 0.08 + rnd(-0.4, 0.4)],
     life: rnd(0.35, 0.7), max: 0.7, s0: rnd(0.08, 0.14), s1: rnd(0.3, 0.5), c, a: 0.35, soft: 0.5, g: -0.2 });
 }
-function moveMe(t, dt) {
-  if (me.veh) { vehMove(t, dt); if (me.veh) return; }
+function walkMe(t, dt) {
   if (me.climb) { climbTick(t, dt); return; } // klettert / flankt gerade
   if (me.hook && hookMove(t, dt, me.crouch ? PLAYER.HC : PLAYER.H)) return; // Enterhaken zieht
   const key = curKey(), w = key ? WEAPONS[key] : null;
@@ -3546,7 +3877,7 @@ function hookLedge(h, p, n) {
 function fireHook(t) {
   if (me.toolN <= 0 || t < me.nextFire || me.veh || me.hook || me.climb) return;
   if (mode === 'cqb') { me.nextFire = t + 0.5; Snd.dry(); announce('Kein Enterhaken', 'Im Häuserkampf geht es nur durch das Gebäude', 1.0); return; }
-  const e = eyePos(), b = basis(me.yaw, me.pitch), R = S.GAD.hook.range;
+  const e = eyePos(), b = lookBasis(), R = S.GAD.hook.range;
   const h = S.rayBoxes(e[0], e[1], e[2], b.f[0], b.f[1], b.f[2], R);
   me.nextFire = t + 0.35;
   if (!h || (h.b && h.b.inv)) { Snd.dry(); announce('Zu weit weg', 'Der Enterhaken reicht ' + R + ' m', 0.9); return; }
@@ -3775,7 +4106,8 @@ function touchAct(act, down, t) {
   if (act === 'fire') {
     if (down) { if (me.missile) { if (!me.missile.boost) { me.missile.boost = true; Snd.missile(); } } else { mouseDown = true; mouseEdge = true; } }
     else if (![...TOUCH.ids.values()].some(o => o.act === 'fire')) mouseDown = false;
-  } else if (act === 'jump') { if (down) keys.add('Space'); else keys.delete('Space'); }
+  } else if (act === 'crouch' && flying()) { if (down) keys.add('KeyC'); else keys.delete('KeyC'); }
+  else if (act === 'jump') { if (down) keys.add('Space'); else keys.delete('Space'); }
   else if (down && act === 'ads') me.adsWant = !me.adsWant;
   else if (down && act === 'crouch') { if (keys.has('KeyC')) keys.delete('KeyC'); else keys.add('KeyC'); }
   else if (down && act === 'swap') cycleSlot(1, true);
@@ -3834,22 +4166,23 @@ function touchHud() {
   if (!TOUCH.on || !$('touch').classList.contains('on')) return;
   const vk = mySeat(), inV = !!vk, w = curKey() ? WEAPONS[curKey()] : null;
   const prompt = $('vprompt').style.display === 'block' ? $('vprompt').textContent : '';
-  const useTxt = inV ? 'Aussteigen' : prompt && !/besetzt/.test(prompt) ? prompt.replace(/^E( halten)? – /, '') : mode === 'cqb' ? 'Zeitlauf' : mode === 'range' ? (me.p[0] >= 13.5 ? 'Parcours' : 'Challenge') : '';
+  const useTxt = inV ? (craftOf(myVeh()) ? 'Aufstehen' : 'Aussteigen') : prompt && !/besetzt/.test(prompt) ? prompt.replace(/^E( halten)? – /, '') : mode === 'cqb' ? 'Zeitlauf' : mode === 'range' ? (me.p[0] >= 13.5 ? 'Parcours' : 'Challenge') : '';
   const ksTxt = me.ks && me.ks.length && !me.missile && gameState === 'play' ? S.STREAK_BY[me.ks[me.ks.length - 1]].name : '';
-  const key = [vk, useTxt, ksTxt, toolCan(), me.nades.he + me.nades.flash + me.nades.smoke, keys.has('KeyC'), me.adsWant, mode, !!w && w.melee].join('|');
+  const key = [vk, flying(), useTxt, ksTxt, toolCan(), me.nades.he + me.nades.flash + me.nades.smoke, keys.has('KeyC'), me.adsWant, mode, !!w && w.melee].join('|');
   if (hc.touch === key) return; hc.touch = key;
   const set = (id, show, cls) => { const el = $(id); el.classList.toggle('hid', !show); if (cls !== undefined) el.classList.toggle('act', !!cls); };
-  const foot = !inV, ride = vk === 'ride', gun = vk === 'gun';
+  const foot = !inV, ride = vk === 'ride', gun = vk === 'gun', pil = flying(), cock = pil || vk === 'co';
   set('t_use', !!useTxt); $('t_usetxt').textContent = useTxt; $('t_use').classList.toggle('inv', inV);
   set('t_ks', !!ksTxt); $('t_kstxt').textContent = ksTxt;
   set('t_seat', inV);
   set('t_fire', foot || ride || gun); set('t_fire2', foot || ride || gun);
-  set('t_ads', foot || ride, me.adsWant); set('t_reload', foot || ride); set('t_swap', foot || ride);
-  set('t_crouch', foot, keys.has('KeyC')); set('t_jump', foot || vk === 'drive');
-  $('t_jump').lastChild.textContent = vk === 'drive' ? 'Bremse' : 'Sprung';
+  set('t_ads', foot || ride, me.adsWant); set('t_reload', foot || ride || pil); $('t_reload').lastChild.textContent = pil ? 'Rotoren' : 'Laden'; set('t_swap', foot || ride);
+  set('t_crouch', foot || pil, !pil && keys.has('KeyC')); set('t_jump', foot || vk === 'drive');
+  $('t_jump').lastChild.textContent = pil ? 'Steigen' : vk === 'drive' ? 'Bremse' : 'Sprung'; $('t_crouch').lastChild.textContent = pil ? 'Sinken' : 'Ducken';
+  $('touch').classList.toggle('fly', cock); $('touch').classList.toggle('pil', pil); $('touch').classList.toggle('sit', inV);
   set('t_nade', (foot || ride) && !MODES[mode].arch); $('t_nade').classList.toggle('off', me.nades.he + me.nades.flash + me.nades.smoke <= 0);
   set('t_tool', (foot || ride) && !!toolKey()); $('t_tool').classList.toggle('off', !toolCan());
-  set('t_knife', foot); set('t_emote', foot);
+  set('t_knife', foot || cock); $('t_knife').lastChild.textContent = cock ? 'Ansicht' : 'Messer'; $('t_knife').firstChild.textContent = cock ? '◉' : '⟋'; set('t_emote', foot);
   set('t_shop', mode === 'zombies' || mode === 'range' || mode === 'cqb' || (mode === 'sd' && sdBuyOpen()));
 }
 document.addEventListener('pointerlockchange', () => {
@@ -3861,6 +4194,7 @@ function applyLook(dx, dy) {
   if (me.missile) { const M = me.missile, k2 = 0.0015 * SET.sens; M.yaw -= dx * k2; M.pitch = clamp(M.pitch - dy * k2, -1.52, -0.18); return; }
   const kst = curKey() ? stOf(curKey()) : null, adsK = me.ads > 0.5 && me.alive ? (kst && kst.overlay ? SET.scopeSens : SET.adsSens) : 1;
   const k = 0.0022 * SET.sens * (curFov / SET.fov) * adsK;
+  if (flying()) { me.vcam = clamp(me.vcam - dx * k, FLG.chase ? -9 : -2.5, FLG.chase ? 9 : 2.5); me.pitch = clamp(me.pitch - dy * k, -1.2, 0.9); return; }
   if (mySeat() === 'drive') { me.vcam -= dx * k; me.vcamT = now(); me.pitch = clamp(me.pitch - dy * k, -0.9, 0.55); while (me.vcam > Math.PI) me.vcam -= 2 * Math.PI; while (me.vcam < -Math.PI) me.vcam += 2 * Math.PI; return; }
   me.yaw -= dx * k; me.pitch = clamp(me.pitch - dy * k, -1.55, 1.55);
   me.swayX = clamp(me.swayX - dx * 0.00018, -0.03, 0.03); me.swayY = clamp(me.swayY + dy * 0.00018, -0.03, 0.03);
@@ -3921,8 +4255,8 @@ window.addEventListener('keydown', e => {
     case 'Digit6': setSlot(5, t); break;
     case 'KeyG': { const s = [3, 4, 5].find(s => me.nades[NADE_KEYS[s - 3]] > 0 && s !== me.slot); if (s) setSlot(s, t); break; }
     case 'KeyQ': setSlot(me.lastSlot, t); break;
-    case 'KeyR': startReload(t); break;
-    case 'KeyV': quickKnife(t); break;
+    case 'KeyR': if (flying()) flyTilt(); else startReload(t); break;
+    case 'KeyV': if (me.veh && fly(myVeh())) { FLG.chase = !FLG.chase; me.vcam = 0; me.pitch = FLG.chase ? -0.1 : -0.26; } else quickKnife(t); break;
     case 'KeyF': useReward(t); break;
     case 'Digit7': if (me.emote) endEmote(); else if (!me.veh) startEmote(t); break;
     case 'KeyE': if (useVehKey(t)) break; if (mode === 'range' || mode === 'cqb') rangeStart(t); else if (mode === 'zombies') { const n = zNear(); if (n && n.k === 'box') send({ t: 'zbox' }); else zUseTick(t); } else if (mode === 'sd') bactStart(t); break;
@@ -3995,6 +4329,7 @@ $('solobtn').addEventListener('click', () => startGame('local'));
 $('joinbtn').addEventListener('click', () => startGame('join'));
 $('rangebtn').addEventListener('click', () => startGame('range'));
 $('rangebtn2').addEventListener('click', () => startGame('range'));
+$('flugbtn').addEventListener('click', () => startGame('flug')); $('flugbtn2').addEventListener('click', () => startGame('flug'));
 if ($('cqbbtn')) $('cqbbtn').addEventListener('click', () => openCqbDialog());
 if ($('cqbbtn2')) $('cqbbtn2').addEventListener('click', () => openCqbDialog());
 if ($('cqblevelbtn')) $('cqblevelbtn').addEventListener('click', () => openCqbDialog());
@@ -4278,7 +4613,8 @@ function cpHud(myTeam) {
 }
 // Bildschirm-Markierungen über den Punkten (Kürzel + Entfernung)
 function cpMarks(vp) {
-  const el = $('cpmarks'), show = teamMode() && MAP.points.length > 1 && gameState === 'play' && joined;
+  const el = $('cpmarks'); if (MAP.flug && joined && gameState === 'play' && me.alive) { el.style.display = 'block'; flugMarks(vp, el); return; }
+  const show = teamMode() && MAP.points.length > 1 && gameState === 'play' && joined;
   el.style.display = show ? 'block' : 'none'; if (!show) return;
   while (el.children.length < MAP.points.length) mk('div', 'cpm', '', el);
   MAP.points.forEach((P, i) => {
@@ -5134,20 +5470,20 @@ function hud(t, dt) {
   const key = curKey(), w = key ? WEAPONS[key] : null, st = key ? stOf(key) : null, a = me.ads;
   if (hc.hp !== me.hp) { hc.hp = me.hp; $('hpnum').firstChild.nodeValue = Math.max(0, Math.round(me.hp)); const b = $('hpbar').firstElementChild; b.style.width = clamp(me.hp / (me.jugg ? S.KS.jugHp : 100) * 100, 0, 100) + '%'; b.style.background = me.jugg ? '#4aa3ff' : me.hp > 50 ? 'var(--green)' : me.hp > 25 ? 'var(--acc)' : 'var(--red)'; }
   const vk = mySeat(), tk = me.slot === 6 ? toolKey() : null, nk = me.slot === 6 ? null : NADE_KEYS[me.slot - 3];
-  const am = vk === 'gun' ? '∞' : vk === 'drive' ? '' : w ? (w.melee ? '–' : me.ammo[me.slot]) : tk ? me.toolN : nk ? me.nades[nk] : '–';
+  const am = vk === 'gun' ? '∞' : vk === 'drive' || vk === 'co' ? '' : w ? (w.melee ? '–' : me.ammo[me.slot]) : tk ? me.toolN : nk ? me.nades[nk] : '–';
   if (hc.am !== am) { hc.am = am; $('ammo').firstChild.nodeValue = am; }
-  const resTxt = vk === 'gun' || vk === 'drive' ? '' : w && w.cls === 'launcher' ? '/ ' + Math.max(0, me.toolN - me.ammo[6]) : tk ? '' : mode === 'zombies' && w && !w.melee ? '/ ' + me.res[me.slot] : '/ ∞';
+  const resTxt = vk === 'gun' || vk === 'drive' || vk === 'co' ? '' : w && w.cls === 'launcher' ? '/ ' + Math.max(0, me.toolN - me.ammo[6]) : tk ? '' : mode === 'zombies' && w && !w.melee ? '/ ' + me.res[me.slot] : '/ ∞';
   if (hc.res !== resTxt) { hc.res = resTxt; $('ammo').lastChild.textContent = resTxt; }
   setDisp('zinfo', (mode === 'zombies' || mode === 'sd') && gameState !== 'lobby' ? 'block' : 'none');
   if (mode === 'zombies') { setTxt('zcoins', String(ZB.coins)); setTxt('zcur', 'Coins'); setTxt('zarmor', me.armor > 0 ? 'Weste ' + me.armor : ''); }
   if (mode === 'sd') { setTxt('zcoins', '$' + RDc.money); setTxt('zcur', ''); setTxt('zarmor', (me.armor > 0 ? 'Weste ' + me.armor : '') + (RDc.kit ? (me.armor > 0 ? ' · ' : '') + 'Entschärfer-Set' : '') + (RDc.bs === 1 && RDc.carrier === myId ? (me.armor > 0 || RDc.kit ? ' · ' : '') + 'BOMBE' : '')); }
-  setTxt('wname', vk === 'gun' ? WEAPONS[vT(myVeh()).w].name : vk === 'drive' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
-  setTxt('watt', vk === 'drive' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : key === 'tomahawk' ? (me.tomaOut ? 'Geworfen – aufheben oder ' + Math.max(0, Math.ceil(WEAPONS.tomahawk.throwBack - (t - me.tomaOut))) + ' s warten' : 'Linksklick = Hieb · Rechtsklick = Werfen') : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
+  setTxt('wname', vk === 'gun' ? WEAPONS[vT(myVeh()).w].name : vk === 'drive' || vk === 'co' ? '' : w ? w.name : tk ? S.TOOLS[tk].n : nk ? NADES[nk].name : '');
+  setTxt('watt', vk === 'drive' || vk === 'co' ? '' : vk === 'gun' ? 'Überhitzt bei Dauerfeuer' : !w && tk ? S.TOOLS[tk].d : key === 'tomahawk' ? (me.tomaOut ? 'Geworfen – aufheben oder ' + Math.max(0, Math.ceil(WEAPONS.tomahawk.throwBack - (t - me.tomaOut))) + ' s warten' : 'Linksklick = Hieb · Rechtsklick = Werfen') : w && w.cls === 'launcher' ? 'Rakete · Explosion trifft auch Fahrzeuge' : w && w.cls === 'bow' ? (me.sa ? S.ARROWS[me.sa.k].n + ' ×' + me.sa.n + '   ·   ' : '') + (me.draw > 0 ? 'Spannung ' + Math.round(me.draw * 100) + ' %' : 'Maus halten = spannen') : w && !w.melee && st.att ? S.ATT_SLOTS.map(s => ATT[s][st.att[s]].n).filter((n, i) => i === 0 || (n !== 'Keine' && n !== 'Keiner' && n !== 'Standard')).join(' · ') : '');
   const ns = me.slot + ':' + me.nades.he + me.nades.flash + me.nades.smoke;
   if (hc.ns !== ns) { hc.ns = ns; [...$('nades').children].forEach((el, i) => { el.className = (me.slot === i + 3 ? 'sel ' : '') + (me.nades[NADE_KEYS[i]] > 0 ? '' : 'empty'); }); }
   setDisp('reload', me.reload && me.alive && me.reload.kind !== 'arrow' ? 'block' : 'none');
   // Fadenkreuz / Absehen
-  const showCross = me.alive && gameState === 'play' && !(w && w.cls === 'sniper') && !me.emote && !me.missile && mySeat() !== 'drive';
+  const showCross = me.alive && gameState === 'play' && !(w && w.cls === 'sniper') && !me.emote && !me.missile && mySeat() !== 'drive' && mySeat() !== 'co';
   vehHud(t); touchHud();
   ksHud();
   setDisp('kmview', me.missile ? 'block' : 'none');
@@ -5200,6 +5536,7 @@ function hud(t, dt) {
     const nx = Math.max(0, Math.ceil(ZB.next - t));
     const pw = (ZB.insta > t ? '   ·   INSTA-KILL ' + Math.ceil(ZB.insta - t) + ' s' : '') + (ZB.dbl > t ? '   ·   DOPPELTE COINS ' + Math.ceil(ZB.dbl - t) + ' s' : '');
     setTxt('topbar', ZB.phase === 1 ? 'Welle ' + ZB.wave + (ZB.wave % 5 === 0 ? ' (Boss)' : '') + '   ·   Zombies übrig: ' + ZB.left + '   ·   B = Shop' + pw : ZB.phase === 2 ? (ZB.wave ? 'Welle ' + ZB.wave + ' geschafft – ' : 'Macht euch bereit – ') + 'nächste Welle in ' + nx + ' s   ·   B = Shop' : 'Zombies');
+  } else if (mode === 'flug') { flugTop(); setDisp('rangehud', 'none');
   } else if (mode === 'cqb') {
     const pk = RG.pk, lv = cqbLevel(), pkAct = pk.st !== 'idle', pkRun = pk.st === 'run', pkCnt = pk.st === 'count';
     const title = lv ? 'Level ' + lv.num + ': ' + lv.n + ' (' + lv.diffN + ')' : 'Häuserkampf';
@@ -5262,7 +5599,7 @@ function hud(t, dt) {
   setDisp('cpbar', teamMode() && gameState !== 'lobby' ? 'flex' : 'none');
   let tag = '';
   if (me.alive && fl < 0.3) {
-    const e = eyePos(), b = basis(me.yaw, me.pitch); let bd = 0.045;
+    const e = eyePos(), b = lookBasis(); let bd = 0.045;
     for (const p of players.values()) {
       if (p.id === myId || !p.alive) continue;
       const c = [p.pos[0], p.pos[1] + 1.1, p.pos[2]], dx = c[0] - e[0], dy = c[1] - e[1], dz = c[2] - e[2], d = Math.hypot(dx, dy, dz);
@@ -5569,7 +5906,7 @@ function drawRadar(t) {
   if (!RAD.img || RAD.map !== mapId) radarBuild();
   const g = cv.getContext('2d'), W = cv.width, H = cv.height, R = W / 2;
   const sp = specCam(0), cp = sp ? sp.p.pos : KC ? (kcSample(players.get(KC.id) && players.get(KC.id).kh, kcRT(t)) || { pos: me.p }).pos : me.p;
-  const cyaw = sp ? sp.yaw : me.yaw, range = MAP.big ? 75 : 34, sc = R / range; // Meter -> Pixel
+  const cyaw = sp ? sp.yaw : me.yaw, range = myCraft() ? 150 : MAP.big ? 75 : 34, sc = R / range; // Meter -> Pixel
   g.clearRect(0, 0, W, H);
   g.save(); g.beginPath(); g.arc(R, R, R - 2, 0, Math.PI * 2); g.clip();
   g.fillStyle = 'rgba(20,22,20,0.82)'; g.fillRect(0, 0, W, H);
@@ -5586,6 +5923,7 @@ function drawRadar(t) {
   if (teamMode() && !roundMode()) MAP.points.forEach((P, i) => { const q = pin(toS(P)), o = cpPt(i).owner; g.fillStyle = o >= 0 ? TEAMS[o].css : '#ddd'; g.fillText(MAP.points.length > 1 ? P[5] : '◆', q[0], q[1]); });
   if (sdMode() && MAP.sd) MAP.sd.sites.forEach((q0, i) => { const q = pin(toS([q0[0], 0, q0[1]])); g.fillStyle = RDc.bs === 3 && RDc.site === i ? '#ff5a4a' : '#ffd36b'; g.font = 'bold 14px system-ui, sans-serif'; g.fillText(q0[3], q[0], q[1]); g.font = 'bold 11px system-ui, sans-serif'; });
   if (sdMode() && RDc.bp && (RDc.bs === 3 || (RDc.bs === 2 && myAtt()))) { const q = pin(toS(RDc.bp)); g.fillStyle = (t * 3) % 1 < 0.5 ? '#ff5a4a' : '#ffd36b'; g.fillRect(q[0] - 4, q[1] - 3, 8, 6); }
+  if (MAP.flug) { const go = flugGoal(); MAP.flug.lz.forEach((Z, i) => { const A = go && go.i === i, q = toS(Z.p), u = A ? pin(q) : q; if (!A && !inR(q)) return; g.fillStyle = A ? '#ffb52e' : '#cfe8d8'; g.font = 'bold ' + (A ? 15 : 12) + 'px system-ui, sans-serif'; g.fillText(Z.k, u[0], u[1]); }); for (const T of FLG.tg) if (T && T.hp > 0) { const q = toS(T.p); if (inR(q)) { g.fillStyle = '#ff5a4a'; g.fillRect(q[0] - 2, q[1] - 2, 4, 4); } } if (!myCraft()) for (const v of crafts()) if (!v.dead) { const q = pin(toS(v.p)); g.fillStyle = '#9fd0ff'; g.font = 'bold 13px system-ui, sans-serif'; g.fillText('✈', q[0], q[1]); } }
   // Spieler: Mitspieler immer, Gegner nur, wenn sie gerade laut geschossen haben, markiert oder von der Drohne aufgedeckt sind
   const rev = revealOn();
   for (const p of players.values()) {
@@ -5607,7 +5945,7 @@ function drawRadar(t) {
 function throwMolo(t) {
   if (me.toolN <= 0 || t < me.nextFire) return;
   me.toolN--; me.nextFire = t + 0.6; me.throwT = t; me.protUntil = 0; if (me.toolN <= 0) me.autoBack = t + 0.45;
-  const eye = eyePos(), b = basis(me.yaw, me.pitch), sp = S.GAD.molotov.speed;
+  const eye = eyePos(), b = lookBasis(), sp = S.GAD.molotov.speed;
   let o = [eye[0] + b.f[0] * 0.45 + b.r[0] * 0.15, eye[1] + b.f[1] * 0.45 - 0.08, eye[2] + b.f[2] * 0.45 + b.r[2] * 0.15];
   if (S.pointSolid(o[0], o[1], o[2], 0.12)) o = eye;
   const v = [b.f[0] * sp + me.v[0] * 0.6, b.f[1] * sp + 3.2 + Math.max(0, me.v[1]) * 0.4, b.f[2] * sp + me.v[2] * 0.6];
@@ -5729,6 +6067,8 @@ function drawPlayer(p, t, seat) {
     const k = Math.min(1, age / 0.4);
     base = M.mul(M.mul(M.trans(p.pos[0], p.pos[1] + 0.13 * k, p.pos[2]), M.rotY(p.yaw)), M.rotX(k * k * 1.5));
   } else if (seat) base = seat.kind === 'gun' ? seat.m : M.mul(seat.m, M.trans(0, -0.5, 0));
+  else if (p.bm) base = p.bm;
+  else if (p.abv && p.abl) base = M.mul(M.mul(vehM(p.abv), M.trans(p.abl[0], p.abl[1], p.abl[2])), M.rotY(p.yaw - p.abv.yaw));
   else base = M.mul(M.trans(p.pos[0], p.pos[1], p.pos[2]), M.rotY(p.yaw));
   const sit = !!seat && seat.kind !== 'gun', byaw = seat ? seat.yaw : p.yaw;
   const jg = !dead && (p.fl & 64); // Juggernaut: größer, gepanzert
@@ -6103,12 +6443,16 @@ function frame() {
       p.wasSl = !!(p.fl & 16);
       if (p.fl & 32) { if (!p.emT0) p.emT0 = t; const b = Math.floor((t - p.emT0) * EMOTE.BPS); if (b !== p.emB) { p.emB = b; Snd.emote(p.pos, b & 1); } } else p.emT0 = 0;
       if (p.wasSl && Math.random() < dt * 25) slideDust(p.pos, [(p.pos[0] - (p.prev || p.pos)[0]) / dt, 0, (p.pos[2] - (p.prev || p.pos)[2]) / dt], 1);
+      const cv = b.ab && VH.get(b.ab[0]), lo = p.abl; p.abv = cv || null; p.abl = null;
+      if (cv) { const q = a.ab && a.ab[0] === b.ab[0] ? a.ab : b.ab; p.abl = [lerp(q[1], b.ab[1], k), lerp(q[2], b.ab[2], k), lerp(q[3], b.ab[3], k)]; p.pos = S.vehMat(cv, p.abl[0], p.abl[1], p.abl[2]); p.prev = lo ? S.vehMat(cv, lo[0], lo[1], lo[2]) : p.pos; }
       if (p.prev) { const sp = Math.hypot(p.pos[0] - p.prev[0], p.pos[2] - p.prev[2]) / dt; p.speed = lerp(p.speed, sp, 0.2); const ph = p.phase; p.phase += p.speed * dt * 2.1; if (p.speed > 4.2 && Math.floor(ph / Math.PI) !== Math.floor(p.phase / Math.PI)) Snd.step(p.pos, 0.3); }
       p.prev = p.pos;
       kcRecord(p, t, p.pos, p.yaw, p.pitch, p.fl, p.slot);
     }
   }
   vehInterp(t, dt);
+  for (const p of players.values()) if (p.id !== myId && p.abv && p.abl) p.pos = S.vehMat(p.abv, p.abl[0], p.abl[1], p.abl[2]);
+  flugTick(t, dt);
   if (joined) {
     if (me.alive && gameState === 'play' && !rdFrozen() && !RDc.bactOn) moveMe(t, dt); else { me.v = [0, 0, 0]; if (rdFrozen() && me.alive) me.sprintT = 0; }
     weaponTick(t, dt);
@@ -6135,7 +6479,7 @@ function frame() {
   // --- Kamera
   resize();
   const W = canvas.width, H = canvas.height, asp = W / H;
-  let eye, yaw, pitch;
+  let eye, yaw, pitch, camB = null;
   const key = curKey(), st = key && me.alive ? stOf(key) : null;
   curFov = SET.fov / (st ? lerp(1, st.zoom, smooth(me.ads)) : 1) + (me.alive ? 6 * smooth(me.slideK || 0) * (1 - smooth(me.ads)) : 0);
   const KV = !me.alive && KC ? kcView(t) : null; // Killcam: Sicht und Waffe des Gegners
@@ -6151,8 +6495,8 @@ function frame() {
       const tg = [me.p[0], me.visY + 1.1, me.p[2]], bb = basis(me.yaw, me.pitch);
       const h = S.rayBoxes(tg[0], tg[1], tg[2], -bb.f[0], -bb.f[1], -bb.f[2], 2.5), dist = h ? Math.max(0.7, h.t - 0.25) : 2.2;
       eye = [tg[0] - bb.f[0] * dist, tg[1] - bb.f[1] * dist, tg[2] - bb.f[2] * dist]; yaw = me.yaw; pitch = me.pitch;
-    } else if (me.alive && me.veh && mySeat() !== 'ride') { const vc = vehCam() || { eye: eyePos(), yaw: me.yaw, pitch: me.pitch }; eye = vc.eye; yaw = vc.yaw; pitch = vc.pitch; }
-    else if (me.alive) { eye = eyePos(); yaw = me.yaw; pitch = me.pitch; }
+    } else if (me.alive && me.veh && mySeat() !== 'ride') { const vc = vehCam() || { eye: eyePos(), yaw: me.yaw, pitch: me.pitch }; eye = vc.eye; yaw = vc.yaw; pitch = vc.pitch; camB = vc.b || null; }
+    else if (me.alive) { eye = eyePos(); yaw = me.yaw; pitch = me.pitch; if (me.ab && VH.get(me.ab.v)) camB = lookBasis(); }
     else if (kcCam(t)) { const c = kcCam(t); eye = c.eye; yaw = c.yaw; pitch = c.pitch; }
     else if (!KC && t - me.deadAt > 1.2 && specCam(dt)) { const c = specCam(dt); eye = c.eye; yaw = c.yaw; pitch = c.pitch; }
     else {
@@ -6164,7 +6508,7 @@ function frame() {
     }
     yaw += (Math.random() - 0.5) * me.shake * 0.05; pitch += (Math.random() - 0.5) * me.shake * 0.05;
   } else { const a = t * 0.05, R = MAP.HX * 0.9; eye = [Math.sin(a) * R, MAP.HX * 0.42, Math.cos(a) * R * 0.85]; yaw = a; pitch = -0.38; }
-  const b = basis(yaw, pitch), fovR = curFov * Math.PI / 180;
+  const b = camB || basis(yaw, pitch), fovR = curFov * Math.PI / 180;
   if (me.alive && me.slideK > 0) { // beim Rutschen kippt die Kamera leicht zur Seite
     const rl = 0.075 * smooth(me.slideK) * (1 - 0.6 * smooth(me.ads)), c = Math.cos(rl), s = Math.sin(rl), r = b.r, u = b.u;
     b.r = [r[0] * c + u[0] * s, r[1] * c + u[1] * s, r[2] * c + u[2] * s]; b.u = [u[0] * c - r[0] * s, u[1] * c - r[1] * s, u[2] * c - r[2] * s];
@@ -6172,7 +6516,7 @@ function frame() {
   cam.p = eye; cam.r = b.r; cam.yaw = yaw; cam.pitch = pitch;
   const kcOn = !!(KC && t >= KC.t0);
   if (KV) kcShots(t, KV, eye, b);
-  const selfVis = kcOn || (me.alive && (me.emote || me.missile || (me.veh && mySeat() !== 'ride' && !vT(myVeh()).fixed)));
+  const selfVis = kcOn || (me.alive && (me.emote || me.missile || (me.veh && mySeat() !== 'ride' && !vT(myVeh()).fixed && !(fly(myVeh()) && !FLG.chase))));
   const proj = M.persp(fovR, asp, 0.06, MAP.big ? 900 : 500), view = viewMatrix(eye, b), vp = M.mul(proj, view);
   if (!sdMarks(vp)) cpMarks(vp);
   const env = MAP.env, sun = env.sun;
@@ -6195,6 +6539,7 @@ function frame() {
     for (const p of players.values()) { if ((p.id === myId && !selfVis) || (!p.alive && kcOn)) continue; drawPlayer(p, t); }
     kcRestore();
     for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < 160) drawVehicle(v, t);
+    drawFlug(t);
     if (mode === 'zombies') {
       if (ZM.ok) drawZombiesGL(t, true); else { for (const z of ZB.list.values()) drawZombie(z, t, 0); for (const c of ZB.corpses) drawZombie(c, t, 1); }
       for (const u of ZB.turrets.values()) drawTurret(u, t);
@@ -6245,7 +6590,8 @@ function frame() {
   for (const p of players.values()) if ((p.id !== myId || selfVis) && (p.alive || !kcOn)) drawPlayer(p, t);
   if (heat) gl.uniform1f(PW.u.uHot, 0);
   kcRestore();
-  for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < 260) drawVehicle(v, t);
+  for (const v of VH.values()) if (Math.hypot(v.p[0] - eye[0], v.p[2] - eye[2]) < (fly(v) ? 700 : 260)) drawVehicle(v, t);
+  drawFlug(t); for (const v of crafts()) drawScreens(v, t, vp);
   drawGads(t); drawRockets(t); if (mode === 'zombies') drawZWorld(t);
   drawBomb(t); drawSites(t); drawHooks(t);
   drawArrows(); drawApicks(t);
@@ -6311,7 +6657,7 @@ function frame() {
     beam(o, d, L, 0.006, [1, 0.1, 0.06], 0.55);
     if (L < 80) dots.push({ p: [o[0] + d[0] * L - d[0] * 0.03, o[1] + d[1] * L - d[1] * 0.03, o[2] + d[2] * L - d[2] * 0.03], s: 0.05, c: [1, 0.15, 0.1], a: 1, soft: 0.1, add: true });
   };
-  if (me.alive && st && st.laser && me.slot <= 1 && !me.reload && joined) { const bb = basis(me.yaw, me.pitch); laserFrom(vmWorldPos(0.55, 0.13 * (1 - me.ads), 0.16 * (1 - me.ads) + 0.06 * me.ads), bb.f); }
+  if (me.alive && st && st.laser && me.slot <= 1 && !me.reload && joined) { const bb = lookBasis(); laserFrom(vmWorldPos(0.55, 0.13 * (1 - me.ads), 0.16 * (1 - me.ads) + 0.06 * me.ads), bb.f); }
   for (const p of players.values()) {
     if (p.id === myId || !p.alive || p.slot > 1) continue;
     const k = remoteKey(p); if (!WEAPONS[k] || WEAPONS[k].melee || !p.lo || !stOf(k, p.lo).laser || p.rl > 0.3) continue;
@@ -6422,6 +6768,8 @@ function buildStateMsg() {
   const r = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, v = myVeh(), vk = v ? seatKind(v, me.veh.s) : '';
   const m = { t: 's', q: ++NETSTAT.sSeq, p: [r(me.p[0]), r(me.p[1]), r(me.p[2])], y: r3(me.emote ? me.emote.yaw : vk === 'drive' ? v.yaw + clamp(me.vcam, -1.2, 1.2) : me.yaw), x: me.emote ? 0 : r3(me.pitch), f: (me.emote ? 32 : 0) | (me.crouch ? 1 : 0) | (me.ads > 0.5 || me.drawing ? 2 : 0) | (me.onGround ? 0 : 4) | (me.reload ? 8 : 0) | (me.slide ? 16 : 0) | (me.climb ? 128 : 0), w: vk && vk !== 'ride' ? 0 : me.slot };
   if (vk === 'drive') m.vh = [r(v.p[0]), r(v.p[1]), r(v.p[2]), r3(v.yaw), r3(v.pitch), r3(v.roll), r(v.spd)];
+  if (flying()) m.vh.push(r3(v.tilt), (v.plane ? 1 : 0) | (v.gnd ? 2 : 0), r3(v.rpm), r(v.vel[0]), r(v.vel[1]), r(v.vel[2]), r(v.thr));
+  { const c = myCraft(); if (c && vk !== 'drive' && vk !== 'co') { const l = me.veh ? S.rigLocal(c, me.p) : me.ab.l; m.ab = [c.id, r(l[0]), r(l[1]), r(l[2])]; } }
   if (vk === 'gun') m.ta = [r3(v.ty), r3(v.tp)];
   return m;
 }
@@ -6431,7 +6779,7 @@ function netStateChanged(m) {
   if (m.f !== o.f || m.w !== o.w || !!m.vh !== !!o.vh || !!m.ta !== !!o.ta) return true;
   if (Math.abs(m.p[0] - o.p[0]) > 0.005 || Math.abs(m.p[1] - o.p[1]) > 0.005 || Math.abs(m.p[2] - o.p[2]) > 0.005) return true;
   if (Math.abs(m.y - o.y) > 0.003 || Math.abs(m.x - o.x) > 0.003) return true;
-  return !!(m.vh || m.ta);
+  return !!(m.vh || m.ta || (m.ab && !myCraft().gnd));
 }
 function netSend(t, force) {
   if (!me.alive) return;
